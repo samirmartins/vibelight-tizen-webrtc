@@ -1,0 +1,265 @@
+{
+  "schema": 1,
+  "reference_tag": "v4.0.4",
+  "reference_commit": "b9d27ad49874384737c49862715cba9b44999b1b",
+  "scope": "Canonical presentation layer: index.html, CSS, fonts, images/flags, jQuery/Material bundles, the bundled menu localization and the navigation engine. No app-shell logic (index.js), WASM player, network, diagnostics collector or native source.",
+  "product_wiring": true,
+  "parity_approved": false,
+  "files": [
+    {
+      "source": "wasm/index.html",
+      "destination": "ui/index.html",
+      "sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd"
+    },
+    {
+      "source": "wasm/platform/menu-i18n.js",
+      "destination": "ui/platform/menu-i18n.js",
+      "sha256": "5e274df0d8cbe0fc82dae3b988d9ad82f684c749a06cff681c5aadcbabdd7326"
+    },
+    {
+      "source": "wasm/platform/menu-translations.js",
+      "destination": "ui/platform/menu-translations.js",
+      "sha256": "ec8cf35c176834bbc184452bab21b24d388221292215bd6a6557835d8240e89d"
+    },
+    {
+      "source": "wasm/static/js/jquery-2.2.0.min.js",
+      "destination": "ui/static/js/jquery-2.2.0.min.js",
+      "sha256": "8a102873a33f24f7eb22221e6b23c4f718e29f85168ecc769a35bfaed9b12cce"
+    },
+    {
+      "source": "wasm/static/js/material.min.js",
+      "destination": "ui/static/js/material.min.js",
+      "sha256": "3c27eee3e7e742ba78c0d9956e337579a5f82db3af39e8da6f450e8632decebc"
+    },
+    {
+      "source": "wasm/static/css/console-controls.css",
+      "destination": "ui/static/css/console-controls.css",
+      "sha256": "d2eb2817113d1c2bda345eb9d72d3ff01d17708e46d9bc10b9325989f64cca1b"
+    },
+    {
+      "source": "wasm/static/css/console-library.css",
+      "destination": "ui/static/css/console-library.css",
+      "sha256": "a5f3739430f470059f22348763ec1ec265c11a809c52f0d62731596c49965a3c"
+    },
+    {
+      "source": "wasm/static/css/controller-mapping.css",
+      "destination": "ui/static/css/controller-mapping.css",
+      "sha256": "5871a13c9f30d26343285884cf96814e9408bc45905929c34b6e9a0a84b8165d"
+    },
+    {
+      "source": "wasm/static/css/material-icons.css",
+      "destination": "ui/static/css/material-icons.css",
+      "sha256": "31132669123b6a4f49c7e7836f8c08ce52ec6acee72096218222c53c00652080"
+    },
+    {
+      "source": "wasm/static/css/material.min.css",
+      "destination": "ui/static/css/material.min.css",
+      "sha256": "4a26d7e6188dd3476f9858d732cf5586ed785f3f3beaa1da0970bc3d0ea7ffe2"
+    },
+    {
+      "source": "wasm/static/css/menu-i18n.css",
+      "destination": "ui/static/css/menu-i18n.css",
+      "sha256": "d57ea5d2e5f55359a079b81a181ab16a03a09e5672182e8667f321bb629338bf"
+    },
+    {
+      "source": "wasm/static/css/menu-tools.css",
+      "destination": "ui/static/css/menu-tools.css",
+      "sha256": "e82e4167c55666a90b7ebbc67a299a5b10b1e685d7e0e728971e128d578bfdb7"
+    },
+    {
+      "source": "wasm/static/css/roboto.css",
+      "destination": "ui/static/css/roboto.css",
+      "sha256": "884d2d69b9d84d0f0953f7c08b0dd6bcb378638dd7167a94a26837a4c3afa8f5"
+    },
+    {
+      "source": "wasm/static/css/settings-experience.css",
+      "destination": "ui/static/css/settings-experience.css",
+      "sha256": "3730cd28fb13d9ef50e7719f75177e354539a97749e5627fca955f0c70e18875"
+    },
+    {
+      "source": "wasm/static/css/stream-overlay.css",
+      "destination": "ui/static/css/stream-overlay.css",
+      "sha256": "ab2db6df286863fda8e11fa1731a8045051074adbdddaa68984e141d7353e45b"
+    },
+    {
+      "source": "wasm/static/css/style.css",
+      "destination": "ui/static/css/style.css",
+      "sha256": "c4a96c1e2ec4de3abeedc6812fe7de5339d1aa60a54f245ef3f4310117acbae2"
+    },
+    {
+      "source": "wasm/static/css/vibelight.css",
+      "destination": "ui/static/css/vibelight.css",
+      "sha256": "aaa6bfdf3abd12115c07f8b7d8cc9c09173219c790b6417de6664a2dc4b4d637"
+    },
+    {
+      "source": "wasm/static/fonts/Roboto-Regular_latin.woff2",
+      "destination": "ui/static/fonts/Roboto-Regular_latin.woff2",
+      "sha256": "db44c6b7985f942465865cfe688770803ab464ec35fb9aefaeccc052e9b74b2a"
+    },
+    {
+      "source": "wasm/static/fonts/Roboto-Regular_latin-ext.woff2",
+      "destination": "ui/static/fonts/Roboto-Regular_latin-ext.woff2",
+      "sha256": "896eba1c5e50ed9f9f81de76084f6ecd86388a79c209bc871dc2b31933cc70af"
+    },
+    {
+      "source": "wasm/static/fonts/MaterialIcons-Regular.woff2",
+      "destination": "ui/static/fonts/MaterialIcons-Regular.woff2",
+      "sha256": "8265f64786397d6b832d1ca0aafdf149ad84e72759fffa9f7272e91a0fb015d1"
+    },
+    {
+      "source": "wasm/static/favicon/favicon.png",
+      "destination": "ui/static/favicon/favicon.png",
+      "sha256": "5c08a469de0c4ebf01522a9ea073f3aab01d59dbcf0c4e991b7573f30f599ef3"
+    },
+    {
+      "source": "wasm/static/res/vibelight-splash.png",
+      "destination": "ui/static/res/vibelight-splash.png",
+      "sha256": "acc03da79d64e2e2d7e26ec5bd18d6fe5a129369990cb4282d7ff6965be7471f"
+    },
+    {
+      "source": "wasm/static/res/vibelight-mark.png",
+      "destination": "ui/static/res/vibelight-mark.png",
+      "sha256": "7275975f436a831d17b0c320f70219c3520dc04972289fb4c4c76c60c82570c7"
+    },
+    {
+      "source": "wasm/static/res/vibelight-logo.png",
+      "destination": "ui/static/res/vibelight-logo.png",
+      "sha256": "a09cf8211299e39a6db2eab4f0e8cf2dac7e302820a2d57bbc9b6717161e5238"
+    },
+    {
+      "source": "wasm/static/res/placeholder_error.svg",
+      "destination": "ui/static/res/placeholder_error.svg",
+      "sha256": "372c575ea3e2b52beeb867d8baec27a6cbd695477b8326322c35084babc7727a"
+    },
+    {
+      "source": "wasm/static/res/ic_tv_white_48px.svg",
+      "destination": "ui/static/res/ic_tv_white_48px.svg",
+      "sha256": "a30fa2728264bb7bdf82a3b8e2959a67c25c4b0e0989306e0b1fce2d85605304"
+    },
+    {
+      "source": "wasm/static/res/ic_tv_remote_48px.svg",
+      "destination": "ui/static/res/ic_tv_remote_48px.svg",
+      "sha256": "e205a7b56ec168e1e48cfa592820069a13298e89e331e2710068a34687cee960"
+    },
+    {
+      "source": "wasm/static/res/ic_restart_alt_48px.svg",
+      "destination": "ui/static/res/ic_restart_alt_48px.svg",
+      "sha256": "972aba78a4df54da534153c1f2b4424ae881188d0e2b632407d5eca6b0e47a3d"
+    },
+    {
+      "source": "wasm/static/res/ic_remove_from_queue_white_48px.svg",
+      "destination": "ui/static/res/ic_remove_from_queue_white_48px.svg",
+      "sha256": "8a5d321a7b2b1da12638f6306be7504743338e1b0c416e3956de04af4715b5ee"
+    },
+    {
+      "source": "wasm/static/res/ic_moonlight_logo.svg",
+      "destination": "ui/static/res/ic_moonlight_logo.svg",
+      "sha256": "6fd0ee4fe5b4aad5abaa5d5c9acb9f7d1bda0abadfe9d1582115de9b4ba16aa2"
+    },
+    {
+      "source": "wasm/static/res/ic_menu_white_48px.svg",
+      "destination": "ui/static/res/ic_menu_white_48px.svg",
+      "sha256": "6709c4ae4f45b7500644e73109b98ec1dc27ddeb74b379994a42fac59e6a4b54"
+    },
+    {
+      "source": "wasm/static/res/ic_arrow_drop_down_48px.svg",
+      "destination": "ui/static/res/ic_arrow_drop_down_48px.svg",
+      "sha256": "9c6d7bbd0f4c1799a9bb911decf5a172d796daceedf12cecc7b9f560ed285969"
+    },
+    {
+      "source": "wasm/static/res/ic_add_to_queue_white_48px.svg",
+      "destination": "ui/static/res/ic_add_to_queue_white_48px.svg",
+      "sha256": "d42906ad4ba6789ed90aba5b2a52dc46d6a9476f2a779a312664afc0349e31d0"
+    },
+    {
+      "source": "wasm/static/res/guide-qr.svg",
+      "destination": "ui/static/res/guide-qr.svg",
+      "sha256": "045d4f42cc7156dbc75259fc4d6db2a585effaab864c0b52269525cf2f5339fd"
+    },
+    {
+      "source": "wasm/static/res/flags/us.svg",
+      "destination": "ui/static/res/flags/us.svg",
+      "sha256": "9d9d9ba78e5a124cef969c5908d83c833b322d092af36252c3a291c08eb01661"
+    },
+    {
+      "source": "wasm/static/res/flags/es.svg",
+      "destination": "ui/static/res/flags/es.svg",
+      "sha256": "09ba6a37970da0e00619b884573f814d04fd7a0b8786290876fc4467fd078e90"
+    },
+    {
+      "source": "wasm/static/res/flags/br.svg",
+      "destination": "ui/static/res/flags/br.svg",
+      "sha256": "303cc339a13459af758833b0c5ae82d91494c345ee7c37b19341bff86a4da7e2"
+    },
+    {
+      "source": "wasm/static/res/controller-xbox.png",
+      "destination": "ui/static/res/controller-xbox.png",
+      "sha256": "24d8170fe200631c7aa03bd067f8d14e30e46c34ccdae54bf20d11c430f79f97"
+    },
+    {
+      "source": "wasm/static/res/controller-switch.png",
+      "destination": "ui/static/res/controller-switch.png",
+      "sha256": "a1eacf1e50a6ad998ee1ce3b9df831b364ce4784cc09a36dde42c75894032401"
+    },
+    {
+      "source": "wasm/static/res/controller-ps5.png",
+      "destination": "ui/static/res/controller-ps5.png",
+      "sha256": "abe60880d5efbf03b0ec3f98d8978d692f555390a801edd00133fffb891fae7c"
+    },
+    {
+      "source": "wasm/static/res/controller-dualsense.png",
+      "destination": "ui/static/res/controller-dualsense.png",
+      "sha256": "be3f79845b3de12defaeb548d42cbe1b1cc7b496858110a6fb5895cfb50802c2"
+    },
+    {
+      "source": "wasm/static/res/controller-dualsense-LICENSE.txt",
+      "destination": "ui/static/res/controller-dualsense-LICENSE.txt",
+      "sha256": "66d304bbbcd564b27cb68917440732675b47fd2689c4da40b71a328a0a3c71a8"
+    },
+    {
+      "source": "wasm/static/res/controller-art-NOTICE.txt",
+      "destination": "ui/static/res/controller-art-NOTICE.txt",
+      "sha256": "715d6d4bb1c0063507f308c47965a6991d2f2f57a594fbbe13d861e961343b97"
+    },
+    {
+      "source": "wasm/platform/navigation.js",
+      "destination": "ui/platform/navigation.js",
+      "sha256": "76c42dbecd3f9788ab960f7bd503487ed766ac3a75b041fc8081faf8786e9473"
+    }
+  ],
+  "excluded": [
+    "wasm/platform/*.js except menu-i18n.js, menu-translations.js and navigation.js",
+    "wasm/static/js/utils.js",
+    "wasm/static/js/mdns-browser/",
+    "wasm/static/curl/",
+    "wasm/*.cpp, wasm/*.hpp and native bindings",
+    "wasm/*_test.js, fixtures/ and dispatcher/",
+    "res/, CMakeLists.txt and packaging"
+  ],
+  "limits": "Canonical presentation with gateway shell wiring; local browser checks do not prove Windows, Tizen, host transport or physical WASM parity. The settings-only wired_surfaces list records the initial import scope, not current product coverage.",
+  "verbatim": "Imported files retain their pinned hashes except the explicitly recorded adaptations. Preserve original whitespace in unmodified assets.",
+  "adaptations": [
+    {
+      "destination": "ui/index.html",
+      "base_sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd",
+      "sha256": "d640dbca36e621a57fdfef8d84b325b0bc9cc554fd992d730d9d6e7d00e78fe3",
+      "insertion": "  <script type=\"text/javascript\" src=\"../client/gateway/ui/app.bundle.js\"></script>\n",
+      "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls, presentation and languages remain."
+    },
+    {
+      "destination": "ui/platform/navigation.js",
+      "base_sha256": "76c42dbecd3f9788ab960f7bd503487ed766ac3a75b041fc8081faf8786e9473",
+      "sha256": "7b065ad701c4e3c0861049796c6c3624caec5211a0e8512b8fd54f7cb941bc24",
+      "reason": "Remove focus entries for the playback controls deleted by user decision D1 (frame pacing, game mode, adaptive audio jitter)."
+    }
+  ],
+  "wired_surfaces": [
+    "settings"
+  ],
+  "removed_controls": [
+    "framePacingSwitch",
+    "gameModeSwitch",
+    "selectAudioJitter",
+    "jitterSlider"
+  ]
+}

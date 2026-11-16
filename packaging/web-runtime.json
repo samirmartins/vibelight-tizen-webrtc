@@ -1,0 +1,5 @@
+{
+  "tizenVersion": "5.5",
+  "javascriptTarget": "chrome69",
+  "ecmaVersion": 2018
+}

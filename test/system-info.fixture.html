@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>System info fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
+    shell.open();w.handleSettingsView('aboutSettings');await wait(340);
+
+    shell.systemInfo.provider=()=>({version:'4.0.4',build:'local',variant:'Normal',model:'QA75Q60'});
+    byId('systemInfoBtn').click();await wait(20);
+    assert(byId('systemInfoBtn').textContent==='VibeLight 4.0.4 · Normal · QA75Q60 · build local','supplied info rendered');
+    check('supplied','version/variant/model/build');
+
+    shell.systemInfo.provider=null;
+    w.tizen={systeminfo:{getCapability:name=>name.includes('platform.version')?'9.0':name.includes('model_name')?'QA75Q60':null}};
+    byId('systemInfoBtn').click();await wait(20);
+    assert(byId('systemInfoBtn').textContent.includes('VibeLight 9.0')&&byId('systemInfoBtn').textContent.includes('build Unavailable'),'Tizen fallback fills platform/model and marks build');
+    check('fallback','tizen capability');
+    result.status='PASS';result.code='SYSTEM_INFO_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

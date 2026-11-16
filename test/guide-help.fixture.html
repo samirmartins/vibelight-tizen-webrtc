@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Guide help fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
+    shell.open();w.handleSettingsView('aboutSettings');await wait(340);
+    byId('navigationGuideBtn').click();await wait(40);
+    assert(byId('guideHelpDialog').open===true,'guide opens from the About button');
+    assert(byId('guideHelpQr').getAttribute('src').endsWith('static/res/guide-qr.svg'),'packaged QR is shown');
+    assert(byId('guideHelpDialog').textContent.includes('https://samirmartins.github.io/vibelight-tizen/'),'online guide address shown');
+    assert(d.activeElement?.id==='guideHelpClose','Back is focused first');
+    check('guide','QR + URL');
+
+    const press=name=>(d.activeElement??byId('guideHelpDialog')).dispatchEvent(new w.KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true}));
+    press('ArrowRight');await wait(20);
+    assert(byId('guideHelpControls').classList.contains('hovered'),'right moves to the controls action');
+    press('Enter');await wait(40);
+    assert(byId('guideHelpDialog').open===false,'guide closes when opening controls');
+    assert(byId('navGuideDialog').open===true&&d.activeElement?.id==='closeNavGuide','controls list opens');
+    byId('closeNavGuide').click();await wait(20);
+    assert(byId('navGuideDialog').open===false&&w.isDialogOpen===false,'closing the controls list releases the dialog flag');
+    assert(d.activeElement?.id==='navigationGuideBtn','focus returns to the About button');
+    check('controls','open/close');
+
+    byId('navigationGuideBtn').click();await wait(30);
+    byId('guideHelpDialog').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    await wait(20);
+    assert(byId('guideHelpDialog').open===false,'Escape closes the guide');
+    check('escape','closed');
+    result.status='PASS';result.code='GUIDE_HELP_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Settings navigation fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    await wait(400);
+    const w=frame.contentWindow,d=frame.contentDocument;
+    const errors=[];w.addEventListener('error',event=>errors.push(String(event.message)));
+    w.__closeCalls=0;
+    const script=d.createElement('script');
+    script.type='module';
+    script.textContent="import {install} from '/files/client/gateway/ui/settings-navigation.mjs'; window.__settingsNav=install({onClose:()=>{window.__closeCalls++;}});";
+    d.body.appendChild(script);
+    for(let attempt=0;attempt<40&&!w.__settingsNav;attempt++)await wait(50);
+    assert(w.__settingsNav,'settings navigation did not install');
+    const api=w.__settingsNav,nav=api.navigation;
+    const active=()=>d.activeElement;
+    const category=()=>active()?.dataset?.category??active()?.id??null;
+
+    assert(api.openSettings()===true,'settings open');
+    const list=d.getElementById('settings-list');
+    assert(!list.classList.contains('hide-container'),'settings list visible');
+    assert(nav.isRunning(),'navigation running');
+    assert(api.viewName()==='Settings','Settings view active');
+    assert(category()==='basicSettings','first category focused');
+    check('open',api.viewName());
+
+    nav.down();await wait(20);
+    assert(category()==='audioSettings','down moves to Sound');
+    nav.accept();await wait(320);
+    assert(api.viewName()==='AudioSettings','Sound pane view active');
+    assert(d.getElementById('audioSettings').style.display==='block','Sound options shown');
+    assert(d.querySelector('.settings-category[data-category="audioSettings"]').classList.contains('selected'),'Sound category selected');
+    nav.back();await wait(320);
+    assert(api.viewName()==='Settings','back returns to categories');
+    assert(category()==='audioSettings','focus returns to the Sound category');
+    check('audio','open/back');
+
+    nav.up();await wait(20);
+    assert(category()==='basicSettings','up returns to Picture');
+    nav.accept();await wait(320);
+    assert(api.viewName()==='BasicSettings','Picture pane view active');
+    assert(active()?.id==='selectResolution','first Picture option focused');
+    nav.down();await wait(20);
+    assert(active()?.id==='selectFramerate','second Picture option focused');
+    nav.back();await wait(320);
+    assert(api.viewName()==='Settings','back from Picture returns to categories');
+    assert(category()==='basicSettings','focus restored to Picture');
+    check('picture','open/focus/back');
+
+    nav.up();await wait(20);
+    assert(api.viewName()==='SettingsNav','up enters the settings nav');
+    assert(active()?.id==='goBackBtn','back button focused');
+    nav.down();await wait(20);
+    assert(api.viewName()==='Settings','down returns to categories');
+    nav.up();await wait(20);
+    nav.right();await wait(20);
+    assert(active()?.id==='languageBtn','language button reachable');
+    check('nav','SettingsNav');
+
+    d.getElementById('goBackBtn').click();await wait(20);
+    assert(w.__closeCalls===1,'back closes settings');
+    assert(list.classList.contains('hide-container'),'settings hidden after close');
+
+    api.openSettings();await wait(20);
+    for(const name of ['inputSettings','hostSettings','advancedSettings','aboutSettings']){
+      assert(api.handleSettingsView(name)===true,name+' opens');
+      await wait(320);
+      assert(d.getElementById(name).style.display==='block',name+' pane shown');
+      nav.back();await wait(320);
+      assert(api.viewName()==='Settings','back from '+name);
+      check('pane',name);
+    }
+    assert(errors.length===0,'browser errors: '+errors.join(' | '));
+    result.status='PASS';result.code='SETTINGS_NAV_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

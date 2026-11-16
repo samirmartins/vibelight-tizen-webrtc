@@ -1,0 +1,19 @@
+# No local state, dependency installs, product binaries or private signing inputs.
+node_modules/
+build/
+evidence/
+evidencias/
+artefatos/
+.cache/
+.local/
+__pycache__/
+*.pyc
+*.wgt
+*.exe
+*.dll
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*

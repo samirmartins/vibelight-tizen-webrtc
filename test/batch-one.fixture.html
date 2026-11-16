@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Batch one routes</title></head>
+<body><iframe id="ui" style="width:1280px;height:720px;border:0"></iframe><script>
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),checks=[];
+function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
+(async()=>{let result;try{
+ const frame=document.getElementById('ui');
+ const html=await (await fetch('/ui/index.html')).text();
+ const prelude=`<base href="/ui/"><script>
+ const A={host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)};
+ const B={host:'192.168.50.11',port:8000,fingerprint:'d'.repeat(64),deviceId:'e'.repeat(32),token:'f'.repeat(64)};
+ localStorage.setItem('vibelight.webrtc.trust.v1',JSON.stringify({version:1,gateways:[A,B]}));
+ localStorage.setItem('vibelight.webrtc.library.v1',JSON.stringify({version:1,preferred:A.fingerprint,records:[]}));
+ window.__wakePackets=[];window.vibelightWake=async mac=>window.__wakePackets.push(mac);
+ window.WebSocket=class {
+  constructor(url){this.readyState=1;this.bufferedAmount=0;this.entry=url.includes('.11:')?B:A;
+   setTimeout(()=>this.emit({type:'authentication-required',transport:'lan-ws',fingerprint:this.entry.fingerprint}),0);}
+  emit(message){this.onmessage?.({data:JSON.stringify({version:1,...message})});}
+  send(text){const message=JSON.parse(text);queueMicrotask(()=>{
+   if(message.type==='authenticate'){
+    this.emit({type:'gateway-status',hostMac:this.entry===A?'12:34:56:78:9a:bc':'12:34:56:78:9a:de'});
+    this.emit({type:'capabilities'});this.emit({type:'session-status',state:'idle'});
+   }else if(message.type==='get-apps')this.emit({type:'apps',apps:[{id:'7',title:'Synthetic Desktop'}]});
+   else if(message.type==='get-app-artwork')this.emit({type:'app-artwork',appId:message.appId,available:false});
+  });}
+  close(){this.readyState=3;}
+ };
+ <\/script>`;
+ const doc=frame.contentDocument;doc.open();doc.write(html.replace('<head>','<head>'+prelude));doc.close();
+ const w=frame.contentWindow,d=frame.contentDocument;
+ for(let i=0;i<100&&(!w.__vibelightShell?.library.record);i++)await wait(40);
+ const shell=w.__vibelightShell,el=id=>d.getElementById(id),a=shell.trust.read()[0],b=shell.trust.read()[1];
+ verify(shell.library.record?.fingerprint===a.fingerprint,'preferred PC opened at boot using the native client');
+ const wake=async(expected,mac)=>{
+  el('libraryWake').click();await wait(10);
+  verify(el('wakeDialog').open&&shell.wake.entry?.fingerprint===expected.fingerprint,'Wake targets '+expected.host);
+  verify(el('wakeMac').value===mac,'MAC belongs to '+expected.host);
+  el('wakeSend').click();await wait(10);verify(w.__wakePackets.at(-1)===mac,'packet uses selected PC MAC');el('wakeClose').click();
+ };
+ await wake(a,'12:34:56:78:9a:bc');
+ shell.hosts.onWake(b);await wait(10);
+ verify(shell.wake.entry.fingerprint===b.fingerprint&&el('wakeDetected').disabled,'explicit other-PC Wake cannot borrow the open PC MAC');
+ el('wakeMac').value='12:34:56:78:9a:de';el('wakeSave').click();el('wakeClose').click();
+ await wake(a,'12:34:56:78:9a:bc');
+ shell.library.back();shell.syncHeader();el('libraryHomeBtn').click();await wait(60);
+ await wake(a,'12:34:56:78:9a:bc');verify(shell.library.client.ready,'Home reconnects normally');
+ shell.hosts.onOpen(b);await wait(60);await wake(b,'12:34:56:78:9a:de');
+ shell.hosts.onRefresh(a);await wait(60);await wake(a,'12:34:56:78:9a:bc');
+ shell.library.back();el('libraryWake').click();verify(!el('wakeDialog').open,'no current PC cannot reuse a stale wake target');
+ result={status:'PASS',code:'BATCH_ONE_ROUTES_OK',checks};
+ }catch(error){result={status:'FAIL',code:'BATCH_ONE_ROUTES',message:String(error.stack||error),checks};}
+ await fetch('/result',{method:'POST',body:JSON.stringify(result)});
+})();
+</script></body></html>

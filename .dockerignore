@@ -1,0 +1,15 @@
+.git
+node_modules
+build
+.cache
+.local
+evidencias
+evidence
+*.wgt
+*.exe
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Interface sounds fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
+    assert(byId('interfaceSoundsSwitch').checked===true,'interface sounds are ON by default');
+    shell.open();await wait(60);
+
+    let contexts=0,tones=0,closed=0;
+    class FakeContext{
+      constructor(){contexts++;this.state='running';this.currentTime=1;this.destination={};}
+      createOscillator(){return {type:'',frequency:{setValueAtTime(){}},connect(){},start(){tones++;},stop(){},disconnect(){}};}
+      createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}};}
+      close(){this.state='closed';closed++;}
+      suspend(){this.state='suspended';}
+      resume(){this.state='running';return Promise.resolve();}
+    }
+    w.AudioContext=FakeContext;
+    const press=()=>{const event=new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true});Object.defineProperty(event,'keyCode',{value:40});d.dispatchEvent(event);};
+    press();await wait(20);
+    assert(contexts===1&&tones===1,'first menu input creates the context and plays a tick');
+    w.isInGame=true;press();await wait(20);
+    assert(tones===1,'no interface tone during gameplay');
+    w.isInGame=false;
+    byId('interfaceSoundsSwitch').checked=false;
+    byId('interfaceSoundsSwitch').dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(w.localStorage.getItem('vibelight.interface-sounds.v1')==='0','switch OFF persists');
+    press();await wait(20);
+    assert(tones===1,'disabled sounds stay silent');
+    check('toggle','on/off/in-game');
+
+    shell.sounds.stop();
+    assert(closed===1,'stopping closes the audio context');
+    shell.sounds.start();
+    byId('continueRestoreDefaults').click();await wait(20);
+    assert(shell.sounds.isEnabled()===true,'restore defaults re-enables sounds');
+    assert(w.localStorage.getItem('vibelight.interface-sounds.v1')==='1','restore persists ON');
+    check('lifecycle','stop/restore');
+    result.status='PASS';result.code='INTERFACE_SOUNDS_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

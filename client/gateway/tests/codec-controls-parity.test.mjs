@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {defaults,streamRequest} from '../src/preferences.mjs';
+import {verifyMediaSdp} from '../src/media-negotiation.mjs';
+import * as mappingApi from '../src/controller-mapping.mjs';
+import {PointerKeyboard} from '../src/pointer-keyboard.mjs';
+function native(messages){return execFileSync(process.env.VIBELIGHT_PROTOCOL_PROBE,[],{input:messages.map(m=>JSON.stringify(m)).join('\n')+'\n',encoding:'utf8',timeout:10000}).trim().split('\n').map(JSON.parse);}
+test('every reference resolution/rate reaches all five legal codec/profile choices without substitution',()=>{
+  const requests=[];
+  for(const [width,height] of [[854,480],[1280,720],[1920,1080],[2560,1440],[3840,2160]])for(const fps of [30,60])
+  for(const [codec,hdr,format] of [['h264',false,1],['hevc',false,0x100],['hevc',true,0x200],['av1',false,0x1000],['av1',true,0x2000]])
+    requests.push({request:streamRequest('7',{...defaults,width,height,fps,codec,hdr}),format});
+  const results=native(requests.map(r=>r.request));
+  for(let i=0;i<results.length;i++){
+    assert.ok(results[i].moonlight,JSON.stringify(results[i]));assert.equal(results[i].moonlight.videoFormats,requests[i].format);
+    assert.equal(results[i].moonlight.colorSpace,requests[i].request.video.hdr?2:1);
+    assert.equal(results[i].hostQuery.hdrMode,requests[i].request.video.hdr?'1':undefined);
+  }
+});
+test('AV1 HDR negotiates AV1 Main profile, without HEVC-only parameters or invented SDP bit depth',()=>{
+  const sdp='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 AV1/90000\r\na=fmtp:96 profile=0;level-idx=13;tier=0\r\na=imageattr:96 send [x=[1920:1920],y=[1080:1080],fps=[60:60]]\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 stereo=1\r\n';
+  const settings={...defaults,codec:'av1',hdr:true};verifyMediaSdp(sdp,settings,{offer:true});
+  assert.throws(()=>verifyMediaSdp(sdp.replace('profile=0','profile=1'),settings));
+});
+test('mapping profiles isolate families, migrate enabled legacy mappings, and freeze stream choices',()=>{
+  const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+  data.set('vibelight.webrtc.controller-mapping.v1',JSON.stringify({version:1,enabled:true,map:[2,1,0,3,4,5,6,7,8,9,10,11,12,13,14,15,16]}));
+  const mapping=new mappingApi.ControllerMapping(storage),value=mapping.load();
+  assert.equal(value.version,2);assert.equal(value.profiles.playstation.map[0],2);
+  assert.ok(mappingApi.assignMapping(value,0,1,'xbox'));mapping.save(value);
+  const frozen=mapping.session();assert.equal(frozen.xbox[0],1);assert.equal(frozen.playstation[0],2);
+  value.profiles.xbox.map[0]=0;assert.equal(frozen.xbox[0],1);assert.ok(Object.isFrozen(frozen.xbox));
+});
+class Target{constructor(){this.listeners=new Map();}addEventListener(t,f){this.listeners.set(t,f);}removeEventListener(t){this.listeners.delete(t);}emit(type,extra={}){this.listeners.get(type)?.({type,preventDefault(){},...extra});}}
+function pointer(){const document=new Target(),surface=new Target(),messages=[],failures=[];surface.clientWidth=100;surface.clientHeight=100;surface.videoWidth=1920;surface.videoHeight=1080;
+  surface.requestPointerLock=()=>{document.pointerLockElement=surface;document.emit('pointerlockchange');};document.exitPointerLock=()=>{document.pointerLockElement=null;document.emit('pointerlockchange');};
+  const input=new PointerKeyboard(document,surface,m=>messages.push(m),e=>failures.push(e));input.start();return {document,surface,messages,input,failures};}
+test('first mouse click acquires capture without pressing the host, and relative movement is never resolution-scaled',()=>{
+  const f=pointer();f.surface.emit('mousedown',{buttons:1});assert.equal(f.document.pointerLockElement,f.surface);
+  assert.equal(f.messages.length,0);f.document.emit('mouseup',{buttons:0});f.surface.emit('mousemove',{movementX:3,movementY:-2,buttons:0});
+  assert.equal(f.messages.at(-1).x,3);assert.equal(f.messages.at(-1).y,-2);
+  assert.ok(f.messages.every(m=>m.type!=='pointer'||m.buttons===0));f.input.stop();
+});
+test('keyboard repeat reaches the host; composition sends UTF-8 once and suppresses composing key events',()=>{
+  const f=pointer();f.document.pointerLockElement=f.surface;f.document.emit('pointerlockchange');
+  f.document.emit('keydown',{code:'KeyA'});f.document.emit('keydown',{code:'KeyA',repeat:true});f.document.emit('keyup',{code:'KeyA'});
+  assert.equal(f.messages.filter(m=>m.type==='keyboard').length,3);assert.equal(f.messages[1].repeat,true);
+  f.document.emit('compositionstart');f.document.emit('keydown',{code:'KeyE',isComposing:true});f.document.emit('compositionend',{data:'ação 🎮'});
+  assert.equal(f.messages.filter(m=>m.type==='text').length,1);assert.equal(f.messages.at(-1).text,'ação 🎮');f.input.stop();
+});
+test('keyboard works during gameplay without pointer capture while movement still requires capture',()=>{
+  const f=pointer();
+  f.document.emit('keydown',{code:'KeyW'});
+  assert.equal(f.messages.filter(m=>m.type==='keyboard').length,1);
+  f.surface.emit('mousemove',{movementX:5,movementY:5,buttons:0});
+  assert.equal(f.messages.filter(m=>m.type==='pointer').length,0);
+  assert.equal(f.messages.at(-1).key,87);f.input.stop();
+});
+test('losing capture neutralizes held input and ignores late movement, without restarting listeners',()=>{
+  const f=pointer();f.document.pointerLockElement=f.surface;f.document.emit('pointerlockchange');
+  f.document.emit('keydown',{code:'KeyW'});f.surface.emit('mousedown',{buttons:1});f.document.pointerLockElement=null;f.document.emit('pointerlockchange');
+  assert.ok(f.messages.some(m=>m.type==='keyboard'&&m.key===87&&m.pressed===false));
+  assert.ok(f.messages.some(m=>m.type==='pointer'&&m.buttons===0));const n=f.messages.length;
+  f.surface.emit('mousemove',{movementX:10,buttons:0});assert.equal(f.messages.length,n);f.input.stop();assert.equal(f.document.listeners.size,0);
+});

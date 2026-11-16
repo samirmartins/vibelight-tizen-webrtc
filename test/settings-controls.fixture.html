@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Controls settings fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {Preferences} from '/files/client/gateway/src/preferences.mjs';
+import {ControlsSettings} from '/files/client/gateway/ui/settings-controls.mjs';
+
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    await wait(300);
+    const w=frame.contentWindow,d=frame.contentDocument;
+    const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+    const preferences=new Preferences(storage);
+    const changes=[];
+    const view=new ControlsSettings({document:d,preferences,onChange:value=>changes.push(value)}).mount();
+    const byId=id=>d.getElementById(id);
+    const value=()=>preferences.load();
+    const savedKeys=()=>Object.keys(JSON.parse(data.get('vibelight.webrtc.preferences.v1')).value).sort();
+    const click=selector=>{const node=d.querySelector(selector);assert(node,'missing '+selector);node.click();};
+
+    assert(byId('rumbleFeedbackSwitch').checked===true,'rumble on by default');
+    assert(byId('mouseEmulationSwitch').checked===false,'mouse emulation off by default');
+    check('defaults','rumbleOn/mouseOff');
+
+    const rumble=byId('rumbleFeedbackSwitch');rumble.checked=false;rumble.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(value().rumble===false,'rumble OFF persisted');
+    const mouse=byId('mouseEmulationSwitch');mouse.checked=true;mouse.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(value().mouseByStart===true,'mouse emulation persisted');
+    mouse.checked=false;mouse.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(value().mouseByStart===false,'mouse emulation OFF persisted');
+
+    assert(view.set('rumble','yes')===false,'non-boolean rumble rejected');
+    assert(view.set('mouseByStart',1)===false,'non-boolean mouse rejected');
+    assert(view.set('diagnostics',true)===false,'unrelated option rejected');
+    assert(value().rumble===false&&value().mouseByStart===false,'rejections left stored values intact');
+
+    const keys=savedKeys();
+    assert(!keys.includes('controllerMapping')&&!keys.includes('controllerTuning'),'mapping/tuning storage is not invented here');
+    assert(byId('controllerMappingBtn').dataset.value===undefined,'mapping entry point untouched by this increment');
+
+    const reloaded=new ControlsSettings({document:d,preferences}).mount();
+    reloaded.apply(preferences.load());
+    assert(byId('rumbleFeedbackSwitch').checked===false,'reloaded rumble');
+    assert(byId('mouseEmulationSwitch').checked===false,'reloaded mouse emulation');
+    assert(changes.length>=3,'change callback fired');
+
+    d.getElementById('settings-list').classList.remove('hide-container');
+    d.getElementById('settings-list').style.display='flex';
+    d.getElementById('inputSettings').style.display='block';
+    for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+      frame.style.width=width+'px';frame.style.height=height+'px';
+      await wait(120);
+      const select=byId('rumbleFeedbackBtn').getBoundingClientRect();
+      const slider=byId('controllerMappingBtn').getBoundingClientRect();
+      assert(select.width>0&&select.height>0,`rumble control collapsed at ${width}x${height}`);
+      assert(slider.width>0,`mapping button collapsed at ${width}x${height}`);
+      check('layout',`${width}x${height}`);
+    }
+
+    result.status='PASS';result.code='CONTROLS_SETTINGS_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

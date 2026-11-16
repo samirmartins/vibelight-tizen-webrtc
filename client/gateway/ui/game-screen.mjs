@@ -1,0 +1,143 @@
+// Play/Resume on the canonical page: session, native video, input channels and
+// the stream menu. Media/input/session factories are injectable for tests.
+import {SessionController} from '../src/session-controller.mjs';
+import {WebRtcMedia} from '../src/webrtc-media.mjs';
+import {GameplayInput} from '../src/gameplay-input.mjs';
+import {ControllerMapping} from '../src/controller-mapping.mjs';
+import {ControllerTuning} from '../src/controller-tuning.mjs';
+import {StreamOverlay} from '../src/stream-overlay.mjs';
+import {StreamMenu} from './stream-menu.mjs';
+import {StreamStartup} from './stream-startup.mjs';
+import {GameDiagnostics} from './statistics-view.mjs';
+
+export class GameScreen {
+  constructor({document=globalThis.document,storage=globalThis.localStorage,preferences,gateway,scope=globalThis,
+    onExit=()=>{},onStart=()=>{},onPlayed=()=>{},factories={},warnings=null,reconnect=null}={}){
+    Object.assign(this,{document,storage,preferences,gateway,scope,onExit,onStart,onPlayed,factories,warnings,reconnect});
+    this.inGame=false;this.session=null;this.input=null;this.overlay=null;this.menu=null;
+    this.startupFailed=false;
+    this.recoveryUi=false;
+    this.startup=new StreamStartup({document,scope,i18n:scope.MenuI18n,onCancel:()=>this.cancelStartup()});
+  }
+  el(id){return this.document.getElementById(id);}
+  volume(){
+    try{if(this.scope.tizen?.tvaudiocontrol)return this.scope.tizen.tvaudiocontrol;}catch(_){/* Fallback below. */}
+    const video=this.el('wasm_module');
+    return {getVolume:()=>Math.round((video.volume??1)*100),setVolume:value=>{video.volume=Math.max(0,Math.min(1,value/100));},
+      getMute:()=>video.muted===true,setMute:value=>{video.muted=!!value;}};
+  }
+  init(){
+    if(this.overlay)return false;
+    const mapping=new ControllerMapping(this.storage);
+    const tuning=new ControllerTuning(this.storage);
+    this.overlay=new StreamOverlay({input:null,volume:this.volume(),session:null,clock:this.scope,
+      isInGame:()=>this.inGame,isHidden:()=>this.document.hidden===true});
+    this.input=(this.factories.input??(()=>new GameplayInput(mapping,this.scope.navigator,this.scope,()=>this.scope.performance.now(),tuning,this.overlay)))();
+    this.overlay.input=this.input;
+    this.menu=new StreamMenu({document:this.document,overlay:this.overlay,i18n:this.scope.MenuI18n,volume:this.volume()}).mount();
+    this.input.attach(this.document,this.el('wasm_module'));
+    this.input.onDisconnect=()=>this.overlay.disconnect();
+    return true;
+  }
+  play(app,{switching=false}={}){
+    const appId=typeof app==='string'?app:app?.id;
+    const title=typeof app==='string'?'':app?.title??'';
+    if(this.inGame||this.session||!this.gateway?.ready||!appId)return false;
+    const gateway=this.gateway;this.played=()=>this.onPlayed(appId,gateway);
+    this.onStart();
+    this.init();
+    const settings=this.preferences.load();
+    const video=this.el('wasm_module');
+    this.startupFailed=false;
+    this.startup.begin();
+    const media=(this.factories.media??((v,gw)=>new WebRtcMedia(v,message=>gw.send(message),channel=>this.input.channel(channel))))(video,this.gateway);
+    let reconnect=null;try{reconnect=this.reconnect?.(this.gateway)??null;}catch(_){/* Healthy Play remains available; recovery requires readable trust. */}
+    const factory=this.factories.session??((gw,md,inp,state)=>new SessionController(gw,md,inp,state,this.scope,null,
+      {reconnect,canRecover:()=>!this.document.hidden}));
+    this.session=factory(this.gateway,media,this.input,state=>this.state(state));
+    this.session.onProgress=state=>this.recoveryUi?this.startup.reconnecting():this.startup.progress(state);
+    this.session.onError=(message,context)=>this.failStartup(message,context);
+    this.overlay.session=this.session;
+    this.diagnostics=new GameDiagnostics({document:this.document,storage:this.storage,clock:this.scope,scope:this.scope,
+      overlay:this.overlay,factories:undefined,samplerFactory:this.factories.sampler??null});
+    this.diagnostics.bind({title,appId,settings,getStats:()=>media.peer?.getStats?.(),getPeer:()=>media.peer,video});
+    this.warnings?.bindSession(this.session);
+    try{
+      this.overlay.terminate();
+      this.status('Starting stream…');
+      Promise.resolve(this.session.start(appId,settings,{switching})).catch(error=>{this.lastError=error;this.failStartup(error?.message??'Stream failed');});
+      return true;
+    }catch(error){this.lastError=error;if(this.session)this.failStartup(String(error?.message??error));else{this.startup.finish();this.status(String(error?.message??error));}return false;}
+  }
+  failStartup(message,{hostStop=false}={}){
+    if(!this.session)return false;
+    this.startupFailed=true;
+    // Fatal input/media errors also arrive after the startup panel has closed.
+    // Reuse its Cancel route and menu controller without leaving dead gameplay.
+    this.overlay?.terminate();this.diagnostics?.finish();this.warnings?.reset();
+    this.startup.begin();this.setRecoveryUi(true);
+    if(hostStop){
+      this.startup.stage('Could not close the game on the PC.');
+    }else this.startup.failure(message??'Could not start the stream');
+    this.status('');
+    try{this.session.dispose?.();}catch(_){/* Local resources only. */}
+    return true;
+  }
+  cancelStartup(){
+    if(!this.session)return false;
+    this.startupFailed=false;
+    const session=this.session;
+    try{session?.disconnect?.();}catch(_){/* exit() disposes the rest. */}
+    this.exit();
+    return true;
+  }
+  state(state){
+    if(state==='reconnecting'){
+      this.overlay?.terminate();this.diagnostics?.beforeRecovery();this.warnings?.reset();this.startup.begin();this.startup.reconnecting();
+      this.setRecoveryUi(true);return;
+    }
+    if(state==='starting'||state==='connecting'){
+      if(this.recoveryUi)this.startup.reconnecting();else this.startup.progress(state);
+    }
+    if(state==='starting'||state==='connecting')this.status('Starting stream…');
+    else if(state==='streaming'){this.startup.finish(false);this.setRecoveryUi(false);this.diagnostics?.afterRecovery();this.enter();}
+    else if(state==='idle'&&!this.startupFailed)this.exit();
+  }
+  setRecoveryUi(active){
+    if(this.recoveryUi===active)return;
+    this.recoveryUi=active;this.scope.dispatchEvent?.(new CustomEvent('vibelight-recovery-state',{detail:{active}}));
+  }
+  enter(){
+    if(this.inGame)return;
+    this.inGame=true;this.scope.isInGame=true;
+    try{this.played?.();}catch(_){/* A library-cache failure must not interrupt playback. */}
+    this.scope.dispatchEvent?.(new CustomEvent('vibelight-game-state',{detail:{inGame:true}}));
+    this.el('main-header').style.display='none';
+    for(const id of ['console-panel','game-grid','host-grid','settings-list'])if(this.el(id))this.el(id).style.display='none';
+    const video=this.el('wasm_module');
+    video.style.display='';video.style.position='fixed';video.style.inset='0';video.style.width='100vw';
+    video.style.height='100vh';video.style.background='#000';video.style.zIndex='1';video.style.objectFit='contain';
+  }
+  exit(){
+    this.setRecoveryUi(false);
+    this.startup.finish();
+    this.startupFailed=false;
+    if(!this.inGame&&!this.session)return false;
+    const session=this.session;this.session=null;
+    try{session?.dispose?.();}catch(_){/* Local resources only. */}
+    this.diagnostics?.finish();this.warnings?.reset();
+    this.overlay?.terminate();this.overlay && (this.overlay.session=null);
+    this.inGame=false;this.scope.isInGame=false;
+    this.scope.dispatchEvent?.(new CustomEvent('vibelight-game-state',{detail:{inGame:false}}));
+    const header=this.el('main-header');if(header)header.style.display='';
+    for(const id of ['console-panel','game-grid'])if(this.el(id))this.el(id).style.display='';
+    const video=this.el('wasm_module');
+    for(const rule of ['position','inset','width','height','background','zIndex','objectFit'])video.style[rule]='';
+    video.style.display='none';
+    this.status('');
+    this.onExit();
+    return true;
+  }
+  status(text){const node=this.el('libraryStatus');if(node)node.textContent=text;}
+  destroy(){this.exit();this.menu?.destroy?.();this.input?.stop?.();this.overlay=null;this.menu=null;this.input=null;}
+}

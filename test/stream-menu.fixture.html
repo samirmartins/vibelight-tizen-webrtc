@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Stream menu fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {StreamOverlay} from '/files/client/gateway/src/stream-overlay.mjs';
+import {StreamMenu} from '/files/client/gateway/ui/stream-menu.mjs';
+
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    await wait(300);
+    const w=frame.contentWindow,d=frame.contentDocument;
+    if(!w?.MenuI18n)throw new Error('MenuI18n unavailable');
+    const input={suppressed:false,suppress(value){this.suppressed=!!value;}};
+    const volume={level:50,muted:false,getVolume(){return this.level;},setVolume(value){this.level=Number(value);},
+      getMute(){return this.muted;},setMute(value){this.muted=!!value;}};
+    const session={disconnects:0,ends:0,disconnect(){this.disconnects++;return true;},endHostGame(){this.ends++;return Promise.resolve();}};
+    const overlay=new StreamOverlay({clock:w,now:()=>Date.now(),input,volume,session});
+    const view=new StreamMenu({document:d,overlay,i18n:w.MenuI18n,volume});
+    view.mount();
+    const byId=id=>d.getElementById(id);
+    assert(byId('streamOverlay').hidden===true,'menu starts hidden');
+    assert(overlay.open()===true,'menu opens');
+    assert(input.suppressed===true,'open masks input');
+    assert(byId('streamOverlay').hidden===false,'menu visible');
+    const order=['resume','volume','stats','disconnect','end'].map(id=>byId('streamOverlay-'+id)?.id);
+    assert(order.every(Boolean),'all five actions exist');
+    check('actions',order);
+    assert(!byId('streamOverlay-resume').disabled,'resume enabled');
+    assert(byId('streamOverlay-stats').disabled===true,'statistics disabled without diagnostics');
+    assert(byId('streamOverlay-end').classList.contains('streamOverlayDanger'),'end is danger');
+    assert(byId('streamOverlay-resume').classList.contains('streamOverlayPrimary'),'resume is primary');
+    assert(byId('streamOverlay-resume').classList.contains('hovered'),'resume focused first');
+    assert(byId('streamOverlay-resume-label').textContent==='Resume','english label');
+
+    overlay.move('down');
+    assert(byId('streamOverlay-volume').classList.contains('hovered'),'focus moves to volume');
+    overlay.accept();
+    assert(volume.muted===true,'volume accept toggles mute');
+    assert(byId('streamOverlay-volume-label').textContent==='Volume: muted','muted label');
+    overlay.adjustVolume(1);
+    assert(volume.level===55&&volume.muted===false,'volume step adjusts and unmutes');
+
+    overlay.move('up');overlay.move('up');
+    overlay.accept();
+    assert(byId('streamOverlayConfirm').hidden===false,'confirmation shown');
+    assert(byId('streamOverlayActions').hidden===true,'actions hidden during confirmation');
+    assert(byId('streamOverlayConfirmNo').classList.contains('hovered'),'No focused by default');
+    overlay.accept();
+    assert(byId('streamOverlayConfirm').hidden===true,'No cancels confirmation');
+    assert(session.ends===0,'No does not end the game');
+
+    w.MenuI18n.choose('pt-BR');view.sync();
+    assert(byId('streamOverlayTitle').textContent==='Menu do streaming','pt-BR title');
+    assert(byId('streamOverlay-resume-label').textContent==='Retomar','pt-BR resume');
+    assert(byId('streamOverlay-end-label').textContent==='Encerrar jogo no PC','pt-BR end');
+    assert(byId('streamOverlayConfirmText').textContent.startsWith('Encerrar o jogo no PC?'),'pt-BR confirmation');
+    w.MenuI18n.choose('es');view.sync();
+    assert(byId('streamOverlay-resume-label').textContent==='Reanudar','es resume');
+    w.MenuI18n.choose('en');view.sync();
+    assert(byId('streamOverlay-resume-label').textContent==='Resume','english restored');
+
+    overlay.select(4);
+    overlay.accept();
+    overlay.selectConfirm(0);
+    overlay.accept();
+    assert(session.ends===1,'Yes ends the host game');
+    await wait(30);
+    assert(byId('streamOverlay').hidden===true,'menu hides while the stream stops');
+    assert(input.suppressed===true,'mask stays until termination');
+    overlay.terminate();
+    assert(input.suppressed===false,'termination releases mask');
+
+    assert(overlay.open()===true,'menu reopens');
+    overlay.select(3);
+    overlay.accept();
+    assert(session.disconnects===1,'disconnect calls the session');
+    assert(byId('streamOverlay').hidden===true,'disconnect hides the menu');
+    overlay.terminate();
+
+    let finish;session.endHostGame=()=>new Promise(resolve=>{finish=resolve;});
+    overlay.open();overlay.endGame();
+    assert(byId('streamOverlay-disconnect').disabled===false,'Disconnect is enabled while waiting for host');
+    byId('streamOverlay-disconnect').click();
+    assert(session.disconnects===2&&byId('streamOverlay').hidden===true,'busy Disconnect click reaches the session');
+    overlay.terminate();finish();await wait(20);
+
+    for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+      frame.style.width=width+'px';frame.style.height=height+'px';
+      await wait(120);
+      overlay.open();view.sync();
+      const panel=byId('streamOverlayPanel').getBoundingClientRect();
+      const inside=panel.left>=-1&&panel.top>=-1&&panel.right<=width+1&&panel.bottom<=height+1;
+      assert(inside,`panel clipped at ${width}x${height}: ${JSON.stringify({left:panel.left,top:panel.top,right:panel.right,bottom:panel.bottom})}`);
+      const actionsOk=[...d.querySelectorAll('#streamOverlayActions .streamOverlayAction')]
+        .every(button=>button.getBoundingClientRect().height>=40&&button.getBoundingClientRect().width>0);
+      assert(actionsOk,`action layout collapsed at ${width}x${height}`);
+      check('layout',`${width}x${height}`);
+      overlay.terminate();
+    }
+
+    result.status='PASS';result.code='STREAM_MENU_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

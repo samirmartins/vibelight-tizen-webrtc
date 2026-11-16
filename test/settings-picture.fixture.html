@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Picture settings fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {Preferences} from '/files/client/gateway/src/preferences.mjs';
+import {PictureSettings} from '/files/client/gateway/ui/settings-picture.mjs';
+
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    await wait(300);
+    const w=frame.contentWindow,d=frame.contentDocument;
+    const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+    const preferences=new Preferences(storage);
+    const changes=[];
+    const view=new PictureSettings({document:d,preferences,onChange:value=>changes.push(value)}).mount();
+    const byId=id=>d.getElementById(id);
+    const value=()=>preferences.load();
+    const savedKeys=()=>Object.keys(JSON.parse(data.get('vibelight.webrtc.preferences.v1')).value).sort();
+    const click=(selector)=>{const node=d.querySelector(selector);assert(node,'missing '+selector);node.click();};
+
+    assert(byId('selectResolution').dataset.value==='1920:1080','default resolution');
+    assert(byId('selectResolution').textContent.includes('1920 x 1080'),'default resolution label');
+    assert(byId('selectFramerate').textContent==='60 FPS','default framerate');
+    assert(byId('selectBitrate').textContent==='30 Mbps','default bitrate label');
+    assert(byId('selectCodec').textContent==='H.264','default codec');
+    assert(byId('hdrModeSwitch').checked===false&&byId('fullRangeSwitch').checked===false,'default switches off');
+    check('defaults','1920x1080/60/30000/h264');
+
+    click('.videoResolutionMenu .mdl-menu__item[data-value="854:480"]');
+    assert(value().width===854&&value().height===480,'resolution persisted');
+    assert(byId('selectResolution').textContent==='854 x 480 (480p)','resolution label updated');
+    click('.videoFramerateMenu .mdl-menu__item[data-value="30"]');
+    assert(value().fps===30&&byId('selectFramerate').textContent==='30 FPS','framerate persisted');
+    click('.videoCodecMenu .mdl-menu__item[data-value="AV1"]');
+    assert(value().codec==='av1'&&byId('selectCodec').textContent==='AV1','codec persisted');
+
+    const hdr=byId('hdrModeSwitch');hdr.checked=true;hdr.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(value().hdr===true,'HDR persisted');
+    const range=byId('fullRangeSwitch');range.checked=true;range.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(value().fullRange===true,'full range persisted');
+
+    const slider=byId('bitrateSlider');
+    slider.value='0.5';slider.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert(value().bitrateKbps===500&&byId('selectBitrate').textContent==='0.5 Mbps','minimum bitrate');
+    slider.value='150';slider.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert(value().bitrateKbps===150000&&byId('selectBitrate').textContent==='150 Mbps','maximum bitrate');
+    slider.value='200';slider.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert(value().bitrateKbps===150000,'bitrate clamps to the canonical maximum');
+    slider.value='7.5';slider.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert(value().bitrateKbps===7500&&byId('selectBitrate').textContent==='7.5 Mbps','fractional bitrate step');
+
+    assert(view.select('resolution','1:1')===false,'invalid resolution rejected');
+    assert(view.select('framerate','120')===false,'invalid framerate rejected');
+    assert(view.select('codec','VP9')===false,'invalid codec rejected');
+    assert(value().width===854&&value().fps===30,'rejections left the saved value intact');
+
+    const keys=savedKeys();
+    assert(!keys.includes('framePacing')&&!keys.includes('gameMode'),'unresolved options are not invented');
+    assert(changes.length>=7,'change callback fired');
+
+    const reloaded=new PictureSettings({document:d,preferences}).mount();
+    reloaded.apply(preferences.load());
+    assert(byId('selectResolution').dataset.value==='854:480','reloaded resolution');
+    assert(byId('selectCodec').textContent==='AV1','reloaded codec');
+    assert(byId('hdrModeSwitch').checked===true&&byId('fullRangeSwitch').checked===true,'reloaded switches');
+
+    d.getElementById('settings-list').classList.remove('hide-container');
+    d.getElementById('settings-list').style.display='flex';
+    d.getElementById('basicSettings').style.display='block';
+    for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+      frame.style.width=width+'px';frame.style.height=height+'px';
+      await wait(120);
+      const control=byId('selectResolution').getBoundingClientRect();
+      const sliderRect=byId('bitrateSlider').getBoundingClientRect();
+      const listRect=d.getElementById('settings-list').getBoundingClientRect();
+      const paneRect=d.getElementById('settings-right-pane').getBoundingClientRect();
+      assert(control.width>0&&control.height>0,`resolution control collapsed at ${width}x${height} list=${JSON.stringify(listRect)} pane=${JSON.stringify(paneRect)} control=${JSON.stringify(control)}`);
+      assert(sliderRect.width>0,`bitrate slider collapsed at ${width}x${height}`);
+      check('layout',`${width}x${height}`);
+    }
+
+    result.status='PASS';result.code='PICTURE_SETTINGS_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

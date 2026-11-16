@@ -1,0 +1,17 @@
+{
+  "name": "vibelight-webrtc-local-tools",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "description": "Pinned local JavaScript tooling; no publish or product runtime dependency",
+  "engines": {"node": ">=18"},
+  "scripts": {
+    "bundle": "node tools/bundle_ui.mjs",
+    "check:compat": "node test/tizen-compatibility.test.cjs",
+    "check:bundle": "node test/ui-bundle.test.cjs"
+  },
+  "devDependencies": {
+    "acorn": "8.15.0",
+    "esbuild": "0.25.12"
+  }
+}

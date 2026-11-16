@@ -1,0 +1,298 @@
+// Hosts screen and gateway pairing. The TV pairs with the VibeLight gateway, not
+// with the Moonlight host: there is no Sunshine PIN here. The trusted device is
+// confirmed by comparing the announced fingerprint and approving on the PC.
+import {endpoint} from '../src/trust-store.mjs';
+import {parseGatewayAddress,formatEndpoint} from '../src/gateway-address.mjs';
+
+export class HostsScreen {
+  constructor({document=globalThis.document,trust,pairingFactory,onOpen=()=>{},scope=globalThis,
+    discoveryFactory=null,networkInfo=null,crypto=globalThis.crypto,preferences=null,onDelete=()=>{},onWake=()=>{},onRefresh=()=>{}}={}){
+    Object.assign(this,{document,trust,pairingFactory,onOpen,scope,discoveryFactory,networkInfo,crypto,preferences,onDelete,onWake,onRefresh});
+    this.discovered=[];this.discoveryPending=false;this.openState=false;this.focusId=null;
+    this.pairing=null;this.listeners=[];this.active=null;
+  }
+  bind(target,type,handler){
+    if(!target?.addEventListener)return;
+    target.addEventListener(type,handler);this.listeners.push(()=>target.removeEventListener(type,handler));
+  }
+  mount(){
+    if(this.mounted)return this;
+    this.mounted=true;
+    this.bind(this.document.getElementById('addHostContainer'),'click',()=>this.openAdd());
+    this.bind(this.document.getElementById('cancelAddHost'),'click',()=>this.cancel());
+    this.bind(this.el('ipAddressFieldModeSwitch'),'change',()=>this.applyFieldMode());
+    this.bind(this.document.getElementById('continueAddHost'),'click',()=>this.probe());
+    this.bind(this.document.getElementById('cancelPairing'),'click',()=>this.cancel());
+    this.render();
+    return this;
+  }
+  el(id){return this.document.getElementById(id);}
+  open(){
+    this.openState=true;
+    this.el('settings-list').classList.add('hide-container');
+    this.el('settings-list').style.display='none';
+    this.el('host-grid').style.display='';
+    this.document.body.classList.remove('console-library');
+    this.el('header-title').textContent='PCs';
+    this.render();
+    if(!this.focusId)this.focusId=this.cardIds()[0]??null;
+    this.paint();
+    this.discover();
+    return true;
+  }
+  cards(){return [...this.document.querySelectorAll('#host-grid .host-container, #addHostContainer')];}
+  toggleMenu(card,entry){
+    const panel=entry.menuPanel,wasOpen=panel&&!panel.hidden;
+    this.closeMenu();this.focusId=card.id;this.paint();
+    if(panel&&!wasOpen){panel.hidden=false;panel.style.display='flex';panel.querySelector('button')?.focus();}
+    return panel?!panel.hidden:false;
+  }
+  menu(){return [...this.document.querySelectorAll('#host-grid [id^="host-menu-panel-"]')].find(panel=>!panel.hidden)??null;}
+  closeMenu(){const panel=this.menu();if(!panel)return false;panel.hidden=true;panel.style.display='none';this.el(this.focusId)?.focus();return true;}
+  press(){const card=this.el(this.focusId);const button=card?.querySelector('.host-menu-button');if(!button)return false;button.click();return true;}
+  showDetails(entry){
+    let overlay=this.el('hostDetailsOverlay');
+    if(!overlay){
+      overlay=this.document.createElement('div');
+      overlay.id='hostDetailsOverlay';overlay.className='dialog-overlay';overlay.style.display='none';
+      const dialog=this.document.createElement('dialog');dialog.id='hostDetailsDialog';dialog.className='mdl-dialog';
+      const title=this.document.createElement('h3');title.id='hostDetailsTitle';title.className='mdl-dialog__title';title.textContent='PC details';
+      const content=this.document.createElement('div');content.id='hostDetailsText';content.className='mdl-dialog__content';
+      content.style.whiteSpace='pre-wrap';
+      const actions=this.document.createElement('div');actions.className='mdl-dialog__actions';
+      const close=this.document.createElement('button');close.type='button';close.id='closeHostDetails';
+      close.className='mdl-button mdl-js-button mdl-button--raised';close.textContent='Close';
+      close.addEventListener('click',()=>{dialog.close();overlay.style.display='none';this.scope.isDialogOpen=false;});
+      actions.appendChild(close);dialog.append(title,content,actions);overlay.appendChild(dialog);this.document.body.appendChild(overlay);
+      dialog.addEventListener('cancel',event=>{event.preventDefault();close.click();});
+    }
+    this.el('hostDetailsText').textContent=`Host: ${entry.host}\nPort: ${entry.port}\nFingerprint: ${entry.fingerprint}`;
+    overlay.style.display='flex';this.el('hostDetailsDialog').showModal();this.scope.isDialogOpen=true;
+    this.el('closeHostDetails').focus();
+    return true;
+  }
+  isOpen(){return this.openState;}
+  cardIds(){return this.cards().map(card=>card.id);}
+  paint(){
+    for(const card of this.cards())card.classList.toggle('hovered',card.id===this.focusId);
+    const current=this.focusId?this.el(this.focusId):null;current?.scrollIntoView?.({block:'nearest'});current?.focus?.();
+  }
+  move(direction){
+    const ids=this.cardIds();if(!ids.length)return false;
+    const current=ids.indexOf(this.focusId),step=direction==='up'||direction==='left'?-1:1;
+    const index=current<0?0:(current+step+ids.length)%ids.length;
+    this.focusId=ids[index];this.paint();return true;
+  }
+  accept(){
+    const card=this.focusId?this.el(this.focusId):null;
+    if(!card)return false;card.click();return true;
+  }
+  input(action){
+    if(!this.openState)return false;
+    const panel=this.menu();
+    if(panel){
+      if(action==='back')return this.closeMenu();
+      const items=[...panel.querySelectorAll('button')].filter(button=>!button.disabled);
+      if(action==='accept'){this.document.activeElement?.click?.();return true;}
+      if(['up','down','left','right'].includes(action)){const index=items.indexOf(this.document.activeElement),step=action==='up'||action==='left'?-1:1;items[(index+step+items.length)%items.length]?.focus();return true;}
+    }
+    if(['up','down','left','right'].includes(action))return this.move(action);
+    if(action==='accept')return this.accept();
+    return false;
+  }
+  async discover(){
+    if(!this.discoveryFactory||!this.networkInfo||this.discoveryPending)return [];
+    this.discoveryPending=true;
+    try{
+      const info=await this.networkInfo();
+      if(!info?.ip||!info?.mask)return [];
+      const bytes=new Uint8Array(16);this.crypto?.getRandomValues?.(bytes);
+      const nonce=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+      const discovery=this.discoveryFactory();
+      let saved=[];try{saved=this.trust.read();}catch(_){}
+      const ports=[...new Set([8000,...saved.map(entry=>entry.port)])];
+      const result=await discovery.request('discover',{ip:info.ip,mask:info.mask,nonce,ports},8000);
+      this.discovered=Array.isArray(result?.hosts)?result.hosts.filter(host=>host&&typeof host.host==='string'):[];
+      this.render();
+      return this.discovered;
+    }catch(_){return [];}
+    finally{this.discoveryPending=false;}
+  }
+  render(){
+    for(const card of this.cards())if(card.id!=='addHostContainer')card.remove();
+    const grid=this.el('host-grid');
+    const add=this.el('addHostContainer');
+    let entries=[];
+    try{entries=this.trust.read();}catch(_){entries=[];}
+    const known=new Set(entries.map(entry=>formatEndpoint(entry.host,entry.port)));
+    for(const entry of entries){
+      const card=this.document.createElement('div');
+      card.id='host-container-'+entry.fingerprint;
+      card.className='host-container mdl-card mdl-shadow--4dp';
+      card.setAttribute('role','link');card.tabIndex=0;
+      card.setAttribute('aria-label',entry.host);
+      const title=this.document.createElement('div');
+      title.className='mdl-card__title mdl-card--expand';
+      const box=this.document.createElement('div');
+      box.className='host-title mdl-card__title-text';
+      const text=this.document.createElement('span');
+      text.className='host-text';text.textContent=entry.host;
+      box.appendChild(text);title.appendChild(box);card.appendChild(title);
+      const menu=this.document.createElement('button');
+      menu.type='button';menu.id='host-menu-'+entry.fingerprint;
+      menu.className='host-menu-button';menu.textContent='⋯';
+      menu.setAttribute('aria-label','Remove '+entry.host);
+      menu.addEventListener('click',event=>{event.stopPropagation();this.toggleMenu(card,entry);});
+      card.appendChild(menu);
+      const panel=this.document.createElement('div');
+      panel.id='host-menu-panel-'+entry.fingerprint;panel.hidden=true;
+      panel.style.cssText='position:absolute;right:12px;top:52px;z-index:5;display:none;flex-direction:column;gap:6px;padding:8px;background:#1b2431;border:1px solid #4b5569;border-radius:8px';
+      const action=(id,text,handler)=>{const button=this.document.createElement('button');
+        button.type='button';button.id=id;button.className='mdl-button mdl-js-button';button.textContent=text;
+        button.addEventListener('click',event=>{event.stopPropagation();panel.hidden=true;panel.style.display='none';handler();});panel.appendChild(button);};
+      action('host-menu-refresh-'+entry.fingerprint,'Refresh apps',()=>this.onRefresh(entry));
+      action('host-menu-wake-'+entry.fingerprint,'Wake PC',()=>this.onWake(entry));
+      action('host-menu-details-'+entry.fingerprint,'Details',()=>this.showDetails(entry));
+      action('host-menu-delete-'+entry.fingerprint,'Delete PC',()=>this.onDelete(entry));
+      entry.menuPanel=panel;
+      card.style.position='relative';card.appendChild(panel);
+      card.addEventListener('click',()=>this.onOpen(entry));
+      grid.insertBefore(card,add);
+    }
+    for(const host of this.discovered){
+      if(known.has(formatEndpoint(host.host,host.port)))continue;
+      const card=this.document.createElement('div');
+      card.id='host-container-discovered-'+host.host+(host.port===8000?'':':'+host.port);
+      card.className='host-container mdl-card mdl-shadow--4dp';
+      card.dataset.discovered='true';card.setAttribute('role','link');card.tabIndex=0;
+      card.setAttribute('aria-label',host.name||host.host);
+      const title=this.document.createElement('div');
+      title.className='mdl-card__title mdl-card--expand';
+      const box=this.document.createElement('div');
+      box.className='host-title mdl-card__title-text';
+      const text=this.document.createElement('span');
+      text.className='host-text';text.textContent=(host.name||host.host)+' · Pair';
+      box.appendChild(text);title.appendChild(box);card.appendChild(title);
+      card.addEventListener('click',()=>{this.openAdd();this.el('ipAddressTextInput').value=formatEndpoint(host.host,host.port);this.probe(endpoint(host.host,host.port));});
+      grid.insertBefore(card,add);
+    }
+    if(!this.focusId||!this.el(this.focusId))this.focusId=this.cardIds()[0]??null;
+    this.paint();
+    return entries.length+this.discovered.filter(host=>!known.has(formatEndpoint(host.host,host.port))).length;
+  }
+  fieldMode(){
+    try{return this.preferences?.load()?.ipAddressFieldMode===true;}catch(_){return false;}
+  }
+  applyFieldMode(){
+    const mode=this.fieldMode();
+    const text=this.el('ipAddressInputField'),fields=this.el('ipAddressSelectFields');
+    if(text)text.style.display=mode?'none':'';
+    if(fields)fields.style.display=mode?'':'none';
+    for(let index=1;index<=4;index++){
+      const select=this.el('ipAddressField'+index);
+      if(!select||select.options.length)continue;
+      for(let value=0;value<256;value++){const option=this.document.createElement('option');option.value=String(value);option.textContent=String(value);select.appendChild(option);}
+      if(index===1)select.value='192';else if(index===2)select.value='168';else if(index===3)select.value='1';else select.value='10';
+    }
+    return mode;
+  }
+  parseAddress(value){
+    if(this.fieldMode()){
+      const parts=[1,2,3,4].map(index=>Number(this.el('ipAddressField'+index)?.value));
+      if(parts.some(part=>!Number.isInteger(part)||part<0||part>255))return null;
+      try{return endpoint(parts.join('.'),8000);}catch(_){return null;}
+    }
+    return parseGatewayAddress(value);
+  }
+  openAdd(){
+    if(this.active)return false;
+    this.active='add';
+    this.el('addHostDialogOverlay').style.display='flex';
+    this.el('addHostDialog').showModal();
+    this.scope.isDialogOpen=true;
+    this.el('ipAddressTextInput').value='';
+    this.el('continueAddHost').disabled=false;
+    this.applyFieldMode();
+    (this.fieldMode()?this.el('ipAddressField1'):this.el('ipAddressTextInput')).focus();
+    return true;
+  }
+  dialogText(text){
+    const node=this.el('pairingDialogText');
+    if(node)node.textContent=text;
+  }
+  showPairing(){
+    const text=this.el('pairingDialogText');
+    if(text)text.style.display='';
+    this.el('pairingDialogOverlay').style.display='flex';
+    if(!this.el('pairingDialog').open)this.el('pairingDialog').showModal();
+    this.scope.isDialogOpen=true;
+    let confirm=this.el('confirmPairing');
+    if(!confirm){
+      confirm=this.document.createElement('button');
+      confirm.type='button';confirm.id='confirmPairing';
+      confirm.className='mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect';
+      confirm.textContent='Certificate matches';
+      const actions=this.el('pairingDialog').querySelector('.mdl-dialog__actions');
+      actions.insertBefore(confirm,actions.firstChild);
+      confirm.addEventListener('click',()=>this.confirm());
+    }
+  }
+  probe(target=null){
+    target=target??this.parseAddress(this.el('ipAddressTextInput').value);
+    if(!target){
+      this.dialogText('Enter the PC name, IPv4 or [IPv6]:port shown by the gateway.');
+      this.showPairing();this.el('confirmPairing').hidden=true;return false;
+    }
+    this.el('continueAddHost').disabled=true;
+    this.dialogText('Checking the gateway certificate…');
+    this.showPairing();this.el('confirmPairing').hidden=true;
+    this.pairing=this.pairingFactory({onState:state=>this.state(state)});
+    Promise.resolve(this.pairing.probe(target.host,target.port)).then(candidate=>{
+      this.candidate=candidate;
+      this.dialogText('Compare this fingerprint with the gateway on the PC:\n'+candidate.fingerprint+'\n\nIf it matches, confirm and approve this TV on the PC.');
+      this.el('confirmPairing').hidden=false;
+      this.el('confirmPairing').focus();
+    }).catch(error=>{
+      this.dialogText('Could not reach the gateway: '+(error?.message??'unknown error'));
+      this.el('confirmPairing').hidden=true;
+    });
+    return true;
+  }
+  confirm(){
+    if(!this.pairing||!this.candidate)return false;
+    this.el('confirmPairing').disabled=true;
+    this.dialogText('Approve this TV on the PC. Waiting for confirmation…');
+    Promise.resolve(this.pairing.confirm()).then(()=>{
+      this.el('confirmPairing').disabled=false;
+      this.candidate=null;this.pairing=null;
+      this.closeDialogs();
+      this.render();
+      this.onOpen?.(null);
+    }).catch(error=>{
+      this.el('confirmPairing').disabled=false;
+      this.dialogText('Pairing did not complete: '+(error?.message??'unknown error'));
+    });
+    return true;
+  }
+  state(state){
+    if(state?.state==='authorize-on-pc')this.dialogText('Approve this TV on the PC. Pairing code: '+state.code);
+    else if(state?.state==='connecting')this.dialogText('Connecting to the gateway…');
+    else if(state?.state==='paired')this.dialogText('Pairing complete.');
+    else if(state?.state==='failed')this.dialogText('Pairing failed: '+(state.code??'unknown'));
+  }
+  cancel(){
+    try{this.pairing?.cancel?.();}catch(_){/* Closing the flow is local. */}
+    this.pairing=null;this.candidate=null;this.active=null;
+    this.closeDialogs();
+    return true;
+  }
+  closeDialogs(){
+    for(const [dialogId,overlayId] of [['addHostDialog','addHostDialogOverlay'],['pairingDialog','pairingDialogOverlay']]){
+      const dialog=this.el(dialogId);
+      if(dialog?.open)dialog.close();
+      this.el(overlayId).style.display='none';
+    }
+    this.scope.isDialogOpen=false;this.active=null;
+  }
+  destroy(){this.cancel();this.listeners.splice(0).forEach(remove=>remove());this.mounted=false;}
+}

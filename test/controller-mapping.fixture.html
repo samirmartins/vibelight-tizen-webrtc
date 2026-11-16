@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Controller mapping fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted');
+    const shell=w.__vibelightShell,menu=shell.mappingMenu,byId=id=>d.getElementById(id);
+    assert(menu.open()===true,'editor opens');
+    assert(byId('controllerMappingDialog').open===true,'dialog is modal');
+    assert(byId('cm-key-grid').querySelectorAll('.cm-key').length===17,'17 physical buttons');
+    assert(byId('cm-family-xbox').classList.contains('cm-active'),'Xbox profile active');
+    byId('cm-key-0').focus();
+    byId('cm-key-0').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',keyCode:40,bubbles:true,cancelable:true}));await wait(20);
+    assert(byId('controllerMappingDialog').contains(d.activeElement),'D-pad does not navigate the settings behind the dialog');
+    check('open','17 keys; modal input contained');
+
+    menu.selectKey(0);menu.el('cm-change').click();await wait(20);
+    assert(byId('cm-choice').hidden===false,'target chooser shown');
+    const targets=[...byId('cm-targets').querySelectorAll('.cm-target')].map(node=>Number(node.id.split('-')[2]));
+    assert(!targets.includes(6)&&!targets.includes(7),'triggers are not valid targets for a face button');
+    byId('cm-target-1').click();await wait(20);
+    assert(menu.draft.profiles.xbox.map[0]===1&&menu.draft.profiles.xbox.map[1]===0,'assignment swaps in the draft');
+    assert(menu.el('cm-changes').textContent.includes('→'),'changes summary updated');
+    check('swap','A<->B');
+
+    byId('cm-family-playstation').click();await wait(10);
+    assert(menu.family==='playstation'&&byId('cm-profile-title').textContent==='PlayStation','family switched');
+    menu.selectKey(2);menu.el('cm-change').click();await wait(10);
+    byId('cm-target-3').click();await wait(10);
+    menu.el('cm-save').click();await wait(30);
+    assert(byId('controllerMappingDialog').open===false,'save closes');
+    const saved=JSON.parse(w.localStorage.getItem('vibelight.webrtc.controller-mapping.v2'));
+    assert(saved.profiles.xbox.map[0]===1&&saved.profiles.playstation.map[2]===3,'profiles persisted independently');
+    check('save','both families');
+
+    assert(menu.open()===true,'editor reopens');
+    menu.selectKey(4);menu.el('cm-change').click();await wait(10);
+    byId('cm-target-5').click();await wait(10);
+    menu.el('cm-cancel').click();await wait(20);
+    const unchanged=JSON.parse(w.localStorage.getItem('vibelight.webrtc.controller-mapping.v2'));
+    assert(unchanged.profiles.xbox.map[4]===4,'cancel discards the draft');
+    check('cancel','discarded');
+
+    assert(menu.open()===true,'editor reopens for reset');
+    byId('cm-reset').click();await wait(20);
+    assert(menu.draft.profiles.xbox.map.every((value,index)=>value===index),'reset restores the family layout');
+    menu.el('cm-cancel').click();
+    check('reset','layout');
+
+    assert(menu.open()===true,'editor reopens for tuning');
+    byId('cm-analog-row').click();await wait(20);
+    assert(byId('cm-analog-panel').hidden===false,'tuning panel opens');
+    byId('cm-tuning-enabled').click();
+    byId('cm-deadzone').click();
+    byId('cm-curve').click();
+    byId('cm-invert-left').click();
+    byId('cm-swap-sticks').click();
+    byId('cm-trigger-threshold').click();
+    menu.el('cm-save').click();await wait(30);
+    const tuning=JSON.parse(w.localStorage.getItem('vibelight.webrtc.controller-tuning.v2')).profiles.xbox;
+    assert(tuning.enabled===true&&tuning.deadzone===0.05&&tuning.curve===0.75&&tuning.invertLeft===1&&tuning.swapSticks===true&&tuning.triggerThreshold===0.05,'tuning values persisted');
+    check('tuning','saved');
+
+
+    const pads=[{connected:true,index:0,id:'Synthetic pad',buttons:Array.from({length:17},()=>({pressed:false})),axes:[0,0,0,0]}];
+    menu.navigator={getGamepads:()=>pads};
+    assert(menu.open()===true,'editor reopens for pad tests');
+    const dialog=byId('controllerMappingDialog');
+    const key=name=>(d.activeElement??dialog).dispatchEvent(new w.KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true}));
+    menu.focus('cm-key-0');key('ArrowRight');await wait(20);
+    assert(menu.focused==='cm-key-1','ArrowRight moves within the key grid');
+    key('ArrowDown');await wait(20);
+    assert(menu.focused==='cm-key-9','ArrowDown moves eight buttons down');
+    key('ArrowUp');await wait(20);
+    assert(menu.focused==='cm-key-1','ArrowUp returns to the first row');
+    key('ArrowUp');await wait(20);
+    assert(menu.focused==='cm-family-xbox','ArrowUp from the first row reaches the family tabs');
+    key('ArrowDown');await wait(20);
+    assert(menu.focused==='cm-key-1','ArrowDown returns to the key grid');
+    menu.focus('cm-change');key('Enter');await wait(20);
+    assert(byId('cm-choice').hidden===false,'Enter activates Change');
+    key('ArrowDown');await wait(20);
+    assert(menu.focused?.startsWith('cm-target-'),'ArrowDown reaches the target list');
+    key('Enter');await wait(20);
+    assert(byId('cm-choice').hidden===true,'Enter picks a target');
+    check('dpad','grid/family/targets');
+
+    pads[0].buttons[5].pressed=true;await wait(140);
+    assert(menu.family==='playstation','R1 switches family forward');
+    pads[0].buttons[5].pressed=false;await wait(80);
+    pads[0].buttons[4].pressed=true;await wait(140);
+    assert(menu.family==='xbox','L1 switches family back');
+    pads[0].buttons[4].pressed=false;await wait(80);
+    check('family','L1/R1');
+
+    pads[0].buttons[0].pressed=true;
+    byId('cm-test').click();await wait(160);
+    assert(menu.testing===true,'test mode starts');
+    assert(byId('cm-key-0').classList.contains('cm-pressed'),'pressed button lights up');
+    assert(byId('cm-change').disabled===true,'editing is disabled while testing');
+    const familyDuringTest=menu.family;
+    pads[0].buttons[4].pressed=true;await wait(120);
+    assert(menu.family===familyDuringTest,'family does not change while testing');
+    pads[0].buttons[4].pressed=false;
+    pads[0].buttons[16].pressed=true;
+    await wait(3300);
+    assert(menu.testing===false,'holding Guide for three seconds stops the test');
+    pads[0].buttons[16].pressed=false;pads[0].buttons[0].pressed=false;
+    menu.close();
+    check('test','guide exit');
+
+    for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+      frame.style.width=width+'px';frame.style.height=height+'px';
+      await wait(120);
+      menu.open();await wait(30);
+      const rect=byId('controllerMappingDialog').getBoundingClientRect();
+      assert(rect.width>0&&rect.height>0&&rect.left>=-1&&rect.top>=-1&&rect.right<=width+1&&rect.bottom<=height+1,
+        `dialog clipped at ${width}x${height}: ${JSON.stringify(rect)}`);
+      check('layout',`${width}x${height}`);
+      menu.close();
+    }
+    result.status='PASS';result.code='MAPPING_MENU_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Maintenance fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,p=()=>shell.preferences.load(),byId=id=>d.getElementById(id);
+    shell.open();await wait(40);
+
+    const changed={...p(),width:854,height:480,fps:30,codec:'av1',rumble:false,optimizeGames:false};
+    shell.preferences.save(changed);
+    shell.reapply();
+    assert(p().width===854,'non-default preferences saved');
+    const mapping={version:2,profiles:{xbox:{map:[1,0,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},
+      playstation:{map:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},
+      nintendo:{map:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]}}};
+    w.localStorage.setItem('vibelight.webrtc.controller-mapping.v2',JSON.stringify(mapping));
+
+    byId('restoreDefaultsBtn').click();await wait(40);
+    assert(byId('restoreDefaultsDialog').open===true,'restore confirmation opens');
+    assert(d.activeElement?.id==='cancelRestoreDefaults','cancel is focused by default');
+    byId('cancelRestoreDefaults').click();await wait(30);
+    assert(byId('restoreDefaultsDialog').open===false,'cancel closes');
+    assert(p().width===854,'cancel keeps preferences');
+    check('restore-cancel','unchanged');
+
+    byId('restoreDefaultsBtn').click();await wait(40);
+    byId('continueRestoreDefaults').click();await wait(60);
+    assert(byId('restoreDefaultsDialog').open===false,'confirm closes');
+    assert(p().width===1920&&p().height===1080&&p().fps===60&&p().codec==='h264'&&p().rumble===true&&p().optimizeGames===true,'defaults restored');
+    assert(shell.panes[0].value.codec==='h264'&&shell.panes[3].value.optimizeGames===true,'panes reflect the reset');
+    const stored=JSON.parse(w.localStorage.getItem('vibelight.webrtc.controller-mapping.v2'));
+    assert(stored.profiles.xbox.map[0]===1,'controller mapping is preserved by restore defaults');
+    check('restore-confirm','defaults; mapping kept');
+
+    shell.trust.save({host:'192.168.1.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    assert(shell.trust.read().length===1,'trusted PC seeded');
+    byId('removeAllHostsBtn').click();await wait(40);
+    assert(byId('deleteHostDialog').open===true,'remove-all confirmation opens');
+    byId('cancelDeleteHost').click();await wait(30);
+    assert(shell.trust.read().length===1,'cancel keeps the PC');
+    byId('removeAllHostsBtn').click();await wait(40);
+    byId('continueDeleteHost').click();await wait(40);
+    assert(shell.trust.read().length===0,'confirm removes all saved PCs');
+    check('hosts','remove all confirmed');
+
+    result.status='PASS';result.code='MAINTENANCE_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

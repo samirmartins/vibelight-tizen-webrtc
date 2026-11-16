@@ -1,0 +1,72 @@
+// Wake-on-LAN dialog. The UDP packet comes from the canonical WASM helper that
+// the package ships; this view only validates, stores the MAC and reports.
+import {validWakeMac} from '../src/wake-service.mjs';
+
+export class WakeDialog {
+  constructor({document=globalThis.document,store,transport=null,inGame=()=>false,onStatus=()=>{},detected=()=>null,currentEntry=null}={}){
+    Object.assign(this,{document,store,transport,inGame,onStatus,detected,currentEntry});this.entry=null;this.detectedMac=null;this.listeners=[];
+  }
+  el(id){return this.document.getElementById(id);}
+  bind(target,type,handler){
+    if(!target?.addEventListener)return;
+    target.addEventListener(type,handler);this.listeners.push(()=>target.removeEventListener(type,handler));
+  }
+  mount(){
+    if(this.mounted)return this;
+    this.mounted=true;
+    this.bind(this.el('libraryWake'),'click',()=>this.open());
+    this.bind(this.el('wakeSend'),'click',()=>this.send());
+    this.bind(this.el('wakeSave'),'click',()=>this.save());
+    this.bind(this.el('wakeClose'),'click',()=>this.close());
+    this.bind(this.el('wakeDetected'),'click',()=>{
+      if(!this.detectedMac){this.status('No physical MAC was detected for this PC.');return false;}
+      this.el('wakeMac').value=this.detectedMac;this.status('Detected MAC filled in. Save to keep it.');
+      return true;
+    });
+    return this;
+  }
+  status(text){const node=this.el('wakeStatus');if(node)node.textContent=text;this.onStatus(text);}
+  open(entry=this.currentEntry?this.currentEntry():this.entry){
+    if(this.inGame()){this.status('Wake PC is only available in menus.');return false;}
+    this.entry=entry??null;
+    if(!this.entry){this.status('Choose a PC first.');return false;}
+    this.el('wakeDialogOverlay').style.display='flex';
+    this.el('wakeDialog').showModal();
+    try{const value=this.detected?.(this.entry);this.detectedMac=validWakeMac(String(value??'').toLowerCase())?String(value).toLowerCase():null;}
+    catch(_){this.detectedMac=null;}
+    const detected=this.el('wakeDetected');
+    if(detected){detected.disabled=!this.detectedMac;detected.title=this.detectedMac?'':'No physical MAC was detected for this PC.';}
+    this.el('wakeMac').value=this.store.mac(this.entry.fingerprint)??(this.detectedMac??'');
+    this.status('');
+    this.el('wakeMac').focus();
+    return true;
+  }
+  close(){
+    const dialog=this.el('wakeDialog');
+    if(dialog?.open)dialog.close();
+    this.el('wakeDialogOverlay').style.display='none';
+    this.status('');
+    return true;
+  }
+  mac(){return String(this.el('wakeMac').value??'').trim().toLowerCase();}
+  save(){
+    if(!this.entry)return false;
+    try{this.store.save(this.entry.fingerprint,this.mac());}
+    catch(_){this.status('Enter a valid physical adapter MAC, for example 12:34:56:78:9A:BC.');return false;}
+    this.status('MAC saved for this PC.');
+    return true;
+  }
+  send(){
+    if(!this.entry)return false;
+    if(this.inGame()){this.status('Wake PC is only available in menus.');return false;}
+    const mac=this.mac();
+    if(!validWakeMac(mac)){this.status('Enter a valid physical adapter MAC, for example 12:34:56:78:9A:BC.');return false;}
+    if(!this.transport){this.status('The WASM wake helper is not packaged in this build yet.');return false;}
+    this.status('Sending wake packet…');
+    Promise.resolve(this.transport.wake(mac)).then(()=>this.status('Wake packet sent.'),error=>{
+      this.status(String(error?.message??error??'Wake packet failed.'));
+    });
+    return true;
+  }
+  destroy(){this.close();this.listeners.splice(0).forEach(remove=>remove());this.mounted=false;}
+}

@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Diagnostic history integration</title></head>
+<body><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {DiagnosticsStore} from '/client/gateway/src/diagnostics-store.mjs';
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
+(async()=>{let result,restore;try{
+ const frame=document.getElementById('ui');
+ if(frame.contentDocument?.readyState!=='complete'||!frame.contentWindow.location.pathname.startsWith('/ui/'))
+  await new Promise(resolve=>{frame.onload=resolve;});
+ const w=frame.contentWindow,d=frame.contentDocument;
+ for(let i=0;i<80&&!w.__vibelightShell;i++)await wait(40);
+ const shell=w.__vibelightShell,el=id=>d.getElementById(id),key='vibelight.webrtc.diagnostics.v1';
+ verify(Boolean(shell),'production shell booted');
+ const history=shell.diagnosticsHistory,game=shell.game;
+ el('diagnosticsHistoryBtn').click();verify(!el('diagnosisList').children.length,'history opened before the first session');el('diagnosisClose').click();
+ let starts=0,stops=0,number=0;
+ game.gateway={ready:true};game.factories={
+  media:()=>({}),input:()=>({attach(){},stop(){},suppress(){}}),
+  session:(gw,media,input,state)=>({start:async()=>{state('starting');queueMicrotask(()=>state('streaming'));},dispose(){}}),
+  sampler:()=>({start(){starts++;},stop(){stops++;return {groups:{Video:{decodedFps:{value:50+number,unit:'fps',coverage:'session'}}}};},
+   snapshot:()=>({groups:{Video:{decodedFps:{value:50+number,unit:'fps',coverage:'session'}}}})})
+ };
+ for(number=0;number<11;number++){
+  verify(game.play({id:'7',title:'Session '+number}),'play '+number+' starts');await wait(10);
+  verify(game.inGame&&!game.diagnostics.isRecording(),'new session starts OFF');
+  game.overlay.open();verify(el('streamOverlay-stats-label').textContent==='Statistics: Off','OFF is shown before activation');game.overlay.select(2);game.overlay.accept();
+  verify(el('streamOverlay-stats-label').textContent==='Statistics: On','explicit activation shows On');
+  game.overlay.accept();
+  verify(el('streamOverlay-stats-label').textContent==='Statistics: hidden · recording','hidden panel still reports recording');
+  if(number===0){
+   for(const [locale,label] of [['pt-BR','Estatísticas: ocultas · registro ativo'],['es','Estadísticas: ocultas · registro activo'],['en','Statistics: hidden · recording']]){
+    w.MenuI18n.choose(locale);game.overlay.select(2);verify(el('streamOverlay-stats-label').textContent===label,'hidden recording label '+locale);
+   }
+  }
+  game.exit();verify(!game.diagnostics.isRecording(),'session completion ends collection');
+ }
+ verify(starts===11&&stops===11,'one activation and finish per session');
+ el('diagnosticsHistoryBtn').click();await wait(20);
+ verify(el('diagnosisList').children.length===10,'long-lived history sees the newest ten sessions');
+ verify(el('diagnosis-record-0').textContent.includes('Session 10')&&!el('diagnosisList').textContent.includes('Session 0 ·'),'retention evicts only the oldest session');
+ el('diagnosisClose').click();el('diagnosticsReportBtn').click();
+ verify(history.selected[0]===history.storeRef().list()[0].id,'Last diagnosis selects the new summary');
+ el('diagnosisClose').click();el('diagnosticsHistoryBtn').click();
+ el('diagnosis-record-0').click();el('diagnosis-record-2').click();
+ verify(el('diagnosisDevice').textContent.includes('A/B')&&el('diagnosisRows').textContent.includes('-2'),'any two fresh sessions compare');
+ el('diagnosisClear').click();el('diagnosis-record-0').click();el('diagnosisDelete').click();
+ const target=history.pendingDelete,before=w.localStorage.getItem(key),proto=w.Storage.prototype,original=proto.setItem;
+ let deny=true,writes=0;
+ proto.setItem=function(k,v){if(k===key){writes++;if(deny)throw new w.DOMException('Synthetic quota','QuotaExceededError');}return original.call(this,k,v);};
+ restore=()=>{proto.setItem=original;};
+ const errors=[['en','Could not delete diagnosis. Previous history was preserved.'],
+  ['pt-BR','Não foi possível excluir o diagnóstico. O histórico anterior foi preservado.'],
+  ['es','No se pudo eliminar el diagnóstico. Se conservó el historial anterior.']];
+ for(const [locale,message] of errors){
+  w.MenuI18n.choose(locale);el('diagnosisConfirmDelete').click();
+  verify(el('diagnosisFoot').textContent===message,'deletion failure is visible in '+locale);
+  verify(history.pendingDelete===target&&history.selected[0]===target,'failure keeps target and selection');
+  verify(!el('diagnosisConfirmDelete').hidden&&el('diagnosisList').children.length===10,'confirmation remains retryable');
+  verify(w.localStorage.getItem(key)===before,'failed write preserves persisted history');
+ }
+ const count=writes;el('diagnosisCancelDelete').click();verify(writes===count&&!history.pendingDelete,'Cancel never persists a deletion');
+ w.MenuI18n.choose('en');el('diagnosisDelete').click();el('diagnosisConfirmDelete').click();deny=false;
+ const writer=new DiagnosticsStore(w.localStorage),sample=writer.list()[0];
+ const added={...sample,id:'f'.repeat(32),savedAt:Date.now(),context:{...sample.context,title:'New external session'}};
+ writer.add(added);const other=writer.list().find(r=>r.id!==target&&r.id!==added.id);writer.remove(other.id);
+ const expected=writer.list().filter(r=>r.id!==target).map(r=>r.id);
+ el('diagnosisConfirmDelete').click();
+ verify(!history.pendingDelete&&!history.selected.length&&!history.deleteError,'successful retry clears only the completed confirmation');
+ verify(new DiagnosticsStore(w.localStorage).list().map(r=>r.id).join(',')===expected.join(','),'stale deletion preserves new sessions and respects another deletion');
+ verify(el('diagnosisList').textContent.includes('New external session'),'newly persisted session appears in the same dialog');
+ verify(!el('diagnosisFoot').textContent.includes('Could not'),'success clears the failure message');
+ el('diagnosis-record-0').click();el('diagnosis-record-1').click();writer.remove(history.selected[0]);history.render();
+ verify(history.selected.length===1&&el('diagnosisCompare').disabled,'a record removed elsewhere cannot remain in A/B selection');
+ for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+  frame.style.width=width+'px';frame.style.height=height+'px';await wait(100);
+  const box=el('diagnosisDialog').getBoundingClientRect();
+  verify(box.left>=-1&&box.right<=width+1&&box.top>=-1&&box.bottom<=height+1,'history fits '+width+'x'+height);
+ }
+ el('diagnosisClose').click();result={status:'PASS',code:'BATCH_TWO_DIAGNOSTICS_OK',checks};
+ }catch(error){result={status:'FAIL',code:'BATCH_TWO_DIAGNOSTICS',message:String(error.stack||error),checks};}
+ finally{restore?.();}
+ await fetch('/result',{method:'POST',body:JSON.stringify(result)});
+})();
+</script></body></html>

@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Legacy API surface integration</title></head>
+<body><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe><script>
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function verify(value,label){if(!value)throw Error(label);checks.push(label);}
+(async()=>{let result;try{
+ const frame=document.getElementById('ui');await new Promise(resolve=>{frame.onload=resolve;});
+ const w=frame.contentWindow,d=frame.contentDocument;
+ for(let i=0;i<80&&!w.__vibelightShell;i++)await delay(40);
+ const shell=w.__vibelightShell;verify(shell,'the delivered bundle boots with legacy Object/Array/global APIs removed');
+ verify(w.__legacyRuntime===true&&typeof w.Object.hasOwn==='undefined'&&typeof w.Object.fromEntries==='undefined'&&typeof w.Array.prototype.at==='undefined','the test did not restore unsupported native APIs');
+ verify(w.globalThis===w,'globalThis is supplied before the actual shell boots');
+ shell.open();shell.panes[0].select('resolution','3840:2160');shell.panes[1].select('audio','51Surround');
+ shell.panes[2].set('rumble',false);shell.panes[3].setSorting(true);
+ const settings=shell.preferences.load();verify(settings.width===3840&&settings.audioChannels===6&&!settings.rumble&&settings.sortAppsDescending,'settings across all categories work on the legacy API surface');
+ shell.close();
+ const byId=id=>d.getElementById(id);byId('controllerMappingBtn').click();
+ verify(byId('controllerMappingDialog')?.open===true||d.querySelector('dialog[open]'),'mapping opens without Object.fromEntries');
+ shell.mappingMenu.close(false);verify(!d.querySelector('dialog[open]'),'mapping closes safely');
+ const before=w.localStorage.getItem('vibelight.webrtc.diagnostics.v1');shell.diagnosticsHistory.openHistory();
+ verify(w.localStorage.getItem('vibelight.webrtc.diagnostics.v1')===before,'opening history does not activate or save diagnostics');
+ shell.diagnosticsHistory.close();result={status:'PASS',code:'TIZEN_API_SURFACE_OK',checks};
+ }catch(error){result={status:'FAIL',code:'TIZEN_API_SURFACE',message:String(error.stack||error),checks};}
+ await fetch('/result',{method:'POST',body:JSON.stringify(result)});
+})();
+</script></body></html>

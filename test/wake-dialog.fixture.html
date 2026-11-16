@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Wake dialog fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id),fingerprint='a'.repeat(64);
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint,deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    shell.hosts.render();
+    shell.library.clientFactory=()=>({ready:true,connect:async()=>{},listApps:async()=>({version:1,type:'apps',apps:[{id:'7',title:'Alpha'}]}),
+      artwork:async()=>({available:false}),send:async()=>{},close(){},gatewayStatus:{hostMac:'12:34:56:78:9A:BC'}});
+    d.querySelector('#host-grid .host-container').click();await wait(80);
+    assert(shell.library.entry?.fingerprint===fingerprint,'the PC library is open');
+    const sends=[];
+    shell.wake.transport={wake:async mac=>{sends.push(mac);}};
+
+    byId('libraryWake').click();await wait(30);
+    assert(byId('wakeDialog').open===true,'wake dialog opens');
+    assert(shell.wake.entry?.fingerprint===fingerprint,'wake resolves the opened PC');
+    assert(byId('wakeDetected').disabled===false,'detected MAC enables the button');
+    byId('wakeDetected').click();await wait(20);
+    assert(byId('wakeMac').value==='12:34:56:78:9a:bc','detected MAC fills the field');
+    byId('wakeMac').value='not-a-mac';byId('wakeSend').click();await wait(20);
+    assert(byId('wakeStatus').textContent.includes('valid physical adapter MAC'),'invalid MAC rejected');
+    assert(sends.length===0,'invalid MAC is not sent');
+    byId('wakeMac').value='12:34:56:78:9A:BC';byId('wakeSave').click();await wait(20);
+    assert(shell.wakeStore.mac(fingerprint)==='12:34:56:78:9a:bc','MAC saved for the PC');
+    byId('wakeSend').click();await wait(40);
+    assert(sends[0]==='12:34:56:78:9a:bc','wake packet requested through the WASM transport');
+    assert(byId('wakeStatus').textContent==='Wake packet sent.','success reported');
+    check('send','valid + saved');
+
+    shell.game.inGame=true;
+    byId('wakeSend').click();await wait(20);
+    assert(byId('wakeStatus').textContent.includes('only available in menus'),'wake is menu-only');
+    shell.game.inGame=false;
+    byId('wakeMac').value='01:00:00:00:00:00';byId('wakeSend').click();await wait(20);
+    assert(byId('wakeStatus').textContent.includes('valid physical adapter MAC'),'multicast MAC rejected');
+    byId('wakeMac').value='00:00:00:00:00:00';byId('wakeSend').click();await wait(20);
+    assert(byId('wakeStatus').textContent.includes('valid physical adapter MAC'),'zero MAC rejected');
+    byId('wakeClose').click();await wait(20);
+    assert(byId('wakeDialog').open===false,'dialog closes');
+    check('validation','menu/zero/multicast');
+    result.status='PASS';result.code='WAKE_DIALOG_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

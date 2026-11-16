@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Diagnostic sources — opt-in native media</title></head>
+<body><video id="media" autoplay playsinline></video><canvas id="source" width="128" height="72"></canvas>
+<script type="module">
+import {WebRtcMedia} from '/client/gateway/src/webrtc-media.mjs';
+import {WebRtcDiagnosticsSampler} from '/client/gateway/src/diagnostics-sampler.mjs';
+import {GameDiagnostics} from '/client/gateway/ui/statistics-view.mjs';
+import {DiagnosticsStore,DiagnosticsSession,validDiagnostic} from '/client/gateway/src/diagnostics-store.mjs';
+
+const checks=[];const limits=[
+  'Synthetic Chromium peer only: no Windows service, VibeShine, TV panel or physical audio.',
+  'Sampler values are WebRTC engine observations, not input-to-photon latency.',
+];
+const verify=(value,label)=>{if(!value)throw Error(label);checks.push(label);};
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function until(predicate,label){for(let i=0;i<120;i++){if(predicate())return;await delay(50);}throw Error(label);}
+const percentile=(list,rank)=>{
+  if(!list.length)return null;
+  const sorted=[...list].sort((a,b)=>a-b),index=Math.min(sorted.length-1,Math.ceil(sorted.length*rank)-1);
+  return sorted[index];
+};
+function samsungOffer(sdp){
+  const videoPt=/a=rtpmap:(\d+) H264\/90000/i.exec(sdp)?.[1];
+  if(!videoPt)throw Error('NO_H264');
+  const audioPt=/a=rtpmap:(\d+) opus\/48000\/2/i.exec(sdp)?.[1];
+  if(!audioPt)throw Error('NO_OPUS');
+  const prune=(text,kind,pt)=>text.split(/\r\n(?=m=)/).map(section=>{
+    if(!section.startsWith('m='+kind+' '))return section;
+    const lines=section.split('\r\n');const head=lines[0].split(' ');head[3]=pt;lines[0]=head.join(' ');
+    const drop=new RegExp('^a=(rtpmap|fmtp|rtcp-fb):(?!'+pt+')');
+    return lines.filter((line,index)=>index===0||!drop.test(line)).join('\r\n');
+  }).join('\r\n');
+  sdp=prune(prune(sdp,'video',videoPt),'audio',audioPt);
+  sdp=sdp.replace(/(a=rtpmap:\d+ H264\/90000\r\n)/i,'$1a=imageattr:'+videoPt+' send [x=[1280:1280],y=[720:720],fps=[60:60]]\r\n');
+  const format=new RegExp('a=fmtp:'+audioPt+' ([^\\r\\n]*)');
+  sdp=format.test(sdp)
+    ?sdp.replace(format,(_,params)=>'a=fmtp:'+audioPt+' '+params.split(';').filter(part=>!/^stereo=/.test(part.trim())).concat('stereo=1').join(';'))
+    :sdp.replace(new RegExp('(a=rtpmap:'+audioPt+' opus/48000/2\\r\\n)','i'),'$1a=fmtp:'+audioPt+' stereo=1\r\n');
+  return sdp;
+}
+(async()=>{
+  let gateway,audio,oscillator,paint,media,session;const tracks=[];let result;
+  try{
+    const settings={width:1280,height:720,fps:60,bitrateKbps:30000,codec:'h264',hdr:false,fullRange:false,audioChannels:2,playHostAudio:false,optimizeGames:true};
+    const canvas=document.getElementById('source'),ctx=canvas.getContext('2d');let phase=0;
+    const draw=()=>{ctx.fillStyle=(phase++%2)?'#16b8a6':'#1935d1';ctx.fillRect(0,0,128,72);};
+    draw();paint=setInterval(draw,33);tracks.push(...canvas.captureStream(30).getTracks());
+    audio=new AudioContext();const destination=audio.createMediaStreamDestination();oscillator=audio.createOscillator();
+    const gain=audio.createGain();gain.gain.value=0;oscillator.connect(gain).connect(destination);oscillator.start();await audio.resume();
+    tracks.push(...destination.stream.getTracks());
+    gateway=new RTCPeerConnection({iceServers:[]});
+    tracks.forEach(track=>gateway.addTrack(track,new MediaStream(tracks)));
+    const control=gateway.createDataChannel('control');
+    gateway.createDataChannel('gamepad',{ordered:false,maxRetransmits:0});
+    const video=document.getElementById('media');
+    media=new WebRtcMedia(video,async message=>{
+      if(message.type==='answer')await gateway.setRemoteDescription({type:'answer',sdp:message.sdp});
+      else if(message.type==='candidate')await gateway.addIceCandidate({candidate:message.candidate,sdpMid:message.mid});
+    },()=>{});
+    media.prepare(settings);
+    gateway.onicecandidate=event=>{if(event.candidate)media.candidate({sessionId:1,candidate:event.candidate.candidate,mid:event.candidate.sdpMid});};
+    const offer=await gateway.createOffer();
+    const sdp=samsungOffer(offer.sdp);
+    await gateway.setLocalDescription({type:'offer',sdp});
+    let ready=false;media.onReady=()=>{ready=true;};
+    await media.offer({sessionId:1,sdp});
+    await until(()=>ready,'MEDIA_READY_TIMEOUT');
+    verify(video.videoWidth===128&&video.videoHeight===72,'decoded_128x72');
+
+    let statsCalls=0,callbackCalls=0;
+    const getStats=media.peer.getStats.bind(media.peer);
+    media.peer.getStats=(...args)=>{statsCalls++;return getStats(...args);};
+    const rvfc=video.requestVideoFrameCallback.bind(video);
+    video.requestVideoFrameCallback=fn=>{callbackCalls++;return rvfc(fn);};
+    const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+    const history=new DiagnosticsStore(storage); // Created before the opted-in session, as in the shell.
+    const diagnostics=new GameDiagnostics({document,scope:window,clock:window,storage});
+    diagnostics.bind({title:'Synthetic H.264',appId:'bench',settings,video,getPeer:()=>media.peer,getStats:()=>media.peer.getStats()});
+    session={finish:()=>diagnostics.finish()};
+    const sampler=diagnostics.sampler;
+    await delay(1100);
+    verify(statsCalls===0&&callbackCalls===0,'off_no_stats_or_callbacks');
+    verify(!document.getElementById('streamStatistics'),'off_no_diagnostic_dom');
+    verify(media.peer.getReceivers().every(r=>!r.transform),'off_no_transform');
+    diagnostics.toggle();
+    await delay(3300);
+    verify(diagnostics.isVisible(),'overlay_visible');
+    const box=document.getElementById('streamStatistics').getBoundingClientRect();
+    verify(box.left>=0&&box.right<=innerWidth&&box.bottom<=innerHeight,'compact_overlay_fits');
+    verify(document.getElementById('streamStatistics').textContent.includes('Last diagnosis'),'overlay_history_hint');
+    diagnostics.toggle();const beforeHidden=statsCalls;
+    await delay(1200);
+    verify(statsCalls>beforeHidden,'hidden_overlay_keeps_recording');
+    diagnostics.beforeRecovery();const callsPaused=statsCalls,callbacksPaused=callbackCalls;
+    verify(media.peer.getReceivers().every(r=>!r.transform),'pause_removes_transform');
+    await delay(1100);
+    verify(statsCalls===callsPaused&&callbackCalls===callbacksPaused,'recovery_pauses_observers');
+    diagnostics.afterRecovery();await delay(2300);
+    verify(!diagnostics.isVisible(),'recovery_preserves_hidden_overlay');
+    const live=sampler.snapshot();
+    verify(live&&live.samples>=3,'sampler_collected_samples');
+    verify(live.failures===0,'sampler_no_failed_samples');
+    verify(live.groups.Video.width.value===128&&live.groups.Video.height.value===72,'sampler_received_dimensions');
+    verify(live.groups.Video.decodedFps.value>10,'sampler_decoded_fps');
+    verify(live.groups.Network.bitrateMbps.value>0,'sampler_bitrate');
+    verify(live.groups.Coverage.durationMs.value>=1500,'sampler_duration');
+    verify(live.groups.Coverage.samples.value>=3,'sampler_coverage_count');
+    window.sourceState={status:sampler.encoded.status,failed:sampler.encoded.failed,
+      host:sampler.encoded.host.n,load:sampler.encoded.load.n,attached:!!sampler.encoded.receiver?.transform};
+    const finished=session.finish();
+    verify(finished&&finished.saved===true,'diagnostic_record_saved');
+    verify(history.list()[0]?.id===finished.record.id,'existing_history_reads_finished_native_session');
+    verify(validDiagnostic(finished.record)===true,'diagnostic_record_valid');
+    verify(finished.record.context.recordedMs>=2000,'diagnostic_recorded_ms');
+    verify(finished.record.groups.Video.decodedFps.value>10,'record_decoded_fps');
+    verify(finished.record.notes.some(note=>/not input-to-photon latency/.test(note)),'record_latency_note');
+    verify(finished.record.groups.Composition.intervals.value>20,'composition_observed');
+    verify(finished.record.groups.Composition.max.value<1000,'composition_excludes_recovery_gap');
+    verify(finished.record.groups.Trend.firstDecodedFps.value>10,'trend_measured');
+    verify(finished.record.groups.CompositionRtp.intervals.value>20,'composition_rtp_observed');
+    if(finished.record.groups.HostRtp.intervals.value>0){
+      verify(finished.record.groups.EncodedFrames.mean.value>0,'encoded_frame_load');
+    }else{
+      verify(finished.record.groups.EncodedFrames.mean.value===null,'no_fake_frame_load');
+      verify(finished.record.notes.some(note=>/Encoded frame source unavailable/.test(note)),'encoded_unavailable_explicit');
+      limits.push('This Chromium exposes Encoded Transform but delivered no frames after opt-in; optional encoded metrics unavailable.');
+    }
+    verify(media.peer.getReceivers().every(r=>!r.transform),'finish_removes_transform');
+    const stoppedStats=statsCalls,stoppedCallbacks=callbackCalls;
+    await delay(1100);
+    verify(statsCalls===stoppedStats&&callbackCalls===stoppedCallbacks,'finish_cleans_observers');
+    verify(new DiagnosticsStore(storage).list().length===1,'one_local_record');
+    const presentation={supported:true,intervals:finished.record.groups.Composition.intervals.value,
+      p95:finished.record.groups.Composition.worstWindowP95.value,
+      encodedIntervals:finished.record.groups.HostRtp.intervals.value,compositionRtpIntervals:finished.record.groups.CompositionRtp.intervals.value};
+    result={status:'PASS',checks,presentation,metrics:{
+      decodedFps:finished.record.groups.Video.decodedFps.value,
+      presentedFps:finished.record.groups.Video.presentedFps.value,
+      droppedFrames:finished.record.groups.Video.droppedFrames.value,
+      bufferMs:finished.record.groups.Video.bufferMs.value,
+      bitrateMbps:finished.record.groups.Network.bitrateMbps.value,
+      lossPercent:finished.record.groups.Network.lossPercent.value,
+      rttMs:finished.record.groups.Network.rttMs.value,
+      audioSamples:finished.record.groups.Audio.samplesReceived.value,
+      concealedSamples:finished.record.groups.Audio.concealedSamples.value,
+      inputMessages:finished.record.groups.Input.messagesSent.value,
+    },limits};
+  }catch(error){
+    result={status:'FAIL',sourceState:window.sourceState,code:/^[A-Z0-9_]+$/.test(error.message)?error.message:'ACCEPTANCE_BENCH_FAILED',
+      checks,detail:String(error&&error.stack||error).slice(0,400)};
+  }finally{
+    try{session?.finish();}catch(_){}
+    try{media?.close();}catch(_){}try{gateway?.close();}catch(_){}
+    tracks.forEach(track=>{try{track.stop();}catch(_){}});
+    clearInterval(paint);try{oscillator?.stop();}catch(_){}try{await audio?.close();}catch(_){}
+  }
+  await fetch('/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(result)});
+})();
+</script></body></html>

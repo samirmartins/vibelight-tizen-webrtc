@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Game screen fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
+    shell.diagnosticsHistory.openHistory();shell.diagnosticsHistory.close();
+    let lists=0,starts=[],disposed=0,disconnects=0,stateCb=null;
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    shell.hosts.render();
+    shell.library.clientFactory=()=>({
+      ready:true,connect:async()=>{},listApps:async()=>{lists++;return {version:1,type:'apps',apps:[{id:'7',title:'Alpha'},{id:'8',title:'Beta',running:runningBeta}]};},
+      artwork:async()=>({available:false}),send:async()=>{},close(){}
+    });
+    let samplerStarts=0,samplerStops=0,runningBeta=false;
+    shell.game.factories={
+      sampler:()=>({active:false,
+        start(){this.active=true;samplerStarts++;},
+        stop(){this.active=false;samplerStops++;return {groups:{Video:{decodedFps:{value:60,unit:'fps',coverage:'session'}}},notes:['fake sampler']};},
+        snapshot(){return {groups:{Video:{decodedFps:{value:60,unit:'fps',coverage:'session'}}},samples:1,durationMs:1000};}}),
+      media:()=>({}),
+      input:()=>({attach(){},channel(){},prepare(){},start(){},stop(){},suppress(){}}),
+      session:(gw,media,input,onState)=>{stateCb=onState;return {
+        start:async(appId,settings,options)=>{starts.push({appId,settings,switching:options?.switching===true});},
+        dispose(){disposed++;},disconnect(){disconnects++;return true;},
+        endHostGame(){return Promise.resolve();},isPending(){return false;},isEndingHostGame(){return false;}
+      };}
+    };
+    d.querySelector('#host-grid .host-container').click();await wait(60);
+    assert(lists===1,'library loaded');
+    d.querySelector('#game-grid .game-container').click();await wait(20);
+    byId('libraryPlay').click();await wait(40);
+    assert(starts.length===1&&starts[0].appId==='7','Play starts the session with the app id');
+    assert(byId('streamStartupPanel').hidden===false,'startup panel is visible while starting');
+    assert(byId('streamStartupMessage').textContent.includes('Checking PC'),'initial stage is shown');
+    stateCb('starting');await wait(10);
+    assert(byId('streamStartupMessage').textContent.includes('Starting the game'),'starting state shows the host stage');
+    stateCb('connecting');await wait(10);
+    assert(byId('streamStartupMessage').textContent.includes('video and audio'),'negotiation shows the player stage');
+    check('startup','visible/stages');
+    assert(starts[0].settings.width===1920,'session uses the saved preferences');
+    assert(shell.game.session!==null,'session attached to the game screen');
+    assert(shell.game.overlay.session===shell.game.session,'overlay controls the active session');
+    check('play',starts[0].appId);
+
+    assert(shell.library.record.recent.length===0,'starting has not recorded a played game');
+    stateCb('streaming');await wait(30);
+    assert(shell.library.record.recent.join(',')==='7','successful streaming is recorded in Recent');
+    assert(shell.game.inGame===true&&w.isInGame===true,'in-game state entered');
+    assert(byId('streamStartupPanel').hidden===true,'startup panel closes on streaming');
+    assert(byId('main-header').style.display==='none','header hidden while streaming');
+    assert(byId('wasm_module').style.position==='fixed','video goes fullscreen');
+    assert(shell.game.overlay.open()===true,'Guide opens the stream menu');
+    assert(byId('streamOverlay').hidden===false,'menu visible over the video');
+    assert(byId('connection-warnings').style.display==='none','warning banner starts hidden');
+    shell.game.session.onConnectionStatus('poor');await wait(20);
+    assert(byId('connection-warnings').style.display==='block','poor connection shows the banner');
+    assert(byId('connection-warnings').textContent.includes('Video stream unstable'),'canonical warning text');
+    byId('disableWarningsSwitch').checked=true;
+    byId('disableWarningsSwitch').dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(shell.preferences.load().disableWarnings===true&&byId('connection-warnings').style.display==='none','switch suppresses and persists');
+    shell.game.session.onConnectionStatus('poor');await wait(20);
+    assert(byId('connection-warnings').style.display==='none','suppressed warnings stay hidden');
+    byId('disableWarningsSwitch').checked=false;
+    byId('disableWarningsSwitch').dispatchEvent(new w.Event('change',{bubbles:true}));
+    shell.game.session.onConnectionStatus('poor');await wait(20);
+    assert(byId('connection-warnings').style.display==='block','re-enabled warnings show');
+    shell.game.session.onConnectionStatus('okay');await wait(20);
+    assert(byId('connection-warnings').style.display==='none','okay hides the banner');
+    check('warnings','poor/okay/switch');
+
+    assert(shell.game.overlay.statisticsAvailable()===true,'Statistics is available once the sampler is bound');
+    shell.game.overlay.select(2);shell.game.overlay.accept();await wait(30);
+    assert(shell.game.diagnostics.isVisible()===true,'Statistics panel shows');
+    assert(byId('streamStatistics').textContent.includes('decodedFps: 60 fps'),'snapshot values rendered');
+    assert(samplerStarts===1,'sampling starts only on explicit activation');
+    shell.game.overlay.accept();await wait(20);
+    assert(shell.game.diagnostics.isVisible()===false,'hiding the panel works');
+    assert(shell.game.diagnostics.isRecording()===true,'recording continues while hidden');
+    assert(byId('streamOverlay-stats-label').textContent==='Statistics: hidden · recording','hidden stats do not claim OFF');
+    shell.game.overlay.accept();await wait(20);
+    assert(shell.game.diagnostics.isVisible()===true,'panel toggles back');
+    check('statistics','activate/hide/record');
+
+    stateCb('reconnecting');await wait(20);
+    assert(shell.game.inGame&&shell.game.recoveryUi,'recovery keeps the gameplay session');
+    assert(!byId('streamStartupPanel').hidden&&byId('streamStartupMessage').textContent.includes('Reconnecting'),'existing panel explains recovery');
+    assert(byId('streamOverlay').hidden&&shell.game.diagnostics.isVisible()===false,'overlay and statistics cannot overlap recovery');
+    assert(shell.menuGamepad.timer!==null,'controller can cancel the recovery screen');
+    stateCb('streaming');await wait(20);
+    assert(byId('streamStartupPanel').hidden&&shell.menuGamepad.timer===null,'recovery UI and menu polling stop after playback returns');
+    assert(shell.game.diagnostics.isVisible()&&samplerStarts===1,'one opt-in diagnosis survives recovery');
+    assert(shell.library.record.recent.join(',')==='7','recovery does not duplicate Recent');
+    assert(shell.game.overlay.open(),'stream menu reopens after recovery');
+    check('recovery','one panel, no overlaps, controller cancel, one diagnosis');
+
+    shell.game.overlay.select(3);shell.game.overlay.accept();await wait(20);
+    assert(disconnects===1,'menu Disconnect reaches the session');
+    stateCb('idle');await wait(40);
+    assert(shell.game.inGame===false&&w.isInGame===false,'leaving the stream restores the UI');
+    assert(byId('main-header').style.display!=='none','header restored');
+    assert(byId('console-panel').style.display!=='none','library restored');
+    assert(disposed===1,'session disposed on exit');
+    assert(lists===2,'library refreshed after the stream');
+    shell.library.setFilter('recent');
+    assert(d.querySelectorAll('#game-grid .game-container').length===1,'Recent filter displays the played game after refresh');
+    shell.library.setFilter('all');
+    assert(byId('connection-warnings').style.display==='none','leaving the stream clears the banner');
+    assert(samplerStops===1,'sampler stops exactly once at session end');
+    const records=JSON.parse(w.localStorage.getItem('vibelight.webrtc.diagnostics.v1')).records;
+    assert(records.length===1&&records[0].groups.Video.decodedFps.value===60,'activated session stored one summary');
+    assert(records[0].context.title==='Alpha'&&records[0].context.durationMs>=0,'summary keeps context');
+    shell.diagnosticsHistory.openLast();
+    assert(shell.diagnosticsHistory.selected[0]===records[0].id,'Last diagnosis refreshes the store created before playing');
+    shell.diagnosticsHistory.close();
+    check('lifecycle','streaming/disconnect/refresh');
+
+    shell.library.select('8');byId('libraryPlay').click();await wait(30);
+    assert(starts.length===2,'second Play starts a new session');
+    assert(byId('streamStartupPanel').hidden===false,'startup panel returns for the new session');
+    const beforeCancel=disconnects;
+    byId('streamStartupCancel').click();await wait(30);
+    assert(byId('streamStartupPanel').hidden===true,'Cancel closes the startup panel');
+    assert(shell.game.inGame===false&&byId('main-header').style.display!=='none','Cancel restores the library');
+    assert(disconnects===beforeCancel+1,'Cancel stops the pending session');
+    check('startup','cancel');
+
+    byId('libraryPlay').click();await wait(30);
+    assert(starts.length===3,'third Play starts a new session');
+    shell.game.session.onError('Stream startup timed out.');await wait(20);
+    assert(byId('streamStartupPanel').hidden===false,'failure keeps the startup panel visible');
+    assert(byId('streamStartupMessage').textContent.includes('did not respond in time'),'timeout advice is localized');
+    byId('streamStartupCancel').click();await wait(30);
+    assert(byId('streamStartupPanel').hidden===true,'Cancel leaves a failed startup');
+    assert(shell.game.inGame===false,'failed startup never enters gameplay');
+    check('startup','timeout/cancel');
+    assert(shell.library.record.recent.join(',')==='7','cancelled and failed Beta startups do not enter Recent');
+
+    runningBeta=true;
+    await shell.library.refresh();await wait(40);
+    shell.library.select('7');byId('libraryPlay').click();await wait(20);
+    assert(byId('quitAppDialog').open===true,'starting another app asks before switching');
+    assert(byId('quitAppDialogText').textContent.includes('Alpha')&&byId('quitAppDialogText').textContent.includes('Beta'),'switch dialog names both apps');
+    byId('continueQuitApp').click();await wait(30);
+    assert(starts.length===4,'confirmed switch starts the selected app');
+    assert(starts[3].appId==='7'&&starts[3].switching===true,'switch uses the switch-session path');
+    assert(byId('streamStartupPanel').hidden===false,'switch shows the startup panel');
+    byId('streamStartupCancel').click();await wait(30);
+    assert(byId('streamStartupPanel').hidden===true,'switch can be cancelled before streaming');
+    check('switch','confirm/cancel');
+
+    shell.library.select('8');byId('libraryPlay').click();await wait(20);stateCb('streaming');await wait(20);
+    assert(shell.library.record.recent.join(',')==='8,7','a successfully resumed app moves ahead of the prior game');
+    stateCb('idle');await wait(40);
+    shell.library.select('7');byId('libraryPlay').click();await wait(20);
+    assert(shell.library.record.recent.join(',')==='8,7','switch confirmation alone does not change Recent');
+    byId('continueQuitApp').click();await wait(20);stateCb('streaming');await wait(20);
+    assert(shell.library.record.recent.join(',')==='7,8','successful switch reorders Recent without duplicates');
+    stateCb('idle');await wait(40);
+    const cached=JSON.parse(w.localStorage.getItem('vibelight.webrtc.library.v1'));
+    assert(cached.records.find(r=>r.fingerprint===shell.library.entry.fingerprint).recent.join(',')==='7,8','Recent order persists for the same PC');
+    check('recent','success/resume/switch/recovery/cancel/failure/persistence');
+
+    result.status='PASS';result.code='GAME_SCREEN_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

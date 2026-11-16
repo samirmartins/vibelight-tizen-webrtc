@@ -1,0 +1,2225 @@
+{
+  "schema": 1,
+  "prototype_commit": "26fbbbe53bab7b524d55dc96f637933e645087fb",
+  "prototype_manifest_sha256": "f0db0165f179da365d8a0c379db17b33f8566f02eab51bc520e7e2e93b86a0d6",
+  "license": "GPL-3.0; preserved gateway/LICENSE and notices; vendor licenses retained",
+  "scope": "Gateway source core and service-only TV modules; no prototype TV UI, private state, delivered binaries or build cache",
+  "files": [
+    {
+      "source": "client/src/artwork-transfer.mjs",
+      "destination": "client/gateway/src/artwork-transfer.mjs",
+      "sha256": "0eb0f12dae085b0c9eff1a0cf09f6e96812ea7161354dbab95e0e556fa0344a2"
+    },
+    {
+      "source": "client/src/connection-errors.mjs",
+      "destination": "client/gateway/src/connection-errors.mjs",
+      "sha256": "bffa95172eab657f45243aa123ba2eceac6888aa1a6bf4009f1d764e971fed16"
+    },
+    {
+      "source": "client/src/controller-mapping.mjs",
+      "destination": "client/gateway/src/controller-mapping.mjs",
+      "sha256": "98dec7d84503d44d98012991dba64b00de99a2769f4d729607e9143db33d4b10"
+    },
+    {
+      "source": "client/src/cover-cache.mjs",
+      "destination": "client/gateway/src/cover-cache.mjs",
+      "sha256": "af813cbdd5d44b571e5b9f85004a5cbe1afdef43f6eaf2116fe32e01cf707b16"
+    },
+    {
+      "source": "client/src/discovery-controller.mjs",
+      "destination": "client/gateway/src/discovery-controller.mjs",
+      "sha256": "0ef277760b6180f77ebc6f01b53f5cff5bb44f134b3d059bf589bb56e479b392"
+    },
+    {
+      "source": "client/src/gameplay-input.mjs",
+      "destination": "client/gateway/src/gameplay-input.mjs",
+      "sha256": "e9dd64711581ab0a91e7d4edcaacf011e621e523b45b27fc12ff04da4437fb35"
+    },
+    {
+      "source": "client/src/gateway-client.mjs",
+      "destination": "client/gateway/src/gateway-client.mjs",
+      "sha256": "36e03a8ed8b595a21a3b31febbb4cfcf26c48c1be8eb49bdb84b81f11d6cc952"
+    },
+    {
+      "source": "client/src/lan-discovery.mjs",
+      "destination": "client/gateway/src/lan-discovery.mjs",
+      "sha256": "a2e3f0365770483de8c72b283cf37e1fc15d87f365adf2c798dafe628489c53b"
+    },
+    {
+      "source": "client/src/library-store.mjs",
+      "destination": "client/gateway/src/library-store.mjs",
+      "sha256": "750babc01e07b394084b90399ff691512272b79dc274628d69743a93c1be2f3c"
+    },
+    {
+      "source": "client/src/media-negotiation.mjs",
+      "destination": "client/gateway/src/media-negotiation.mjs",
+      "sha256": "85897617989895379a01731f0ec66acb9348d751386f0df611e9669aa6a7dca9"
+    },
+    {
+      "source": "client/src/native-websocket.mjs",
+      "destination": "client/gateway/src/native-websocket.mjs",
+      "sha256": "b7a7d7506249fe2bbd6c582ea8673c3015a7b60159c636ecd18acd69bc5bf5f3"
+    },
+    {
+      "source": "client/src/network-worker.mjs",
+      "destination": "client/gateway/src/network-worker.mjs",
+      "sha256": "c44973d1c964cb165e0c2b6bf0bd63cd185f636fefacabe7229231b9c8952b8a"
+    },
+    {
+      "source": "client/src/pairing-controller.mjs",
+      "destination": "client/gateway/src/pairing-controller.mjs",
+      "sha256": "b88e8415e604e60d8b08b56b595e588ea523e9299226c562c3be4d849140e7c3"
+    },
+    {
+      "source": "client/src/pointer-keyboard.mjs",
+      "destination": "client/gateway/src/pointer-keyboard.mjs",
+      "sha256": "140073f589d784529dc02d8565c109df2f0d3e7b3fadf64704bbb9adf8ca79c7"
+    },
+    {
+      "source": "client/src/preferences.mjs",
+      "destination": "client/gateway/src/preferences.mjs",
+      "sha256": "928302373be2e324e2cefc66c64916ae5d1b72fd71eaf5636d68c990a1c8d6c8"
+    },
+    {
+      "source": "client/src/rumble.mjs",
+      "destination": "client/gateway/src/rumble.mjs",
+      "sha256": "ac02270015c7b0eabcb6015bb58df2bd0ca1fee4455bf2b22a7a03ffbc9f25a0"
+    },
+    {
+      "source": "client/src/session-controller.mjs",
+      "destination": "client/gateway/src/session-controller.mjs",
+      "sha256": "c91b9c899e1aced7733790ab12ed008ffbc62af2acb81650bb262ea00a3b61f5"
+    },
+    {
+      "source": "client/src/trust-store.mjs",
+      "destination": "client/gateway/src/trust-store.mjs",
+      "sha256": "a960ec113cdef8b3fdd8b66e2121aa638db59fffd7c33f87b1c34bfbfde3c233"
+    },
+    {
+      "source": "client/src/tv-platform.mjs",
+      "destination": "client/gateway/src/tv-platform.mjs",
+      "sha256": "68843a3dec2185bdc1c110733205a0a277d988b070b8f9b8969133d28d7a4310"
+    },
+    {
+      "source": "client/src/wake-service.mjs",
+      "destination": "client/gateway/src/wake-service.mjs",
+      "sha256": "189e3e60efc079e21d7c674c42bdde7ecf56dd29768ab15a4cb2492744d392a8"
+    },
+    {
+      "source": "client/src/webrtc-media.mjs",
+      "destination": "client/gateway/src/webrtc-media.mjs",
+      "sha256": "5f8298a2117dd8b32b8ffeb183425f0f040d4ff1ac938aa951b44a45049ffd61"
+    },
+    {
+      "source": "client/tests/client.test.mjs",
+      "destination": "client/gateway/tests/client.test.mjs",
+      "sha256": "97d8e211c3fcec4528fc47f498fb86f3bb97d5f321dcd6841a0aedb62eb4aa08"
+    },
+    {
+      "source": "client/tests/gameplay.test.mjs",
+      "destination": "client/gateway/tests/gameplay.test.mjs",
+      "sha256": "91f49e7a1376c17a7a6a66605de152e1e9fcf0979397b5f2486c5b9b4295b997"
+    },
+    {
+      "source": "client/tests/native-websocket.test.mjs",
+      "destination": "client/gateway/tests/native-websocket.test.mjs",
+      "sha256": "9816150a90b2d742e79ed0d3c4751163f1ea34401552024ce7a2edac669eb1ba"
+    },
+    {
+      "source": "client/tests/pairing.test.mjs",
+      "destination": "client/gateway/tests/pairing.test.mjs",
+      "sha256": "7e6e2abf8286fa6d8935421b3eeb9b3e6afc4e9d61dc91595c9745bc8698eff6"
+    },
+    {
+      "source": "client/tests/platform.test.mjs",
+      "destination": "client/gateway/tests/platform.test.mjs",
+      "sha256": "1843c2d6a912cc45f255307b13a2184e968d474070311bbc01be809796572a51"
+    },
+    {
+      "source": "client/tests/transition-regressions.test.mjs",
+      "destination": "client/gateway/tests/transition-regressions.test.mjs",
+      "sha256": "cfa3bd7c30dc307716b25eb89ccf12b94c903d2716a7f2bbe0337f3844e6ca2c"
+    },
+    {
+      "source": "gateway/DEPENDENCIES.json",
+      "destination": "gateway/DEPENDENCIES.json",
+      "sha256": "b6e81d23a42ce929ffe8622230f80a51b24091109f6643077bd3ba69b7bc6cee"
+    },
+    {
+      "source": "gateway/LICENSE",
+      "destination": "gateway/LICENSE",
+      "sha256": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2"
+    },
+    {
+      "source": "gateway/THIRD_PARTY_NOTICES.md",
+      "destination": "gateway/THIRD_PARTY_NOTICES.md",
+      "sha256": "b155c3d31249ca992a55f472ca7ceadb65b96a64d4156388751ba62ef26aefc3"
+    },
+    {
+      "source": "gateway/UPSTREAM.json",
+      "destination": "gateway/UPSTREAM.json",
+      "sha256": "e4d7736df8136364a598d0fa989c5731dad9e64cac54f6af2e0cf06b138ed693"
+    },
+    {
+      "source": "gateway/resources/WindowsResources.h",
+      "destination": "gateway/resources/WindowsResources.h",
+      "sha256": "bd63bfc36b257d7bfbebc5cecb2f51c9cb20fe72007b25ad71d7cdfd644ebceb"
+    },
+    {
+      "source": "gateway/resources/WindowsResources.rc",
+      "destination": "gateway/resources/WindowsResources.rc",
+      "sha256": "52992f9c17e169b819434646292199b617f78d4fe72fc26b05352dbb4f312f2e"
+    },
+    {
+      "source": "gateway/resources/gateway.ico",
+      "destination": "gateway/resources/gateway.ico",
+      "sha256": "947ab42640f0b9de8e26493244acaf29a1e6bc386f43b90945a89c484b0686d8"
+    },
+    {
+      "source": "gateway/src/H264AnnexBReader.cpp",
+      "destination": "gateway/src/H264AnnexBReader.cpp",
+      "sha256": "edc16630d826eda6e9f4ed01b1ff20f546b8e4150f9069eb348f66724d82a031"
+    },
+    {
+      "source": "gateway/src/H264AnnexBReader.h",
+      "destination": "gateway/src/H264AnnexBReader.h",
+      "sha256": "e74a003418aab37a12f30e8ab1bf12a14070c500677aa840c869b8ad135ea9a4"
+    },
+    {
+      "source": "gateway/src/OpusFileReader.cpp",
+      "destination": "gateway/src/OpusFileReader.cpp",
+      "sha256": "50bbe8365401ff35eca0d302d2d0984fbe267abfd5cfb49a556179990b8ff4a3"
+    },
+    {
+      "source": "gateway/src/OpusFileReader.h",
+      "destination": "gateway/src/OpusFileReader.h",
+      "sha256": "e4232df395f101bcd316d0e68385f92cf25565e8f9df166372f6ad264b1bc63c"
+    },
+    {
+      "source": "gateway/src/gateway/ApplicationArtworkCache.cpp",
+      "destination": "gateway/src/gateway/ApplicationArtworkCache.cpp",
+      "sha256": "70ae359089d22ffeb3e1009bebc34fcf4f1627b9c4e74c53f249ee388955cb19"
+    },
+    {
+      "source": "gateway/src/gateway/ApplicationArtworkCache.h",
+      "destination": "gateway/src/gateway/ApplicationArtworkCache.h",
+      "sha256": "4a6ba836873e67a1dd48332eb3eb16950b40605cf2f2dd0c5a0c03c8b9361beb"
+    },
+    {
+      "source": "gateway/src/gateway/ArtworkTransfer.cpp",
+      "destination": "gateway/src/gateway/ArtworkTransfer.cpp",
+      "sha256": "e32bb06440651a7880e6bbba2dd1a55cd474c90729c32519e49c774f09e071da"
+    },
+    {
+      "source": "gateway/src/gateway/ArtworkTransfer.h",
+      "destination": "gateway/src/gateway/ArtworkTransfer.h",
+      "sha256": "f241b87715efdb302d24bcadeb0946bd73060875cafc1ced5ff8c0cbfb2eca90"
+    },
+    {
+      "source": "gateway/src/gateway/ClientAuthorization.cpp",
+      "destination": "gateway/src/gateway/ClientAuthorization.cpp",
+      "sha256": "915c5eced5ee451bbf76a2b90c17a7c0d15af088c26b1cd12d7ef553c0932b1e"
+    },
+    {
+      "source": "gateway/src/gateway/ClientAuthorization.h",
+      "destination": "gateway/src/gateway/ClientAuthorization.h",
+      "sha256": "f5d5d455e453e61fc7981c6cd89362abd52576de821783aee8a9a66719308f93"
+    },
+    {
+      "source": "gateway/src/gateway/GatewayLifecycle.cpp",
+      "destination": "gateway/src/gateway/GatewayLifecycle.cpp",
+      "sha256": "1b12d4235b2b3df6b855e440bbdcb118cf08aac1316be67b24403021a86b2a49"
+    },
+    {
+      "source": "gateway/src/gateway/GatewayLifecycle.h",
+      "destination": "gateway/src/gateway/GatewayLifecycle.h",
+      "sha256": "9c2bed38ba24f6cc0f7446dc99b3c6944bb7b482657ccae0debfb0ccdba6f4e5"
+    },
+    {
+      "source": "gateway/src/gateway/GatewayProtocol.cpp",
+      "destination": "gateway/src/gateway/GatewayProtocol.cpp",
+      "sha256": "324b603a4b343c727619bb16624bf3de4b096e67e64049eba4b5de41ae4260e4"
+    },
+    {
+      "source": "gateway/src/gateway/GatewayProtocol.h",
+      "destination": "gateway/src/gateway/GatewayProtocol.h",
+      "sha256": "e515b90b9e7b1a1593f18dfa1e2474d08ede303a0a7fe58b442bb55e1a9d1350"
+    },
+    {
+      "source": "gateway/src/gateway/HostIdentity.cpp",
+      "destination": "gateway/src/gateway/HostIdentity.cpp",
+      "sha256": "3133477ec3a90eab4fb062771e74837bb48058b2349fd562b3a826ed069f0a7d"
+    },
+    {
+      "source": "gateway/src/gateway/HostIdentity.h",
+      "destination": "gateway/src/gateway/HostIdentity.h",
+      "sha256": "f2b6f4aa238793ef2bc34617b9148f0054d9daf08cf12f7ef46dd6323156237f"
+    },
+    {
+      "source": "gateway/src/gateway/LanSignaling.h",
+      "destination": "gateway/src/gateway/LanSignaling.h",
+      "sha256": "934da226b9ab48c876b319aa4f03c33f161aff44aba9fcb50d53e42e447fac2a"
+    },
+    {
+      "source": "gateway/src/gateway/ManagementIpcClient.cpp",
+      "destination": "gateway/src/gateway/ManagementIpcClient.cpp",
+      "sha256": "ae57ff644257104e2788f4f4a9ea6a4b5fb8fee3586792353f566bfdd593f25e"
+    },
+    {
+      "source": "gateway/src/gateway/ManagementIpcClient.h",
+      "destination": "gateway/src/gateway/ManagementIpcClient.h",
+      "sha256": "0f2fcc9fef8686673d39aed5117c6fde078dabb4041bf9d217ef4a750fe5383d"
+    },
+    {
+      "source": "gateway/src/gateway/ManagementIpcProtocol.cpp",
+      "destination": "gateway/src/gateway/ManagementIpcProtocol.cpp",
+      "sha256": "a604d2b54565ec09006907b454284b188727414fb73d32e2b89f2af80d1294d9"
+    },
+    {
+      "source": "gateway/src/gateway/ManagementIpcProtocol.h",
+      "destination": "gateway/src/gateway/ManagementIpcProtocol.h",
+      "sha256": "6e339f44bcdbd221baff03e2d1f968ed76af4671acb27c4d835544c0382dbd00"
+    },
+    {
+      "source": "gateway/src/gateway/PrivateRuntimeFile.cpp",
+      "destination": "gateway/src/gateway/PrivateRuntimeFile.cpp",
+      "sha256": "9bc09e7ca7fceef500b3b41327298a5631b0cba3567b0f4d05cdcd395d4fac51"
+    },
+    {
+      "source": "gateway/src/gateway/PrivateRuntimeFile.h",
+      "destination": "gateway/src/gateway/PrivateRuntimeFile.h",
+      "sha256": "7d2f79182f03913b0124789990c40c934e5d9b593c060138942d97cc0f83a92c"
+    },
+    {
+      "source": "gateway/src/gateway/ServiceIpcProtocol.cpp",
+      "destination": "gateway/src/gateway/ServiceIpcProtocol.cpp",
+      "sha256": "f696b18b526580a827f88c0af97fb4149f55116d69ee4f01e1691ed1f8e67f38"
+    },
+    {
+      "source": "gateway/src/gateway/ServiceIpcProtocol.h",
+      "destination": "gateway/src/gateway/ServiceIpcProtocol.h",
+      "sha256": "24e3d9315b48b7801156e6bb34b18786d256b9c636cfa31372af6fa2f62ad1f7"
+    },
+    {
+      "source": "gateway/src/gateway/ServiceIpcServer.cpp",
+      "destination": "gateway/src/gateway/ServiceIpcServer.cpp",
+      "sha256": "7e9e61f7eb548775b656a08aff427f9f5e25962ff32f7563358001ac723e8066"
+    },
+    {
+      "source": "gateway/src/gateway/ServiceIpcServer.h",
+      "destination": "gateway/src/gateway/ServiceIpcServer.h",
+      "sha256": "862d3c566a8463b44010d65ee0c42d4b12d8f37f17a592d2ad725d42ae9eaf3c"
+    },
+    {
+      "source": "gateway/src/gateway/SessionLease.h",
+      "destination": "gateway/src/gateway/SessionLease.h",
+      "sha256": "419caf8de8fb2cc688a8d223d23e5c3b01f62a384275541186472ee0587438ec"
+    },
+    {
+      "source": "gateway/src/gateway/TvPairing.cpp",
+      "destination": "gateway/src/gateway/TvPairing.cpp",
+      "sha256": "0a788135c13761479095586eecd8d121a9650019083908b30dcfd84b82208f95"
+    },
+    {
+      "source": "gateway/src/gateway/TvPairing.h",
+      "destination": "gateway/src/gateway/TvPairing.h",
+      "sha256": "2bc10ad6af9b1e2531941fc05420d943ae5cd5b2be72c09ce112218cfaef7807"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsEntry.cpp",
+      "destination": "gateway/src/gateway/WindowsEntry.cpp",
+      "sha256": "3b5eb38c4182025dc0a3fad2620ed5e986a0defa04fea02941f819adefde265a"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsGatewayDiscovery.cpp",
+      "destination": "gateway/src/gateway/WindowsGatewayDiscovery.cpp",
+      "sha256": "510ac9bbe895a387950c97c4402eadd612f4fe7fcba23279276fff71bd8f45c7"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsGatewayDiscovery.h",
+      "destination": "gateway/src/gateway/WindowsGatewayDiscovery.h",
+      "sha256": "bd0911000ad15455943e7911110a145165f840245a3ebb18a9c916eb74ca21f2"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsGatewayUi.cpp",
+      "destination": "gateway/src/gateway/WindowsGatewayUi.cpp",
+      "sha256": "7849437357a50574dc266c9cfb466e525da6ba8495c9a8014d080bb6ae0b7ae1"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsGatewayUi.h",
+      "destination": "gateway/src/gateway/WindowsGatewayUi.h",
+      "sha256": "e5ad5e88b056e9238a7707cb657fe031de8fcaacafde46d431036c902ee8a2e7"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsServiceHost.cpp",
+      "destination": "gateway/src/gateway/WindowsServiceHost.cpp",
+      "sha256": "70f7be48c14c99f90c9f85928854e57bfd0297b8deac7572a1fd0e12feb87b7d"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsServiceHost.h",
+      "destination": "gateway/src/gateway/WindowsServiceHost.h",
+      "sha256": "61caec566014b77138cc589a0498962faca7184e2298a172572af729dc9d7a1f"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsStartupSettings.cpp",
+      "destination": "gateway/src/gateway/WindowsStartupSettings.cpp",
+      "sha256": "f582b60f37566af829fdc57c7e4427728128565189569eb229897f2f5ef44a52"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsStartupSettings.h",
+      "destination": "gateway/src/gateway/WindowsStartupSettings.h",
+      "sha256": "72d2da373248a2250b0a4307ee1b135c316c0bb31e9e7f7df4a210b3af1e906b"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsTray.cpp",
+      "destination": "gateway/src/gateway/WindowsTray.cpp",
+      "sha256": "7c8c65480ae969d29c3e43a5ef34efd49cea3d98f21af9fadb8fac6e16b69154"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsTray.h",
+      "destination": "gateway/src/gateway/WindowsTray.h",
+      "sha256": "2f43a96536317bd08e05d3393bc890f029198cc8440be8c8f60f7c6a5209fa7a"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsTvApproval.cpp",
+      "destination": "gateway/src/gateway/WindowsTvApproval.cpp",
+      "sha256": "2e1c93dd4009a15feeef8b9e227020f21f5ef2349415439d6cb5e7356919bcb6"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsTvApproval.h",
+      "destination": "gateway/src/gateway/WindowsTvApproval.h",
+      "sha256": "44dd97e124df18356c25320247e1ab8d0fe4ed073f1b7db8d4aa721567170058"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsUiStyle.cpp",
+      "destination": "gateway/src/gateway/WindowsUiStyle.cpp",
+      "sha256": "4056b85dfb920c460d454f97e71e0e6e1c69e1d0e415c2a387e16bee36994ec7"
+    },
+    {
+      "source": "gateway/src/gateway/WindowsUiStyle.h",
+      "destination": "gateway/src/gateway/WindowsUiStyle.h",
+      "sha256": "be948ab7ab07c81978b4329f5528b62db8cdbd9ef4b173bcb1bb32c18453157c"
+    },
+    {
+      "source": "gateway/src/main.cpp",
+      "destination": "gateway/src/main.cpp",
+      "sha256": "152e0282f79b2790857134f51fa3455042ffe351ec52aa239bc1d415efc743c3"
+    },
+    {
+      "source": "gateway/src/media/Av1Payload.cpp",
+      "destination": "gateway/src/media/Av1Payload.cpp",
+      "sha256": "15c77b7d93293e92714b2004556c3b1a188069104bd7193d0731ef2ee4d18a3a"
+    },
+    {
+      "source": "gateway/src/media/Av1Payload.h",
+      "destination": "gateway/src/media/Av1Payload.h",
+      "sha256": "a5b4c6536c1f15f698639ec72fdd6a31930e331a4e277447f090613948e39382"
+    },
+    {
+      "source": "gateway/src/media/HevcSpsParser.cpp",
+      "destination": "gateway/src/media/HevcSpsParser.cpp",
+      "sha256": "afb5149e82a6d4a20f2d3687149d2154b0c80b20c84ea1706945a6754252f988"
+    },
+    {
+      "source": "gateway/src/media/HevcSpsParser.h",
+      "destination": "gateway/src/media/HevcSpsParser.h",
+      "sha256": "2ac56c6db3126c738f3cf52b28b8e3842a43b671b7790c8e1ef80498bb3624dd"
+    },
+    {
+      "source": "gateway/src/media/MediaSender.h",
+      "destination": "gateway/src/media/MediaSender.h",
+      "sha256": "fa20844eac01e5cd5b785973892a42b00a7be6557cdee16f10ec5c1fc5dc794f"
+    },
+    {
+      "source": "gateway/src/media/OpusLayout.h",
+      "destination": "gateway/src/media/OpusLayout.h",
+      "sha256": "a48cbed860381aeff0c7c9ff2b532f515c97eab0c49142f36ee67444bdf329bd"
+    },
+    {
+      "source": "gateway/src/moonlight/HdrMetadata.cpp",
+      "destination": "gateway/src/moonlight/HdrMetadata.cpp",
+      "sha256": "2e689145ddcb08f74af488f7a5e93b98e376631ba03b678c20e19c18fef83b87"
+    },
+    {
+      "source": "gateway/src/moonlight/HdrMetadata.h",
+      "destination": "gateway/src/moonlight/HdrMetadata.h",
+      "sha256": "e86d91060b56bf30cb1f852d71b405ddb178c979b2bb9eca0e153b40772e05c6"
+    },
+    {
+      "source": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
+      "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
+      "sha256": "e65220c9cbad0f1437dd54626a0f36f95add2152dd6657d958abca776d83ff2d"
+    },
+    {
+      "source": "gateway/src/moonlight/MoonlightMediaBridge.h",
+      "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
+      "sha256": "819cec768f8d5fbdc5ef8355c2a221224ce6f3cb825b5b49a0df27d8d5de2fa1"
+    },
+    {
+      "source": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
+      "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
+      "sha256": "0ef5b6cb2b5f667bc14e3b789a03bd14c1f6f8feb784bbbeb85d7a8a3afd7d71"
+    },
+    {
+      "source": "gateway/src/moonlight/MoonlightVideoProfile.h",
+      "destination": "gateway/src/moonlight/MoonlightVideoProfile.h",
+      "sha256": "3a3f12ef7d7c0d7871470f25430d0c622465d7236202056285dd139eb9546f8a"
+    },
+    {
+      "source": "gateway/src/moonlight/control/MoonlightControlTypes.h",
+      "destination": "gateway/src/moonlight/control/MoonlightControlTypes.h",
+      "sha256": "29428f654cefc85f116c705fad64141d84e2f5f126c86bfe66cd5c7627d87b98"
+    },
+    {
+      "source": "gateway/src/moonlight/control/MoonlightIdentity.cpp",
+      "destination": "gateway/src/moonlight/control/MoonlightIdentity.cpp",
+      "sha256": "9ab5cf7d7972e7b6fd73a3011c9aaee9ca8df9da0c4e4db20aafee080e456ed4"
+    },
+    {
+      "source": "gateway/src/moonlight/control/MoonlightIdentity.h",
+      "destination": "gateway/src/moonlight/control/MoonlightIdentity.h",
+      "sha256": "e9b025e5958ca8a26a9246f9e9ff510637992036664b91e73ab265d5faab33fe"
+    },
+    {
+      "source": "gateway/src/moonlight/control/MoonlightPairing.cpp",
+      "destination": "gateway/src/moonlight/control/MoonlightPairing.cpp",
+      "sha256": "e0d28cf64d154126145bcc03e6b7407f639d059b21aba3335d68ce16876f252a"
+    },
+    {
+      "source": "gateway/src/moonlight/control/MoonlightPairing.h",
+      "destination": "gateway/src/moonlight/control/MoonlightPairing.h",
+      "sha256": "1d52d5ce5fcb58c21dcf959f266896dec781c4433eb2f5b69661f4214c861b25"
+    },
+    {
+      "source": "gateway/src/moonlight/control/MoonlightSession.cpp",
+      "destination": "gateway/src/moonlight/control/MoonlightSession.cpp",
+      "sha256": "312c33c31afff2c6e19624bce9feecbd0019ad91f87cd158e734e6a9fe9bada0"
+    },
+    {
+      "source": "gateway/src/moonlight/control/MoonlightSession.h",
+      "destination": "gateway/src/moonlight/control/MoonlightSession.h",
+      "sha256": "a706346126de60c0ca4f6533b412fc3e380166e1ed4076af4e775a07fe0877a1"
+    },
+    {
+      "source": "gateway/src/moonlight/control/SunshineHttpClient.cpp",
+      "destination": "gateway/src/moonlight/control/SunshineHttpClient.cpp",
+      "sha256": "de8592c3496c09ae117b61e4d96804bbea8f95a21839b7d6c9b1af4bfef9e5a7"
+    },
+    {
+      "source": "gateway/src/moonlight/control/SunshineHttpClient.h",
+      "destination": "gateway/src/moonlight/control/SunshineHttpClient.h",
+      "sha256": "5aff36f46589b644c86834b1d4576d9d121ff34b7625c9416cf65c019a82fc50"
+    },
+    {
+      "source": "gateway/src/moonlight/input/MoonlightInputBridge.h",
+      "destination": "gateway/src/moonlight/input/MoonlightInputBridge.h",
+      "sha256": "a6591ad78bb1c946f4b33ba228544549883124f4bd188055d50fbd80db940eec"
+    },
+    {
+      "source": "gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp",
+      "destination": "gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp",
+      "sha256": "5ab30875e3026e27d85c59af2d1f622a2441bb2327fae96c8b1919d010f6ea9a"
+    },
+    {
+      "source": "gateway/src/platform/WindowsDisplayState.cpp",
+      "destination": "gateway/src/platform/WindowsDisplayState.cpp",
+      "sha256": "228d3a81d15d2b6b6f3b830521b4391545494eab374b209b11fe29c50920b486"
+    },
+    {
+      "source": "gateway/src/platform/WindowsDisplayState.h",
+      "destination": "gateway/src/platform/WindowsDisplayState.h",
+      "sha256": "4819871328648c9bb0b7ba461038bb91e979782cdd888408b75f408787f4f6a9"
+    },
+    {
+      "source": "gateway/src/session/StreamSettings.cpp",
+      "destination": "gateway/src/session/StreamSettings.cpp",
+      "sha256": "fb8f4d6520a8441909770657b3e13f3a1a3be13df606a30581aff34c7e38d6d5"
+    },
+    {
+      "source": "gateway/src/session/StreamSettings.h",
+      "destination": "gateway/src/session/StreamSettings.h",
+      "sha256": "ae6b8d454814e058e79fbd68b21c13734e07cfee0345af53243234ed75b0e31f"
+    },
+    {
+      "source": "gateway/src/webrtc/SamsungSdp.cpp",
+      "destination": "gateway/src/webrtc/SamsungSdp.cpp",
+      "sha256": "a973f8acb5bc6d4249b1f715b13a7682df6b3f93b40db17a6c5463e68ac1da3e"
+    },
+    {
+      "source": "gateway/src/webrtc/SamsungSdp.h",
+      "destination": "gateway/src/webrtc/SamsungSdp.h",
+      "sha256": "41d7d5c22c2f28c2dc699a3347032ebfca13b735d7080745e390b1189a4bd4de"
+    },
+    {
+      "source": "gateway/src/webrtc/WebRtcMediaSender.cpp",
+      "destination": "gateway/src/webrtc/WebRtcMediaSender.cpp",
+      "sha256": "1da9adc5eb901416649b592e02164174ca4519f232d5a694719eaa5b2e1b8852"
+    },
+    {
+      "source": "gateway/src/webrtc/WebRtcMediaSender.h",
+      "destination": "gateway/src/webrtc/WebRtcMediaSender.h",
+      "sha256": "93edb74757a75931b6269e7f524dbf075fe8fc29d622b0eef67688fd9a6d5258"
+    },
+    {
+      "source": "gateway/tests/CorePoliciesTest.cpp",
+      "destination": "gateway/tests/CorePoliciesTest.cpp",
+      "sha256": "d58c27138da2dee88f21057148587fff616a457d0ad599384b0b099ad48fe574"
+    },
+    {
+      "source": "gateway/tests/DiagnosticsOffTest.cpp",
+      "destination": "gateway/tests/DiagnosticsOffTest.cpp",
+      "sha256": "fead90f2e94647a0d0f4c43934873869e79dca2873cb462f6ac9de4d1c988f4d"
+    },
+    {
+      "source": "gateway/tests/GatewayLifecycleTest.cpp",
+      "destination": "gateway/tests/GatewayLifecycleTest.cpp",
+      "sha256": "8793f17a65b80b3137c7e7ccbc00eb1b1a68b0e7a69733cc6df063bcad09da3a"
+    },
+    {
+      "source": "gateway/tests/GatewayProtocolTest.cpp",
+      "destination": "gateway/tests/GatewayProtocolTest.cpp",
+      "sha256": "fd2a5d26a489ac02b14c0d2f1e9cde301c688018e5d894e8d6f15b079c6c6d91"
+    },
+    {
+      "source": "gateway/tests/HostIdentityTest.cpp",
+      "destination": "gateway/tests/HostIdentityTest.cpp",
+      "sha256": "d6ff01ad9cac352adcd5af151a632e353083a3b8f2e814e4e940b142321b3d82"
+    },
+    {
+      "source": "gateway/tests/MediaFormatsTest.cpp",
+      "destination": "gateway/tests/MediaFormatsTest.cpp",
+      "sha256": "f9a44039b1da073c677d6d7b1a7d2d26f53aab19002d455f8a972880ed321a3c"
+    },
+    {
+      "source": "gateway/tests/MoonlightInputBridgeV2Test.cpp",
+      "destination": "gateway/tests/MoonlightInputBridgeV2Test.cpp",
+      "sha256": "7551742f53b8f1d86b1698d9772d4fdd9f2638c1ce70fc9693e253114c8ec226"
+    },
+    {
+      "source": "gateway/tests/MoonlightMediaBridgeTest.cpp",
+      "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
+      "sha256": "e8dc79b1fad14e6b190fc5bab2831797483d36eee77b14d2c1ec3b6fc249279a"
+    },
+    {
+      "source": "gateway/tests/TvPairingTest.cpp",
+      "destination": "gateway/tests/TvPairingTest.cpp",
+      "sha256": "6e0cb2a143a3eb564f881c876b2e5b4e91ba34b4566837feadcf9e60500818c6"
+    },
+    {
+      "source": "gateway/tests/WebRtcMediaSenderTest.cpp",
+      "destination": "gateway/tests/WebRtcMediaSenderTest.cpp",
+      "sha256": "f5c5a23ba6906a4f0c864cdac9268bd20c96f966d5631a552ef9e3e12c1a6927"
+    },
+    {
+      "source": "gateway/third_party/json/LICENSE.MIT",
+      "destination": "gateway/third_party/json/LICENSE.MIT",
+      "sha256": "46a65cffd1ea955132d95a8dd921640714a8d6b537d2e4e482d31145ae95b603"
+    },
+    {
+      "source": "gateway/third_party/json/single_include/nlohmann/json.hpp",
+      "destination": "gateway/third_party/json/single_include/nlohmann/json.hpp",
+      "sha256": "aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/LICENSE",
+      "destination": "gateway/third_party/libdatachannel/LICENSE",
+      "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/av1rtppacketizer.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/av1rtppacketizer.hpp",
+      "sha256": "319f39ff65f301e7e3e5a9626dd4e29020ec8dcd07a83629ef33ef658446812d"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/candidate.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/candidate.hpp",
+      "sha256": "38c26a7c6f9f0c2c741128a7d1c7ba4fdef0e9a0f88a4819f486ee4586bd618b"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/channel.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/channel.hpp",
+      "sha256": "84043c9a3025321d1244b08f26e373758bf818fc7904340e6100158167ee95fe"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/common.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/common.hpp",
+      "sha256": "b21daf50bdb3fc807e3c6d3aa9a845f1963a446d2365d86f7b4325e995de3135"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/configuration.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/configuration.hpp",
+      "sha256": "96070c079dd7d0e9ee662ef7996bd21e1d54897c60ee2d651409bde34008e1bd"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/datachannel.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/datachannel.hpp",
+      "sha256": "1401955341609c2631b9a3f293c9b9b13381c29fdcc94438e04f3bc9d829e3da"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/dependencydescriptor.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/dependencydescriptor.hpp",
+      "sha256": "52e19217213b30287d306fae367ef94e0a328cd71cace5742f0a7de555f650fa"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/description.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/description.hpp",
+      "sha256": "5184fe9912a4dde1aff87d920036544826d65ee5095e7cf5d251f120f814c72c"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/frameinfo.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/frameinfo.hpp",
+      "sha256": "904f439cb7d1da9d529f71ae2dee32765568e0d91278c37c3c0450e20cb178a3"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/global.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/global.hpp",
+      "sha256": "75f6eed13339eab58b13c9a776fd2fa83478d6854aeb6d926b0adb4942c87050"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/h264rtpdepacketizer.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/h264rtpdepacketizer.hpp",
+      "sha256": "4ccdac9c497e52d901c4843ea1169b49d22c7371ec4cc4d19f3a2fc9aba99327"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/h264rtppacketizer.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/h264rtppacketizer.hpp",
+      "sha256": "ef7d8706781b57b1ca291deedaae31c5db421e6bbba7a43f5e75e7fb0d843c5f"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/h265nalunit.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/h265nalunit.hpp",
+      "sha256": "761c894726eaa9cf00942713ddbcdb1a1f5f30160e7bb618fa955cbfde17c72a"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/h265rtpdepacketizer.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/h265rtpdepacketizer.hpp",
+      "sha256": "2abcc8dcd7c43b25f3c3d32371b9387e317d697e68cb1fde15251f73238ab0d1"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/h265rtppacketizer.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/h265rtppacketizer.hpp",
+      "sha256": "9d1f13b5ea004989c59dec522dca93a696710c76a13d7e720923a1a6185dabef"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/iceudpmuxlistener.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/iceudpmuxlistener.hpp",
+      "sha256": "aad24ccd9c3d637e2123e6b8bccb8f42b13b5acbce89c6175d5f81aff55abdd5"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/mediahandler.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/mediahandler.hpp",
+      "sha256": "e2d0431b7f6879482572647b50342094fceb1688b33750bc1932217dd2c5baf5"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/message.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/message.hpp",
+      "sha256": "2bc6dbd21b83e682f999fb24eb70a2d68f5699cf53c520fc1fde9572d710de6a"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/nalunit.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/nalunit.hpp",
+      "sha256": "8b4d542d04c7ecca14f1a0ad4c9519f10ac6a01b3f3a94744dae954e8e7466e5"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/pacinghandler.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/pacinghandler.hpp",
+      "sha256": "6d0f69a5e9dc5049a90b63c3dd4f4d1e30944fc1265939457b05347d1035ea7e"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/peerconnection.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/peerconnection.hpp",
+      "sha256": "a0705ab92ba24b4083c42d466d62d2145a04eb6f75f971d6e9347ad06dfa0f38"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/plihandler.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/plihandler.hpp",
+      "sha256": "9066bf4e7faf99d96f3cad06fac0a4feb20ebfbaff5799bcc478b9bbe044581f"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/reliability.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/reliability.hpp",
+      "sha256": "fb0138247979eb581fc5e8365a1ea31f38c1bdf222d509390c6935b6ee77f357"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/rembhandler.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/rembhandler.hpp",
+      "sha256": "f23bc0fe7ecc8199a609a86ac116a66258019e71fadc4bb5c46d9fafa5e11f70"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/rtc.h",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/rtc.h",
+      "sha256": "ad1e7ed7b0c1c6e3bd7c1404959521a3e654a7bccffeb894a4fa1c82194a520d"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/rtc.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/rtc.hpp",
+      "sha256": "7e35eaf3fbe2cb83890d557a6f310d43fa4bc703571b13f07cea23edabec52d2"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/rtcpnackresponder.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/rtcpnackresponder.hpp",
+      "sha256": "cf37f409e223e883af8b7133a93a321da2c0fd8ba77a694984e2d31ba45831b7"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/rtcpreceivingsession.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/rtcpreceivingsession.hpp",
+      "sha256": "81caa19a359f3b729bbfefc5fdf9d46f2a02a4d8b71a081599bcc7ea8bf0ca8d"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/rtcpsrreporter.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/rtcpsrreporter.hpp",
+      "sha256": "57c2275d72c34b4752a6392a20b712f0c3256a9774fa37197049eb070deeefe9"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/rtp.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/rtp.hpp",
+      "sha256": "84c5b0dd9305164f59f9e7d99d043b99ad6a1666f74477f8d8d0be5dd5906447"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/rtpdepacketizer.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/rtpdepacketizer.hpp",
+      "sha256": "40736954568022e6c5c39ce32e7e44c29b139a4a04563c1c499045d5f7799b6d"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/rtppacketizationconfig.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/rtppacketizationconfig.hpp",
+      "sha256": "8b4b735288098f0de52d064cced568293fcafc90cd5794d6d24d8571c9b6f866"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/rtppacketizer.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/rtppacketizer.hpp",
+      "sha256": "e123430b325137e56f447816f83e99827dafdab4f7118dab5260ef91ee3d47ff"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/track.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/track.hpp",
+      "sha256": "602ea8a415d22fa64231769781da298a4a8e946cac68a502971281d06419bdd9"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/utils.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/utils.hpp",
+      "sha256": "182494c8d35f87eb12ed1ee41f9fbc9c76d787bc5613dd126ac00ba8ea8e6c40"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/version.h",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/version.h",
+      "sha256": "2aac18fa0c55c59e630632862990bee778d59947a6466bba811b8ca92b175345"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/websocket.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/websocket.hpp",
+      "sha256": "a75a1d9dd6530c1a404b6ca6c1f3ff56a6cb95dfcec02f044d0c82f986dd7799"
+    },
+    {
+      "source": "gateway/third_party/libdatachannel/include/rtc/websocketserver.hpp",
+      "destination": "gateway/third_party/libdatachannel/include/rtc/websocketserver.hpp",
+      "sha256": "db8313e16cd007252fb08ac2a3cc1deb22ce36d09fff324c7c1c2a25f21602f6"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/.github/dependabot.yml",
+      "destination": "gateway/third_party/moonlight-common-c/.github/dependabot.yml",
+      "sha256": "b35064039696940710e1afa64ccd83f58fd23b0bd71103d1ad7f53464c8ec0f1"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/.github/workflows/ci.yml",
+      "destination": "gateway/third_party/moonlight-common-c/.github/workflows/ci.yml",
+      "sha256": "73ab0135f951f4437df8d90f80a3aa4d0ee1e4f4d8e5445e102fc4e789cd8fa2"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/.github/workflows/codeql.yml",
+      "destination": "gateway/third_party/moonlight-common-c/.github/workflows/codeql.yml",
+      "sha256": "2aadf0f1ff684693678997fab03ecbb0a9e456519678452f7967321ab6bde7a1"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/.gitignore",
+      "destination": "gateway/third_party/moonlight-common-c/.gitignore",
+      "sha256": "1fd217bd0a395c025342dcc320cbb742bfb0a4f614a0594c15bdcefc388b12f9"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/.gitmodules",
+      "destination": "gateway/third_party/moonlight-common-c/.gitmodules",
+      "sha256": "190068cbdbdacde16ded9f17eeb5d4497e7093b12680560dc1383f51240c1beb"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/CMakeLists.txt",
+      "destination": "gateway/third_party/moonlight-common-c/CMakeLists.txt",
+      "sha256": "c5d7a06546a60fd72283639eafd7fd4ac09ae440386f2d9d96aa051af0272234"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/LICENSE.txt",
+      "destination": "gateway/third_party/moonlight-common-c/LICENSE.txt",
+      "sha256": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/README.md",
+      "destination": "gateway/third_party/moonlight-common-c/README.md",
+      "sha256": "1e1d1979d26659524a0116c94ca0e1a16c04aa75666bcc27d037eb733ab3b88f"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/cmake/FindMbedTLS.cmake",
+      "destination": "gateway/third_party/moonlight-common-c/cmake/FindMbedTLS.cmake",
+      "sha256": "4ee1004279313ddb33786ebd25e1fe595aaf28647db46ff4e9d6bd2074e16962"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/.github/workflows/cmake.yml",
+      "destination": "gateway/third_party/moonlight-common-c/enet/.github/workflows/cmake.yml",
+      "sha256": "239f1e9e895cfd6b828010d56dbe1e5f24a0e85cdb4cd93fcabb5a8f8685d33c"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/CMakeLists.txt",
+      "destination": "gateway/third_party/moonlight-common-c/enet/CMakeLists.txt",
+      "sha256": "22d8502a47e3ec9a9ea9ad65f041ae5ea69f09a318ae4e29b17d69213c206d04"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/ChangeLog",
+      "destination": "gateway/third_party/moonlight-common-c/enet/ChangeLog",
+      "sha256": "e14b2b215c104bd4ed9c79f3a32a6bf12dcda94e79f960266cce7ffff4bc436e"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/Doxyfile",
+      "destination": "gateway/third_party/moonlight-common-c/enet/Doxyfile",
+      "sha256": "b75c0239ee0af8ca857a1475159b8fa5da3fe3127db9fd84001fe9223a297ea6"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/DoxygenLayout.xml",
+      "destination": "gateway/third_party/moonlight-common-c/enet/DoxygenLayout.xml",
+      "sha256": "ec4edca623a06ee3a33222db87f932c1cc2343acd94850091ccacd8236acf9d5"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/LICENSE",
+      "destination": "gateway/third_party/moonlight-common-c/enet/LICENSE",
+      "sha256": "77f94e3be39938801163844b8bf9a4f12badcc0da136e9886e7da14a816d74d3"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/Makefile.am",
+      "destination": "gateway/third_party/moonlight-common-c/enet/Makefile.am",
+      "sha256": "5263d614a1560e7ce27944cfd3cee47e348e1d9c080f96d6ef7a87e3515d3e01"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/README",
+      "destination": "gateway/third_party/moonlight-common-c/enet/README",
+      "sha256": "30355fcc7dba245ab2462f17cd7ef9ba5eb141ef055cea36972480b66cd879eb"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/callbacks.c",
+      "destination": "gateway/third_party/moonlight-common-c/enet/callbacks.c",
+      "sha256": "0d42c2a191c7d22ed0da2b14617b958cce2efd2a185b3aef9fe51a0fb6704ba2"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/compress.c",
+      "destination": "gateway/third_party/moonlight-common-c/enet/compress.c",
+      "sha256": "6af9da787bf5aaeb44befcf4e4a822d6e4d0972279bac73004f628bf06788774"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/configure.ac",
+      "destination": "gateway/third_party/moonlight-common-c/enet/configure.ac",
+      "sha256": "f389248a2ebaa8cd5e88c60b031994ea96c7e07246aa1e6ef952b430bbf1a67a"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/docs/FAQ.dox",
+      "destination": "gateway/third_party/moonlight-common-c/enet/docs/FAQ.dox",
+      "sha256": "215f8aba15290ceb298fca2188ce2dd1f6ad9dfea71c960250fd31fa12070e4b"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/docs/design.dox",
+      "destination": "gateway/third_party/moonlight-common-c/enet/docs/design.dox",
+      "sha256": "8f585611da934b246932ca786e2dd9acfb380044b752d805be360c123865c67c"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/docs/install.dox",
+      "destination": "gateway/third_party/moonlight-common-c/enet/docs/install.dox",
+      "sha256": "80f6a04cc1e5afffc0a5ecd5a23196211469f5e40b40a28ddea05943b1c296af"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/docs/license.dox",
+      "destination": "gateway/third_party/moonlight-common-c/enet/docs/license.dox",
+      "sha256": "c3a3268b32afa0988f51bb19381c1642bcdb2df77e5534a74901db971d876922"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/docs/mainpage.dox",
+      "destination": "gateway/third_party/moonlight-common-c/enet/docs/mainpage.dox",
+      "sha256": "8550f5c674ca44144983bd773af25a5310618efd8129b782c46bcea02065cfcd"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/docs/tutorial.dox",
+      "destination": "gateway/third_party/moonlight-common-c/enet/docs/tutorial.dox",
+      "sha256": "b1e758701964b8ed01d13131da9170d229c1de22c466b49756cd592b370f6d0f"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/enet.dsp",
+      "destination": "gateway/third_party/moonlight-common-c/enet/enet.dsp",
+      "sha256": "e616f4088ce8fcb38efd2372b6264d01f37241bdec4ccf461a297e3a0782a0e4"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/enet_dll.cbp",
+      "destination": "gateway/third_party/moonlight-common-c/enet/enet_dll.cbp",
+      "sha256": "5f1f789e47651f950c26f091e791b89ff981d931b3cac42592640a9df7d352cb"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/host.c",
+      "destination": "gateway/third_party/moonlight-common-c/enet/host.c",
+      "sha256": "23eba7152caebba1e7ab1fd6197792c7f6e40810ef02d61c8fbe736bd3f8b62c"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/include/enet/callbacks.h",
+      "destination": "gateway/third_party/moonlight-common-c/enet/include/enet/callbacks.h",
+      "sha256": "20b3d8834bd19b77d9e8b6bcef4cd6fccb9875a4c1cdb0e5f7881b1b285c8d16"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/include/enet/enet.h",
+      "destination": "gateway/third_party/moonlight-common-c/enet/include/enet/enet.h",
+      "sha256": "eea62219d5abb6d6b6ef996fe1f413a0bc86ad7bb0125e4f83d3615fdc46e6cd"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/include/enet/list.h",
+      "destination": "gateway/third_party/moonlight-common-c/enet/include/enet/list.h",
+      "sha256": "845120efb4ad1633eb2f61c8d8f5529b33de2170152779bc6046ac0453cab46b"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/include/enet/protocol.h",
+      "destination": "gateway/third_party/moonlight-common-c/enet/include/enet/protocol.h",
+      "sha256": "e135dfbd0fd2cf60d9b5f92cc3ed7ce4f6fa2e46e5281915380437dc3c255159"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/include/enet/time.h",
+      "destination": "gateway/third_party/moonlight-common-c/enet/include/enet/time.h",
+      "sha256": "808d5c402c908c14afd0df385855a1b8713e5f69a04008c341a70928647d3e6e"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/include/enet/types.h",
+      "destination": "gateway/third_party/moonlight-common-c/enet/include/enet/types.h",
+      "sha256": "543482db06a0086983641f550effec827e0ccf722667d4e1956cc92cb074dca6"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/include/enet/unix.h",
+      "destination": "gateway/third_party/moonlight-common-c/enet/include/enet/unix.h",
+      "sha256": "c37171b9f5f37e813059f6e37f247d32ae96037b6f2165d743fc757c6ea80c83"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/include/enet/utility.h",
+      "destination": "gateway/third_party/moonlight-common-c/enet/include/enet/utility.h",
+      "sha256": "5f9f3b9f5110d6a0e4be94bcf7950031985c278b49c922f637074e30784fc392"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/include/enet/win32.h",
+      "destination": "gateway/third_party/moonlight-common-c/enet/include/enet/win32.h",
+      "sha256": "4228d63b7065d9af011c96417057d6a8f1195be1b9b749bf184fae2d6acd036c"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/libenet.pc.in",
+      "destination": "gateway/third_party/moonlight-common-c/enet/libenet.pc.in",
+      "sha256": "00f3fcb315a33c8fe3860bdcacf5d25a46f5ac38e93e77f91ebae94fda2d9c84"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/list.c",
+      "destination": "gateway/third_party/moonlight-common-c/enet/list.c",
+      "sha256": "c5350bfa7b7d3cc49fa4b2ebab92e359995e4b1ca47c2c17b0fa338dad87e5a4"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/m4/.keep",
+      "destination": "gateway/third_party/moonlight-common-c/enet/m4/.keep",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/packet.c",
+      "destination": "gateway/third_party/moonlight-common-c/enet/packet.c",
+      "sha256": "cfa444c3bf8460a1a14909166b08efc2cf82112b4368011814396d6d09a3bce7"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/peer.c",
+      "destination": "gateway/third_party/moonlight-common-c/enet/peer.c",
+      "sha256": "a967be4d6b03e8059838587f6f0e13fe092109121f51bec4ed039721ddc1a157"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/premake4.lua",
+      "destination": "gateway/third_party/moonlight-common-c/enet/premake4.lua",
+      "sha256": "5a85499504e4be9187baf1baecbca1be5a4933ade0eea5b19cc7016e4bcd668b"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/protocol.c",
+      "destination": "gateway/third_party/moonlight-common-c/enet/protocol.c",
+      "sha256": "08072968184824810e0aebf3120b8811bc3fc6334f49dfa18967ac473e14b82f"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/unix.c",
+      "destination": "gateway/third_party/moonlight-common-c/enet/unix.c",
+      "sha256": "8c3d246b07c5c1d99546f7db59bbe6509860e26dd77f031518e7de6ada1f2bfa"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/enet/win32.c",
+      "destination": "gateway/third_party/moonlight-common-c/enet/win32.c",
+      "sha256": "ad8513c46fbbea73228200e6acc88e8292b043e0f62745da7f83e4abebcd70a9"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/.clang-format",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/.clang-format",
+      "sha256": "a108a5ca339d1dae3d949adb41c2150a11072f3d7ac8d6071c5a8d38f953855e"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/.github/workflows/ci.yml",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/.github/workflows/ci.yml",
+      "sha256": "0add0726912989f22573bbdc013366da671f3092f42083ea53b4bde050ed4261"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/.gitignore",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/.gitignore",
+      "sha256": "5e00d3cef9560c24b1c5dfc53b8439cc5786a8ce99461107e397f22d1db469ba"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/LICENSE",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/LICENSE",
+      "sha256": "3fdda5f011d8490331950398e86427d67dfae05e048681476c2c6b8c34bdd033"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/Makefile",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/Makefile",
+      "sha256": "27808ec248a7675b057b74857b83417601dbb25cd7aa9846b2cb3915fdf3c697"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/README.md",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/README.md",
+      "sha256": "c560c4b58a3f85a89ed08b050dde5a0d69e2e14ffeb32593cf41079eaad12e43"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/deps/obl/gf2_8_affine_mat.h",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/deps/obl/gf2_8_affine_mat.h",
+      "sha256": "7742dcb53c95a6c04771b60ebd60f281a50684faf4599b4a9b0962daa5161d2a"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/deps/obl/gf2_8_tables.h",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/deps/obl/gf2_8_tables.h",
+      "sha256": "ed4480ba7cb72217724b24ae2cb51c58c74a10456bb0d7c8317f9a5e613a31db"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas16.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas16.c",
+      "sha256": "4bd240760e5ec4814d508ff20993cb6703983503f3d9e136f81e4081de31bb47"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas16.h",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas16.h",
+      "sha256": "49a42a51d20c2f819440b68cd83421deb2a5e4d7732d82bf3c13eb5d3118b183"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas16_afft.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas16_afft.c",
+      "sha256": "460bd2420e0b1ea28d9ef698df05cee36a7d27545c046643d7972806d46d4247"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas16_afft.h",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas16_afft.h",
+      "sha256": "3f694ce4ff8ee5cb7ff805ae718c8cdcb71a0cfaffaccb94f2a7ff56bdb2f8c6"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas_common.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas_common.c",
+      "sha256": "187336b73b29d89ffc52d19566047618b03251aa4a35a05d685111fd57dc2397"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas_common.h",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas_common.h",
+      "sha256": "06e632ab5a2f781e887ac539e0804add644dfa367c3086b1972af7c74085552c"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas_lite.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas_lite.c",
+      "sha256": "34c357667ffd1c43e28dbd53c9da7ba6e6317c46d3afe09d0066252eb46172d3"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas_lite.h",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/deps/obl/oblas_lite.h",
+      "sha256": "ff68e76d40146de1273b7ea013fc6b741096681664df885938235f6fbc0a38c7"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/graph.png",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/graph.png",
+      "sha256": "b69b4f5219202b795ec05862f7f7f868a378fed7ac640e6c314ed79e7e67b869"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/rs.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/rs.c",
+      "sha256": "e650cec353c2d3430e48c3a171d86622495d9ec1023bb7793d17bb5f05ba50c9"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/rs.h",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/rs.h",
+      "sha256": "cc17817b06ddd89b8bb438fe1c8b61e1f6c639670e98f9d035839c86340c5164"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/rs16.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/rs16.c",
+      "sha256": "d2305801fdf4255bff9314a201eb444e6bd04049eda7d2150c98de12e6926ed3"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/rs16.h",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/rs16.h",
+      "sha256": "f37b7ccaac15489200bdc87e0f817f2b1068f588ff7d709408a300e62af28a6f"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/rs16_afft.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/rs16_afft.c",
+      "sha256": "2ff4f59fb661716e44134c76c46eb7a1d4843211857db282cf8569ceedbf6b2e"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/rs16_afft.h",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/rs16_afft.h",
+      "sha256": "1e9b5e4d6403ba54fcf2fa9368f05385868819479771e8a9df0fcd3ef069ab8f"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/00util/bench.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/00util/bench.c",
+      "sha256": "f0d8ba5c1bd4f7f33249dbad95d8e7d659ad55af612b7f1dca25703c526bbbb4"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/00util/bench16.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/00util/bench16.c",
+      "sha256": "ab86584d303f79c19fac82bd27cc864ae1a4eff044974292f416133a250d52f1"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/00util/bench16_afft.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/00util/bench16_afft.c",
+      "sha256": "19eca5a3a3ade0cfb7b4c4a9702b9b9e8d6a7ef48f24a3e45320cc1a25d74a08"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/00util/test.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/00util/test.c",
+      "sha256": "7e35d7ddf9216d9a7a56889843d511c00f5211af9abc4be615273da74018c72b"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/00util/test16.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/00util/test16.c",
+      "sha256": "1fc8fdd072dd3ec5b45bdac4b7877d83b6d6d0dcc5244805972e57125c43e80a"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/00util/test16_afft.c",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/00util/test16_afft.c",
+      "sha256": "159e9b48dd3fe84b3cefde14b4c10461763e52b027d870f851983a12e5dcb7f7"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/10random_schemes.t",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/10random_schemes.t",
+      "sha256": "36de1ef605fc3074848aef6265598177d6fd7e0c4cbff97bd04850a9917d0b3f"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/15random_schemes16.t",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/15random_schemes16.t",
+      "sha256": "7ab6bd8a5a6a9abab05e26b5cff88401d2e329bd57af9e52c4f50b727d59fcf4"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/16random_schemes16_afft.t",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/16random_schemes16_afft.t",
+      "sha256": "b4a29d97ef66b0d7663fd484c159dac8540f92801fdc2b4203ebb42e3710fd38"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/20sample_bench.t",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/20sample_bench.t",
+      "sha256": "6efb43d22e61addbf6a62a67f7493ba984d3f52ed6c20061d5f0ca673fd7d14b"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/25sample_bench16.t",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/25sample_bench16.t",
+      "sha256": "10b21d839e914ea494603e98db9a9bdbe6d1fff677ca3acc05384f4c73ae0014"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/26sample_bench16_afft.t",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/26sample_bench16_afft.t",
+      "sha256": "3144a740a43ca74167d19ade18d4f81f66c6cb8dd0dd21ddc738831efb653aa1"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/nanors/t/Util.pm",
+      "destination": "gateway/third_party/moonlight-common-c/nanors/t/Util.pm",
+      "sha256": "41d8b23da2e550d35b7d2c302863158212d773ca412b1b4c80e7be6ca4b043dd"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/AudioStream.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/AudioStream.c",
+      "sha256": "1b0d9f1c41b79c294073e0e6c5e5939a8ecd14c1c4b0a3cd62dd8fd416fdd9c0"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/ByteBuffer.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/ByteBuffer.c",
+      "sha256": "5d05e7492c3b741589a89fbd6cd17525531202aafc8288ba3c129f89147f3a49"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/ByteBuffer.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/ByteBuffer.h",
+      "sha256": "dbd38a71b40d786a057f5d0b9322246a9f60e6446bdc88f33722d68de30451be"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/Connection.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/Connection.c",
+      "sha256": "3e95815001e259f4a0102b4c40754dff90acf7105824ee79f7d48ee1068e5488"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/ConnectionTester.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/ConnectionTester.c",
+      "sha256": "25a4a6c0bdbd5388c2dac6cd25ee24a919e43605cb776a45fe39c4f42d7fc73c"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/ControlStream.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/ControlStream.c",
+      "sha256": "214c7b6652727a9f1657e37a8296967e628053ec399c55812f5e6f6850278bab"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/FakeCallbacks.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/FakeCallbacks.c",
+      "sha256": "3132065741475d7c3190a51a46fc04c41a800763f745be0cf334b5049d7559b3"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/Input.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/Input.h",
+      "sha256": "14e57986d7d1b5a3ec7bdb670fcd0ee81ddc161b23bff111beba9f95ad79b591"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/InputStream.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/InputStream.c",
+      "sha256": "9e76a7aef0f5fb06848562e669e72ac751db1ec272d2377281b852dc86b3d23b"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/Limelight-internal.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/Limelight-internal.h",
+      "sha256": "94f2bafb77d61dc004f65305df1763ac2d32bf1d5060535d0ffe26cad8e347ce"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/Limelight.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/Limelight.h",
+      "sha256": "fb175cc97d8448f25cb2bd2016f07693ca7544ecec05c07cd1c2e6258526b6ce"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/LinkedBlockingQueue.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/LinkedBlockingQueue.c",
+      "sha256": "4e95cbf1abc64ad8f5357d76615f81e8f8310b9d2974b058ddf2fc03935e71c6"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/LinkedBlockingQueue.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/LinkedBlockingQueue.h",
+      "sha256": "1a3c14e1767ae7ab968ac52ad930d98ccf0d94778048b2d9493bd81d576f7a13"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/Misc.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/Misc.c",
+      "sha256": "77dccdd6ce4006cbdb586370eaaf5c83ae81b638854d28edb7a6f6e17bf72320"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/Platform.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/Platform.c",
+      "sha256": "73e796b911508ede27853617f5b59b3db9c250a7250e06fb0d29b3a53046a361"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/Platform.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/Platform.h",
+      "sha256": "f7065361eae4f6a7171bfc934e792cc6913d777d82ba5f8f58a98b5c94b3c86e"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/PlatformCrypto.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/PlatformCrypto.c",
+      "sha256": "650502f9d46b3b1ae4437b44110e4e5c0511a902e308693182a8f4ba03ce89e1"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/PlatformCrypto.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/PlatformCrypto.h",
+      "sha256": "2aad4c3d7a1feba5e52d2a1ecc08f9f9f38e2bb8ca77758884dc39869345952d"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/PlatformSockets.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/PlatformSockets.c",
+      "sha256": "54410723e33b101cb73f5d2f930d4db0f295ce5a86349d6519c05ffd28f9c945"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/PlatformSockets.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/PlatformSockets.h",
+      "sha256": "4c8886435aa13d3c154a21ed98f3f7bfcf83bc39bc48f6880cbf287f56320c96"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/PlatformThreads.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/PlatformThreads.h",
+      "sha256": "3c863b1a309af4965d7bd95e9fa0136e5fd2da30e4b5eb2337bdce0441da9d85"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/RecorderCallbacks.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/RecorderCallbacks.c",
+      "sha256": "59831736308b18f30b01b8d190a8d085b2e3d87b49098eefb26cebffac6cce42"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/RtpAudioQueue.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/RtpAudioQueue.c",
+      "sha256": "ab339c371e2549787c575f6dbc3042f3be49170783a278c03f5f6fff8c898ae0"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/RtpAudioQueue.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/RtpAudioQueue.h",
+      "sha256": "4f848bd9504380effa9ffec77c181e1d8220cf9b0608b48f94bbc2a1f6046487"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/RtpVideoQueue.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/RtpVideoQueue.c",
+      "sha256": "bd61187bdacf049b954638d2de79408a6a41dfd9dc7bbedf0fcc2664e3a0fc4b"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/RtpVideoQueue.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/RtpVideoQueue.h",
+      "sha256": "6fd2a99c190a160df76613a46149fbee363e456189fa62217087d5eea0bcfcab"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/Rtsp.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/Rtsp.h",
+      "sha256": "f6373aad91951d6c5155c826b23a28fa40e6bff3e62304ef088b12b1cb44e253"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/RtspConnection.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/RtspConnection.c",
+      "sha256": "44cfd110f637c64c1108a10e1c0efbc4dd2c938613979a645a61346d1979e75f"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/RtspParser.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/RtspParser.c",
+      "sha256": "ba6e39ee53c0ba93eaf0083c0b2c24aae2cc1610c4ebda82ad658004615ee049"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/SdpGenerator.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/SdpGenerator.c",
+      "sha256": "c0ef395dd701b9f30defc9ae94ba2333c0cf7cdaa7108f7fb1b9300241f1a6aa"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/SimpleStun.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/SimpleStun.c",
+      "sha256": "31a46260b360f4c9153cc1b62bc98c38c05354d8a6d57c9d81f344e63af292ae"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/Video.h",
+      "destination": "gateway/third_party/moonlight-common-c/src/Video.h",
+      "sha256": "3a71fa2dc671bb41caa96a25c12f7201fd5224727b173ee77de69592a39521db"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/VideoDepacketizer.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/VideoDepacketizer.c",
+      "sha256": "8c84109789896a34934f7a775bfbc0023c21e027a0f919c2c3d3e0b88f7442c4"
+    },
+    {
+      "source": "gateway/third_party/moonlight-common-c/src/VideoStream.c",
+      "destination": "gateway/third_party/moonlight-common-c/src/VideoStream.c",
+      "sha256": "7e1e3170ace7a96d9e61743dde9b8a60dc72c1fb2ffda8ba79f9fd505743d498"
+    },
+    {
+      "source": "gateway/vcpkg.json",
+      "destination": "gateway/vcpkg.json",
+      "sha256": "aa11a4fa1550eb7f20eb7eb246977fca8e4a6a9d0aca6b00bf8175b037a1225a"
+    },
+    {
+      "source": "shared/discovery.hpp",
+      "destination": "shared/discovery.hpp",
+      "sha256": "7db7929db3bd2b4ae4ee103d81c30a5b2744b718e1cae846048d234e499836e8"
+    }
+  ],
+  "adaptations": [
+    {
+      "destination": "client/gateway/src/connection-errors.mjs",
+      "reason": "Existing bounded public connection errors and LAN address guidance; use a Chromium-69-safe own-property helper without changing public messages.",
+      "sha256": "06e48c8ca642e895dc72b1b7294bff5924ab7da2644d87d4e0fcc5e6258acea2"
+    },
+    {
+      "destination": "client/gateway/src/controller-mapping.mjs",
+      "reason": "Existing per-family mapping/migration and immutable session snapshots; build profile objects with compatible own data properties instead of Object.fromEntries.",
+      "sha256": "8a794bf214cc47ceec479ad2933dae13500ae14b475ebc38bbd7a139c376104e"
+    },
+    {
+      "destination": "client/gateway/src/gameplay-input.mjs",
+      "reason": "Wire explicit keyboard/controller diagnosis shortcuts to the opt-in overlay; keep the existing menu RAF usable after input channels close during host-stop confirmation; healthy polling/heartbeat unchanged.",
+      "sha256": "3acfec9f443732d3482b417cf0d215fd5515d87b82c5c74b2101d89c3977a8e8"
+    },
+    {
+      "destination": "client/gateway/src/gateway-client.mjs",
+      "reason": "Await terminal host-stop status instead of socket send; single flight, failed/message and protocol/send/close failures, bounded unknown-outcome deadline and late confirmation without automatic retry.",
+      "sha256": "ecaeb0701819e6af783e0e403ba3ed684bd9b0351c8bce09e1905eaba88b10bc"
+    },
+    {
+      "destination": "client/gateway/src/library-store.mjs",
+      "reason": "Descending library order option while keeping favorites first and the recent order.",
+      "sha256": "79653739f5929f746aecbc041de23af8ba2a60e5dac30e613b0613350a0e2740"
+    },
+    {
+      "destination": "client/gateway/src/media-negotiation.mjs",
+      "reason": "Existing strict SDP codec/layout/profile checks and surround answer construction; use indexed access instead of Array.at without changing media requests.",
+      "sha256": "f4522a380646ce18e33a0137f6e0f63d36a6a719f0f2e9c3de99f6f9ff7cbcb6"
+    },
+    {
+      "destination": "client/gateway/src/native-websocket.mjs",
+      "reason": "Accept validated LAN hostnames for TV signaling while keeping private IPv4 literals and rejecting ambiguous numeric forms and bracketed IPv6 until the gateway dual-stack listener.",
+      "sha256": "40d1365b77c889a26a2aa95c28ce360cc942b30d29249e2688cd2ec803d189ca"
+    },
+    {
+      "destination": "client/gateway/src/pointer-keyboard.mjs",
+      "reason": "Forward physical Escape while keeping TV Back local; consume shortcut key-up/repeats and preserve normal repeat/IME/first-click capture.",
+      "sha256": "58d9751bfd649aca906890f422282813594ccb8985d2d2ea7cd7ef8fc0e1ba87"
+    },
+    {
+      "destination": "client/gateway/src/preferences.mjs",
+      "reason": "Canonical settings plus refreshRateX100, local ipAddressFieldMode/sortAppsDescending/disableWarnings; legacy records gain every local default without losing stored choices.",
+      "sha256": "5c86b7ae57e21e6bba1dad84fdbefb3186410e2ef660d63fa304769e34219a81"
+    },
+    {
+      "destination": "client/gateway/src/session-controller.mjs",
+      "reason": "Retain host-stop confirmation ownership after media closure; success releases resources, failures keep healthy media or show a cancellable failed-stop panel; generation guards prevent late results affecting another play.",
+      "sha256": "cc68e952bd7810f6442be6ccd1afeb698690d8e0943f1b285a15d4ccc344f6f9"
+    },
+    {
+      "destination": "client/gateway/src/trust-store.mjs",
+      "reason": "Add clear() for the canonical Remove all hosts confirmation; trust records stay per gateway fingerprint.",
+      "sha256": "471de625d103a298f140b8ff794af018e72c0dfbfacf01ff7db312ff750b646a"
+    },
+    {
+      "destination": "client/gateway/src/webrtc-media.mjs",
+      "reason": "Report ICE/peer transport loss separately from fatal media validation; close invalidates all peer callbacks, allowing a fresh native peer.",
+      "sha256": "9432ca24192652f33307ff57d76df6540d78b8bbf8cf4f2f2e80a3c3d7572b0c"
+    },
+    {
+      "destination": "client/gateway/tests/client.test.mjs",
+      "reason": "Actual terminal host-stop acknowledgement consumer; socket send alone no longer fulfills the fake contract.",
+      "sha256": "7ce1ed4bbd4bc55743587d807601dab78abfa189db9bfcfc3d7618ac03169eb9"
+    },
+    {
+      "destination": "client/gateway/tests/gameplay.test.mjs",
+      "reason": "Regression consumers for opt-in keyboard/gamepad diagnosis gestures and Back on a busy host-stop menu after closed channels; existing mouse/IME/cadence tests retained.",
+      "sha256": "dcbd75b3147dd6071c1403c3e8f53a72970c1ac3748902c34c4a9aa92f6fe541"
+    },
+    {
+      "destination": "client/gateway/tests/native-websocket.test.mjs",
+      "reason": "Cover validated LAN hostnames, ambiguous numeric forms and bracketed IPv6 rejection at the transport.",
+      "sha256": "00ae5cd330a39f30cf3ba32ccd98c9bf2a1195a49bbbf47231fa2cb0f1b425ce"
+    },
+    {
+      "destination": "client/gateway/tests/transition-regressions.test.mjs",
+      "reason": "Expect the measured refresh field in restart requests.",
+      "sha256": "1fac8513bdce7dc190e016f8d892f59aadeb12297122f9d25ffc5117aaed6c58"
+    },
+    {
+      "destination": "gateway/src/gateway/GatewayProtocol.cpp",
+      "reason": "Parse explicit resume-session through the strict settings parser and advertise resume-v1 support.",
+      "sha256": "820c4d4f2788cb1bf142397e872a22241fde97d97ee35db03f7adf58e01f5ae2"
+    },
+    {
+      "destination": "gateway/src/gateway/GatewayProtocol.h",
+      "reason": "Add an explicit resume-session variant preserving the validated settings schema.",
+      "sha256": "8c3638245d68d436410559790b342ec7fc348b2c88efe16cf8eeb49129c544e0"
+    },
+    {
+      "destination": "gateway/src/main.cpp",
+      "reason": "Offer 4K/HDR parameters and forward Moonlight connection status to the streaming TV through the streaming-thread queue; streamingActive is atomic for the callback guard.",
+      "sha256": "b64676a06128cfa36b99295bc76e745004a33db56f2878e180367d0dce123cd7"
+    },
+    {
+      "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
+      "reason": "Validate AV1 Main10 from the sequence header and stop forwarding frames after HDR validation fails.",
+      "sha256": "e9b1bf3289114a29f8c0f961072a14612557b7c9c5fc5a5e6615307f89848492"
+    },
+    {
+      "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
+      "reason": "Select AV1 Main10, Rec.2020 and 10-bit when HDR with AV1 is chosen.",
+      "sha256": "b21c6453b6c46ee735e225111f05fb577a1eab6c6f7557d58e5bd93c34ce6c17"
+    },
+    {
+      "destination": "gateway/src/moonlight/control/MoonlightControlTypes.h",
+      "reason": "Carry the physical NIC MAC learned from the Sunshine serverinfo for Wake-on-LAN detection.",
+      "sha256": "f43012a938776d7879f7dc7d579ce42c8b1611547ba594b986ee79f385a10a13"
+    },
+    {
+      "destination": "gateway/src/moonlight/control/MoonlightSession.cpp",
+      "reason": "Reuse the original launch/resume decision through a tested policy; recovery requires the same running application and can never choose launch.",
+      "sha256": "4124abbb27be5e6e06243e72a23067ccca94eafff9b4385024e08b8e7e0a8907"
+    },
+    {
+      "destination": "gateway/src/moonlight/control/MoonlightSession.h",
+      "reason": "Carry a default-false resumeOnly policy into the actual Moonlight host session.",
+      "sha256": "482221e2e91f1047da451e6503c2a78f74820d893cdb2277dc3608d70128133a"
+    },
+    {
+      "destination": "gateway/src/moonlight/control/SunshineHttpClient.cpp",
+      "reason": "Extract existing launch/resume implementation, query builder and private hex helper into a directly testable production translation unit.",
+      "sha256": "2a9a1972ec3f42fbd652656e532c1ad20263d00112049530d090eadd93492ec3"
+    },
+    {
+      "destination": "gateway/src/moonlight/control/SunshineHttpClient.h",
+      "reason": "Pass typed session settings into shared launch/resume/query APIs, carrying PC audio and SOPS without fixed booleans.",
+      "sha256": "be17ef2c943902dbfdb712400536dd3b15b4e5fa45018b5fd1479115830f931f"
+    },
+    {
+      "destination": "gateway/src/moonlight/input/MoonlightInputBridge.h",
+      "reason": "Add text/high-resolution scroll callbacks and per-controller tuning state.",
+      "sha256": "8c8a02b6fe3039266a35ff9a668d60bb6fbb621d3bd44db890b9b7d53c48b26e"
+    },
+    {
+      "destination": "gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp",
+      "reason": "Forward UTF-8 text and high-resolution scroll, parse bounded tuning configuration, apply shaping/inversion/swap and detect families by vendor id.",
+      "sha256": "24594118a92045f780ad5e26e628a3d136a863865b6cf200ea2bb0703e8c432c"
+    },
+    {
+      "destination": "gateway/src/session/StreamSettings.cpp",
+      "reason": "Reject out-of-range refresh rates for internal callers.",
+      "sha256": "a60018f1ad8e7dfe84cf436245b9f6f9ef99ac4b9b908537bb01320a016f61fd"
+    },
+    {
+      "destination": "gateway/src/session/StreamSettings.h",
+      "reason": "Store the optional measured refresh rate (0 = unset).",
+      "sha256": "24828a72e4a7d7ecafe5d51a33da7f1d4df7fdb49984b16710250ce1ceba859f"
+    },
+    {
+      "destination": "gateway/src/webrtc/SamsungSdp.cpp",
+      "reason": "Generate and validate H.264 4K profile-level-id/packetization parameters.",
+      "sha256": "da2b58db879765d706f7d2e0dba901a95940712b2265e88646e7548caef4c2eb"
+    },
+    {
+      "destination": "gateway/src/webrtc/SamsungSdp.h",
+      "reason": "Declare the H.264 format parameter helpers.",
+      "sha256": "ea988bf6415553d6ff8304550446bd4d7a8b32fa2f5f83135ed89d9eebd8f725"
+    },
+    {
+      "destination": "gateway/tests/GatewayProtocolTest.cpp",
+      "reason": "Cover H.264 4K SDP, refreshRateX100 and connection-status payloads.",
+      "sha256": "78401cc078b8a46954e918e0e71c7ca82f864e31c6e9178a17c0d669d5f69223"
+    },
+    {
+      "destination": "gateway/tests/MoonlightInputBridgeV2Test.cpp",
+      "reason": "Cover tuning acceptance/shaping, UTF-8 text and high-resolution scroll forwarding.",
+      "sha256": "34f31e33a4c85e87c073da9887e16d0fd4b5992b40b1f2d1e2123a92db703d86"
+    },
+    {
+      "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
+      "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF.",
+      "sha256": "0b6e5385652017cd9445df8377f15b9add9f24a87434423310d9a25630aaa0d5"
+    },
+    {
+      "destination": "gateway/vcpkg.json",
+      "reason": "Add dav1d for AV1 sequence-header parsing.",
+      "sha256": "d153defea04cceb77a10fa28d845b21d7ec3f8b80bd4af0cce2210e7a3d0948d"
+    },
+    {
+      "destination": "client/gateway/src/lan-discovery.mjs",
+      "sha256": "e598a0b762720a27974fc008594115b78a005952fa2b0b349f546c0aba400d4f",
+      "reason": "Document the canonical subnet-scan discovery; Tizen WRT cannot receive mDNS replies."
+    },
+    {
+      "destination": "shared/discovery.hpp",
+      "sha256": "735a598e07f45b20704ee15c2d5672d7d5cf352cb8103bcec764a7086f7661d0",
+      "reason": "Preserve the frozen UDP discovery protocol and advertise/read the selected signaling port; default remains 8000."
+    },
+    {
+      "destination": "client/gateway/src/discovery-controller.mjs",
+      "sha256": "e6c17a5c99a9f2a90f1fd00b452babe571c021f79b58432b8a6464c12da88c93",
+      "reason": "Validate LAN IPv6/custom ports and deduplicate discovered endpoints by host and port; forward selected scan ports."
+    },
+    {
+      "destination": "gateway/src/gateway/LanSignaling.h",
+      "sha256": "4cccf391d5c283d48012f2eca8c3a1ff4af24d551b069673fe39d435bd92245a",
+      "reason": "Use OS IPv4/IPv6 parsing for LAN policy, including IPv4-mapped peers and libdatachannel unbracketed numeric remoteAddress format; validate listener ports."
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsGatewayDiscovery.cpp",
+      "sha256": "c09ea2dea5f87551deac87c02777bd7fec8c7959d2184580bb924e1c0a30a13b",
+      "reason": "Pass the actual listener port into the unchanged UDP enrollment-discovery response format."
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsGatewayDiscovery.h",
+      "sha256": "9216c5e71f2dcc87c42f59c40dbc905d600152880396e973915d9aa0e74e1def",
+      "reason": "Accept the advertised gateway port, defaulting to 8000 for existing callers."
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsGatewayUi.cpp",
+      "sha256": "a5abd358c3e175142d4770a20ca7a6e4798d70961b07dc83133b88f8766eb801",
+      "reason": "Display ULA IPv6 as bracketed addresses, retain IPv4 preference, show the actual gateway port and copy the full endpoint for custom ports."
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsGatewayUi.h",
+      "sha256": "1bc0d8fac6e1c06d062d4f52767e6e1ac7f56ec4b397cd52fb19905800b34e2a",
+      "reason": "Carry the effective listener port into the Windows view without resetting the default."
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsStartupSettings.cpp",
+      "sha256": "10ab505a803a8b271c1b107ffd6fe782475f6564f64708c22c85079e83c69e19",
+      "reason": "Reuse a portable strict startup preferences codec, preserve legacy files and persist a validated gateway port."
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsStartupSettings.h",
+      "sha256": "8fd6cdc504047344ff9d35e1860e5f78bae309e7818f31e802c6ffd4ee5b5f13",
+      "reason": "Reuse the portable startup preferences definition including default port 8000."
+    },
+    {
+      "destination": "gateway/tests/CorePoliciesTest.cpp",
+      "sha256": "9cc2ca8a64af62356b30743c41940a4bf5c265dee63ba0d0c58b967047e6b744",
+      "reason": "Exercise IPv6/mapped peer LAN filters, port validation, legacy/new preferences round trips, real listener configuration and port-aware UDP discovery."
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsEntry.cpp",
+      "sha256": "965073604dfe21688c567cf23e31f6eb9300e0acfa902772d0cd01f6f915ca33",
+      "reason": "Share managed-mode argument detection with the parser, including custom-port invocation and reordered arguments; preserve terminal/UI behavior."
+    }
+  ],
+  "local_files": [
+    {
+      "destination": "client/gateway/src/controller-tuning.mjs",
+      "sha256": "4da14fc9d63f30f9d0f74ab6897ea052b86ebc23494fdc5c3cc3c3e7335990e4",
+      "note": "Existing canonical tuning profiles and gateway units; Chromium-69-safe profile object construction, no change to formulas or defaults.",
+      "reference_source": "wasm/platform/controller-tuning.js"
+    },
+    {
+      "destination": "client/gateway/src/display-refresh.mjs",
+      "sha256": "d2ca00f76982d9c8093645abca8478a27684a951b59dfd0bc80c8d4b512331cf",
+      "note": "Presentation-cadence estimator with epoch guard so dispose/late callbacks cannot restart sampling.",
+      "reference_source": "wasm/platform/display.js"
+    },
+    {
+      "destination": "client/gateway/src/mapping-test-session.mjs",
+      "sha256": "17e27a5943112259f566fa4b62666ca0f1f921359017ac6fed2ef6534c609af7",
+      "note": "Guide-hold test-exit session reused from the canonical mapping menu, without polling or host input.",
+      "reference_source": "wasm/platform/controller-mapping-menu.js"
+    },
+    {
+      "destination": "client/gateway/src/stream-overlay.mjs",
+      "sha256": "2e6bcce90bf79850a0a821805eda12e295e1ceaa6d9538a0bfbc08716d8a5054",
+      "note": "Headless canonical stream menu with existing host-stop confirmation/input guards, plus an inert accessor for the already-integrated diagnostics recording state; no new sampler or polling.",
+      "reference_source": "wasm/platform/stream-overlay.js"
+    },
+    {
+      "destination": "client/gateway/tests/codec-controls-parity.test.mjs",
+      "sha256": "c3f0cf77f1cc5362a6b23738ec8d462be09fd346ae7c257be3b428a33548a5c0",
+      "note": "Consumer checks for the codec/profile matrix, mapping/tuning sessions, pointer capture, key repeat and UTF-8 composition."
+    },
+    {
+      "destination": "client/gateway/tests/configuration-parity.test.mjs",
+      "sha256": "ad3f71705a4d459f85e0e7ed6ca3016c8ee70e8f9da4e8e96bb19fdde09b4a90",
+      "note": "Cover measured refresh reaching the real Moonlight configuration and the FPS fallback."
+    },
+    {
+      "destination": "client/gateway/tests/core-regressions.test.mjs",
+      "sha256": "49b388930c13e76bbf7d327dad95ea68107b4c09782584f1d250654040bda658"
+    },
+    {
+      "destination": "client/gateway/tests/display-refresh.test.mjs",
+      "sha256": "35a455109f0e336ca60042484c7907f0e368f5d34fa3f5aa6b7494464b93f65a",
+      "note": "Cadence sampling, snapping, mixed-rate rejection, deadline, bounds and dispose cancellation."
+    },
+    {
+      "destination": "client/gateway/tests/native-contract.test.mjs",
+      "sha256": "93b08ee3bc6d170207b021d5d941b6847c582ed1b25157febd98f2830ba054a5"
+    },
+    {
+      "destination": "client/gateway/tests/stream-overlay.test.mjs",
+      "sha256": "38985b3593d2d8c884bb24190083598d65fe528e2a8dee6cf5028eeea0a23ed6",
+      "note": "Menu state machine, confirmation defaults, volume/mute, guards, Guide handling and neutral release."
+    },
+    {
+      "destination": "gateway/licenses/dav1d.txt",
+      "sha256": "38aaebbbf5ab0c19a5d4029acb5ce6566f8bd95e07eff6f6472753f5bea83d97",
+      "note": "Debian copyright file for dav1d 1.5.1, BSD-2-Clause plus AOM patent license."
+    },
+    {
+      "destination": "gateway/src/media/Av1SequenceHeader.cpp",
+      "sha256": "3074497a057e8348594a19952fce7753d82f5331fc8a1db1cfd98e13e5147d4b",
+      "note": "OBU sequence-header parsing through the public dav1d parser; no decoder context or pixel buffers.",
+      "reference_source": "wasm/wasmplayer.cpp"
+    },
+    {
+      "destination": "gateway/src/media/Av1SequenceHeader.h",
+      "sha256": "f6edab8df2f5ec5d50d198ed79ec83d310afcf891bc7e37593a0c0918d420729",
+      "note": "AV1 Main10 4:2:0 predicate used by the HDR validator.",
+      "reference_source": "wasm/wasmplayer.cpp"
+    },
+    {
+      "destination": "gateway/src/moonlight/control/MoonlightStreamConfiguration.cpp",
+      "sha256": "2752ff4f244841543a272006cab4dd064c1956f7d987ccaf760dfc2494659d2c",
+      "derived_from": [
+        {
+          "source": "gateway/src/moonlight/control/MoonlightSession.cpp",
+          "sha256": "312c33c31afff2c6e19624bce9feecbd0019ad91f87cd158e734e6a9fe9bada0"
+        }
+      ],
+      "note": "Use the measured clientRefreshRateX100 when present, otherwise FPS \u00d7 100."
+    },
+    {
+      "destination": "gateway/src/moonlight/control/SunshineLaunchQuery.cpp",
+      "sha256": "f9d678f97843adc298bf44f4e0d361b7b16baa4523e7b55c131b434b54b364d9",
+      "derived_from": [
+        {
+          "source": "gateway/src/moonlight/control/SunshineHttpClient.cpp",
+          "sha256": "de8592c3496c09ae117b61e4d96804bbea8f95a21839b7d6c9b1af4bfef9e5a7"
+        }
+      ]
+    },
+    {
+      "destination": "gateway/src/moonlight/input/ControllerTuning.h",
+      "sha256": "2c84262248e9305d61b0bf8c9beb827e086a747dc87a41d3a793e9734a09ca51",
+      "note": "Axis/trigger shaping ported from the canonical 4.0.4 gamepad formulas.",
+      "reference_source": "wasm/gamepad.cpp"
+    },
+    {
+      "destination": "gateway/tests/Av1SequenceHeaderTest.cpp",
+      "sha256": "7e2a3ff6245df8447f5dcd5e46025c2cf085d0625eb76595bf065d5962c5e9cf",
+      "note": "Native parser checks over versioned AV1 OBU fixtures."
+    },
+    {
+      "destination": "gateway/tests/ConfigurationParityTest.cpp",
+      "sha256": "2fad0523d53641ed646188a0fa6818cd6baf77750c5399b943f0939929b2f9bc"
+    },
+    {
+      "destination": "gateway/tests/ConfigurationRejectionTest.cpp",
+      "sha256": "7df984f9e6294dff8a5c688e42200c72c8a6de2b4fc3060fa4939c1d911d60e1",
+      "note": "Reject 0/1999/24001/fraction/text refresh values, accept 24000 and preserve 5994."
+    },
+    {
+      "destination": "gateway/tests/ControllerTuningTest.cpp",
+      "sha256": "9395339ce6e74f226498f4846de2f7de1285f40f7b5d7d174aed57c3d96a342b",
+      "note": "Native shaping checks for deadzone, curve, trigger threshold and non-finite input."
+    },
+    {
+      "destination": "gateway/tests/ProtocolBridgeProbe.cpp",
+      "sha256": "100baec10915c87db386aa5d4aedc8bf68296a70627b28f7d3160af7e781645c"
+    },
+    {
+      "destination": "gateway/tests/fixtures/README.md",
+      "sha256": "aa757aeca00f8da93a648bfbeb836f0c02c2293a107d06eb326f7a99575d8296",
+      "note": "Regeneration command and provenance for the AV1 fixtures."
+    },
+    {
+      "destination": "gateway/tests/fixtures/av1-main10.obu",
+      "sha256": "c1c67442e0ca6fd17a94a1421948c8b5b90d3896bce5f25903e107ebdb5cc3ad",
+      "note": "AV1 Main10 sequence-header fixture generated by the documented ffmpeg command."
+    },
+    {
+      "destination": "gateway/tests/fixtures/av1-main8.obu",
+      "sha256": "1b33fc4f173522fdc83adbabfd2f0d8faecb262ae4f507bf0ef9814d9a794375",
+      "note": "AV1 Main 8-bit sequence-header fixture generated by the documented ffmpeg command."
+    },
+    {
+      "destination": "tools/run_gateway_checks.py",
+      "sha256": "b74fecdef71f3c0cd16388818a8eb3ab581458b296ea7f26903371c2ff31ee55",
+      "note": "Source-verified native-unit/JS check orchestrator including batch-one and batch-two regressions; JS-only uses a verified unchanged protocol probe, never builds the product.",
+      "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
+    },
+    {
+      "destination": "tools/verify_gateway_import.py",
+      "sha256": "7f3b876119291da9e3c05075cb5c819a45e4a96d4baee72a41a9571a7f6a5b40",
+      "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
+    },
+    {
+      "destination": "client/gateway/src/diagnostics-sampler.mjs",
+      "sha256": "4ed6b9789b522493cd6be41d8dfc392eb7daf26822430986f0bff188b02a267a",
+      "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines and conditional encoded source. No raw stats/payload/addresses stored; not input-to-photon latency.",
+      "reference_source": "client/src/diagnostics.mjs",
+      "derived_from": [
+        {
+          "source": "client/src/diagnostics.mjs",
+          "sha256": "283ecee162ff30073e0fa38085ed60e6fcee91fabd17ed24beae2937562bd5fb"
+        }
+      ]
+    },
+    {
+      "destination": "client/gateway/src/connection-warnings.mjs",
+      "sha256": "4df4e5113b52923ae573d6bbbb8d97fe1647754b4dd7cfcbfafe00a3e521336e",
+      "note": "Canonical connection-warning banner state: poor shows the English banner, okay hides it, disableWarnings suppresses it without resurrection; no timer, DOM or diagnostics sampler.",
+      "reference_source": "wasm/platform/messages.js"
+    },
+    {
+      "destination": "client/gateway/src/diagnostics-store.mjs",
+      "sha256": "ece667a371c06d6aa6b1120ec7e6432274009a2a079c3985f81a017dd9eb2219",
+      "note": "Read current persisted diagnostics before list/get/compare and mutations; preserve only explicit unsaved additions, keep ten records, never overwrite unreadable history, and commit deletion only after successful persistence. Existing v1 schema and saved=false in-memory additions preserved."
+    },
+    {
+      "destination": "client/gateway/ui/stream-startup.mjs",
+      "sha256": "b53ff11de0c92b0bd1cd64099516e8359bdf9f408e781d554917a3ce8922673f",
+      "note": "Canonical startup panel: visible stages, Cancel and localized failure advice; drives the imported 4.0.4 markup/translations without polling or extra network work.",
+      "reference_source": "wasm/platform/stream-startup.js"
+    },
+    {
+      "destination": "client/gateway/ui/quick-help.mjs",
+      "sha256": "e479efc4c0d2d66e133a1540424107daa0cb3f37c53b7be208b0814d917a9c8d",
+      "note": "Canonical quick-help overlay: lazily built controller-aware rows, localized labels, focus and close; no timers or network.",
+      "reference_source": "wasm/platform/quick-help.js"
+    },
+    {
+      "destination": "client/gateway/ui/menu-gamepad.mjs",
+      "sha256": "3cc57f8595c8072d8db6bf5f923eb8cf0f85d06cdb09554c1ab229e880b44a06",
+      "note": "Menu gamepad navigation adapted from LibraryNavigation: 16 ms cadence, physical edges, 350/100 ms repeats, stick hysteresis, context suppression and gameplay gating.",
+      "reference_source": "wasm/platform/gamepad.js"
+    },
+    {
+      "destination": "client/gateway/ui/menu-keys.mjs",
+      "sha256": "2e4c1f13b0d4bac0397f3ae1b8cda521d82f9306d9e1a10032bd0e0386a5ecdf",
+      "note": "Keyboard event bridge for gamepad menu actions and focused dialog navigation; reuses the existing handlers instead of duplicating focus logic."
+    },
+    {
+      "destination": "client/gateway/src/gateway-address.mjs",
+      "sha256": "f50d20b80b328ad709bc93b22f95a952732694ed0e4f85147daebae0e62ad323",
+      "note": "WHATWG URL IPv6 parsing and strict authorities; shared canonical host storage, LAN range checks and bracket/port formatting; no DNS or network work."
+    },
+    {
+      "destination": "gateway/src/gateway/SignalingConfiguration.h",
+      "sha256": "923c509b4f152a988adde62b2dd94ce0e718e40a41fb75a2475d36c40d71c570",
+      "note": "Real libdatachannel listener configuration: default dual stack, chosen port, unchanged TLS identity requirements, timeout and message limit."
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsStartupPreferences.h",
+      "sha256": "628c3ef86a718cfaadc4da9664df061a4efe5fa717fb2b08d64a6221b0564230",
+      "note": "Portable strict preferences codec: retain legacy startup values with port 8000; persist a validated custom port for managed restarts."
+    },
+    {
+      "destination": "client/gateway/tests/gateway-address.test.mjs",
+      "sha256": "264ba9daebee2e5a30e1fdf8bf9aa15bfa5db71e2e6c9c3f3ad415cbd4dfbcd4",
+      "note": "IPv6/custom-port parsing, private trust storage and bounded port-aware discovery consumers."
+    },
+    {
+      "destination": "test/gateway-network-local.test.cjs",
+      "sha256": "da61b2f2caddd02758dacab8f140074771cfb8f56c578543e5f055a2292fd93a",
+      "note": "Four real localhost WebSocket integrations: library envelopes, IPv4/IPv6/hostname auth, bounded recovery and host-stop terminal confirmation/failure/media-idle ownership."
+    },
+    {
+      "destination": "gateway/src/gateway/GatewayArguments.h",
+      "sha256": "fa840504b21f94c7ba0cdb8a295f77a40d104367dda7282ca1557edc48e784da",
+      "note": "Shared managed/console invocation policy for Windows entry and actual parser; a custom port never changes the selected host mode."
+    },
+    {
+      "destination": "client/gateway/tests/session-recovery.test.mjs",
+      "sha256": "f01edff69068eab52ebb8738d4ab13a575d7c35a0039b71721fa057c20dfe4b3",
+      "note": "Clocked consumer tests of bounded live-session recovery, frozen settings, unsupported/changed/closed host, late auth, cancellation/visibility, input gating and explicit End game."
+    },
+    {
+      "destination": "gateway/src/moonlight/control/HostSessionPolicy.h",
+      "sha256": "692893636761c793a8b59e83bedc65f1928097dc8227556a0e5bfe247fbc1b22",
+      "note": "Extracted original Moonlight launch/resume policy with an enforced resume-only branch; used by the real host caller and portable unit tests."
+    },
+    {
+      "destination": "gateway/tests/SessionRecoveryTest.cpp",
+      "sha256": "d67db4993713041ad11c11bbeddadcb10c8ba56cb74c256eb94d09298b6303f7",
+      "note": "Native resume-only host policy, protocol settings and capability tests; no service, sockets or host."
+    },
+    {
+      "destination": "test/session-recovery.fixture.html",
+      "sha256": "3efc37f633eb03da9803ff54f2fcd5a4bcaecc0aeb370196210c5e37cce1aa85",
+      "note": "Synthetic native WebRTC and production media/input/controller, recovery/off guarantees plus actual GatewayClient end-game success, failed after peer closure, enabled Disconnect and late replies."
+    },
+    {
+      "destination": "client/gateway/src/release-update.mjs",
+      "sha256": "c6b9cccbf3fbdbb8b2dd164fa5925547c43544dd0edf23972390e2d17684c385",
+      "note": "Existing bounded opt-in/menu-only WebRTC release checks; require the corrected VibeLightR.WebRTC application identity and preserve independent repository/cache routing.",
+      "reference_source": "wasm/platform/release-update.js"
+    },
+    {
+      "destination": "client/gateway/ui/release-notice.mjs",
+      "sha256": "c2d2e4a19d137eb8b88bfc642a4c250c0aeed3e0fca379ff41aed05856fdfc55",
+      "note": "Canonical warning dialog ownership, localized WebRTC notice, focus/style restoration and lifecycle cleanup without a second modal system.",
+      "reference_source": "wasm/platform/release-update.js"
+    },
+    {
+      "destination": "client/gateway/tests/release-update.test.mjs",
+      "sha256": "e752c6c15597d75a3d54fb0227a550dc605cf0b00e0ce6cb077a9411be1e59b7",
+      "note": "Own WebRTC identity/update policy consumers use VibeLightR.WebRTC and explicitly reject the former invalid package identity; existing network/late-response bounds retained."
+    },
+    {
+      "destination": "client/gateway/tests/fixtures/release.json",
+      "sha256": "97e7de7bf32247cc0953fdb4198ceb9072013e9b328cdbd08903e3b37b45013d",
+      "note": "Synthetic GitHub-shaped metadata for native local browser XHR validation; not a published release."
+    },
+    {
+      "destination": "packaging/release-channel.json",
+      "sha256": "69bb3f69078482ce8a0fc9956442ed1ad5aaed47d1eb4be93007e8d6f4b1e047",
+      "note": "Own WebRTC repository metadata consistent with the corrected VibeLightR.WebRTC application ID; no publication or repository creation."
+    },
+    {
+      "destination": "test/release-update.fixture.html",
+      "sha256": "dd90e137edcaf6cafe389755b58ef063d7797b5a6b32ef439ce6d0c850b0514d",
+      "note": "Canonical update notice UI/localization/cancellation/focus consumer using corrected WebRTC metadata and a synthetic public-release request."
+    },
+    {
+      "destination": "client/gateway/src/diagnostic-frames.mjs",
+      "sha256": "dad77ba41a2f916af9b324dc093dae3eb384bb61e1cac01c60a6f27147d02ffa",
+      "note": "Opt-in bounded composition/RTP windows and conditional standard encoded passthrough worker; no payload retention or invented capture/panel timing. No delivered encoded frames in local Chromium after late activation; availability is measured."
+    },
+    {
+      "destination": "client/gateway/src/diagnostic-trend.mjs",
+      "sha256": "ebeeb73159582f63862f3d3d28a411db6f0d8bfeeb6fc1411fae5296003b37a0",
+      "note": "Bounded first/last ten measured-second weighted rate windows, explicit per-metric coverage and no growing telemetry arrays."
+    },
+    {
+      "destination": "client/gateway/tests/diagnostics-sampler.test.mjs",
+      "sha256": "ed463b283a92be8239ecd69268842c78894f2b8fdf7f4c2c3e2db06ded929a24",
+      "note": "Diagnostic source consumers: OFF, known windows, RTP wrap, passthrough identity, missing counters/quality, bounded memory, stale callbacks and unavailable encoded sources."
+    },
+    {
+      "destination": "client/gateway/ui/statistics-view.mjs",
+      "sha256": "e4439a512eb042462acf75209785737cc5ef37fd70e44f81436c6bb4f264c52a",
+      "note": "Compact opt-in live summary, complete local records and recovery observer lifecycle; hiding keeps recording."
+    },
+    {
+      "destination": "client/gateway/ui/statistics-history.mjs",
+      "sha256": "bafddc56cbf76c150e442eda393dc7e5ca09008c3fced22f3989732ebed765e8",
+      "note": "Refresh long-lived history and A/B selections; failed deletion keeps the target/confirmation, renders the existing localized error footer and supports retry/Cancel without deleting unseen sessions."
+    },
+    {
+      "destination": "client/gateway/ui/game-screen.mjs",
+      "sha256": "46f0dee134c2e39edda0d65636eb17241a263191f570a1b2aee41c0e2ef17795",
+      "note": "Record successful play once per logical session, preserve PC client identity, and reuse the localized cancellable panel after a failed host stop with media lost."
+    },
+    {
+      "destination": "test/statistics-history.fixture.html",
+      "sha256": "9b38399cb697dc66b7acf04f2c577a72fad501f71e74a6cb816620eee4242e06",
+      "note": "Canonical-page consumer of complete diagnostic records, A/B fields, width, last record and individual deletion; handles already-loaded iframe."
+    },
+    {
+      "destination": "test/diagnostic-sources.fixture.html",
+      "sha256": "4aa033b5e9ebb80ff3d3dbe254d65008e045b5f18a833f5363b2ab560945d6e3",
+      "note": "Native synthetic Chromium media proves OFF, composition/RTP/trend, hidden recording/recovery/finish and current summary visible in a pre-existing history store; optional encoded source limits remain explicit."
+    },
+    {
+      "destination": "client/gateway/tests/diagnostics-store.test.mjs",
+      "sha256": "1589a216d67c2333c7b818a7f0f28d7edc9314743bfae3be36335dd3b92bfe88",
+      "note": "Opt-in last-ten records, single deletion, stored A/B values, coverage/unit mismatch, unavailable sources and configuration differences."
+    },
+    {
+      "destination": "client/gateway/ui/library-screen.mjs",
+      "sha256": "f67f18fa0f3bb13df9d1f24bd68a394eec4d09a89f912de3c19c390ca5bcbd76",
+      "note": "Canonical library UI consuming GatewayClient protocol envelopes through response.apps; retain validated store, cache, favorites, focus and Play/Resume behavior."
+    },
+    {
+      "destination": "client/gateway/tests/library-catalog.test.mjs",
+      "sha256": "7d856c871d757125efbfec837de1aaceb51fef65cb17a718535aa381b8a6a755",
+      "note": "Real GatewayClient, LibraryScreen and LibraryStore contract regression: nonempty/empty/malformed catalogs, refresh, favorite/focus, running app, errors and retry."
+    },
+    {
+      "destination": "test/library-screen.fixture.html",
+      "sha256": "25d987d6cbac6fe8923e31e8e1c34c440b3f0e3dd1df93af76dd32a38d96a202",
+      "note": "Canonical DOM with the actual GatewayClient and synthetic signaling transport; authentication, catalog envelopes, covers, favorite/filter/focus, Play/Resume and 720p/1080p/4K."
+    },
+    {
+      "destination": "test/game-screen.fixture.html",
+      "sha256": "c5ca1e88eb106615bed4e312d162f9964c1fbbcb789b3937f8d791d8691f1d85",
+      "note": "Canonical gameplay/recovery/Recent consumers plus long-lived history created before play, actual fresh Last diagnosis and hidden-recording label."
+    },
+    {
+      "destination": "test/quit-running-app.fixture.html",
+      "sha256": "eb95f96d63d8497bdc1ba3a1f8f8c506b5689e9a48d168bfca0b68314b4ba2ae",
+      "note": "Canonical Quit/switch UI consumer with actual host-session-status failed/message contract."
+    },
+    {
+      "destination": "test/wake-dialog.fixture.html",
+      "sha256": "a33913547a89341175e2215d0c07fd7bc05657e594ec62017bf1b10fc442f107",
+      "note": "Canonical WoL form consumer with current-PC resolution, detected MAC, menu-only validation and unchanged helper boundary."
+    },
+    {
+      "destination": "test/menu-gamepad.fixture.html",
+      "sha256": "73d57841db3ee6a0bfc8837c229230ce5cc1c3eb3a0b49a6fb4bab116b37c0a3",
+      "note": "Physical menu input fixture with protocol-shaped catalog envelope; existing focus, paging and mapping scenarios retained."
+    },
+    {
+      "destination": "CMakeLists.txt",
+      "sha256": "d849d1e020c8d68c1554f0b0c33293c1fa3f3fce69d408930d1a0fc332fe4a31",
+      "note": "Restored prototype project bootstrap with current provenance verification, Threads/OpenSSL, required C++20, static internal libraries and consistent runtime output directory.",
+      "derived_from": [
+        {
+          "source": "CMakeLists.txt",
+          "sha256": "0fdaae8f33ceae4ef8a52b8e1fced38374fa8c8b7c9edd136c0e4e2a295462b5"
+        }
+      ]
+    },
+    {
+      "destination": "packaging/windows/build-linux.sh",
+      "sha256": "2fbe6342109d053baab650af9c6f4d5dc862579ef0a71d077ae84d2ccde3e88d",
+      "note": "Kubuntu MinGW invocation of the real root and explicit gateway vcpkg manifest; configure-only, errors/argument guards and bin runtime path; never run for product generation in this session.",
+      "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
+    },
+    {
+      "destination": "packaging/windows/build.ps1",
+      "sha256": "fa26ad6542034d607af3561fc46501e8f819fd32e18f966e68f952e06b2236d5",
+      "note": "MSVC invocation of the real root, explicit gateway manifest, host target ON, tests OFF and configure-only; copy app-local DLLs beside the EXE. Execution pending on Windows.",
+      "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
+    },
+    {
+      "destination": "packaging/windows/README.md",
+      "sha256": "6c956e6631400f31955ceef3a49be7b6e28dac2a0dc987feb04cb3c475a62025",
+      "note": "Windows build prerequisites, source/manifest/runtime paths, configure-only semantics, MSVC DLL deployment and exact configure-test limitations.",
+      "layout_note": "English developer documentation or external workspace build/test paths only"
+    },
+    {
+      "destination": "test/windows-build.test.py",
+      "sha256": "c3829979f5964d46f6b78cdecce09a540af230004e968a62800b906d73e6e976",
+      "note": "Eight configure-only consumers: actual CMake File API with sentinel compilers/synthetic packages, target/standard/static libs/output paths/host OFF, Bash arguments/error propagation and static PowerShell contract."
+    },
+    {
+      "destination": "client/gateway/ui/app-shell.mjs",
+      "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
+      "sha256": "2fd58ae2fd18f7132d2c44e8b9ab487bb120107c7209b4436c6348ac0e7cfd16"
+    },
+    {
+      "destination": "client/gateway/ui/quit-running-app.mjs",
+      "note": "Canonical Quit/switch confirmation; actual failed/message terminal handling, ignore unsolicited/stale status, cancellable bounded wait aligned with the GatewayClient host-stop transaction.",
+      "sha256": "518cbe60d993c1e6b70c24564ee138296904348db93b27e559d9e2b41690fb35"
+    },
+    {
+      "destination": "client/gateway/ui/settings-picture.mjs",
+      "note": "Canonical Picture settings persist a patch against the latest shared preferences, preserving choices from other panes.",
+      "sha256": "1851598ddc69ed9b1f439f0aa3e42d99f7bcb091d9a87d196d98c1edc13adcd7"
+    },
+    {
+      "destination": "client/gateway/ui/settings-sound.mjs",
+      "note": "Canonical Sound settings retain fresh shared preference patches and validate selection with a Chromium-69-safe own-property test.",
+      "sha256": "639326477626f2cb7b071a5c25ad269a572f370443e81563c175c97194233071"
+    },
+    {
+      "destination": "client/gateway/ui/settings-controls.mjs",
+      "note": "Canonical Controls settings persist a patch against the latest shared preferences, preserving choices from other panes.",
+      "sha256": "e98e464bccbebade0a69ba8f374d0e0076b986412be009be1019aa77709d3985"
+    },
+    {
+      "destination": "client/gateway/ui/settings-hosts.mjs",
+      "note": "Canonical PC/library settings persist a patch against the latest shared preferences, preserving choices from other panes.",
+      "sha256": "03cfd3ad5536a72097821fd084ab676791e1c6688106572dfcacb7c78649fef6"
+    },
+    {
+      "destination": "client/gateway/ui/wake-dialog.mjs",
+      "note": "Reuse the canonical wake helper; resolve active PC at open and associate detected MAC with the selected PC, preserving explicit host-menu targets.",
+      "sha256": "fc4df2afd65e4d1c51dd50606a5ef275031723dabae59c66117a920a828edbb6"
+    },
+    {
+      "destination": "client/gateway/tests/batch-one.test.mjs",
+      "note": "Thirteen behavioral regressions with production preferences/panes, GatewayClient/SessionController/overlay, keyboard, Wake and Quit; synthetic clocks/transports only. Includes failed-before-channel-close teardown ownership.",
+      "sha256": "313fc476cca0f854e8780fa386b837e72b79ce70cb8b506dde5b3e9695196d50"
+    },
+    {
+      "destination": "test/app-shell.fixture.html",
+      "note": "Single production bundle/shell, actual category navigation and cross-pane persistence; no second independently installed shell.",
+      "sha256": "efcb327f4180e532dd582cbccac75ac125838c8f1c72a359a872f99e3b5e09fd"
+    },
+    {
+      "destination": "test/stream-menu.fixture.html",
+      "note": "Canonical stream menu at 720p/1080p/4K, localization/actions and an enabled Disconnect click while waiting for host-stop confirmation.",
+      "sha256": "7aba961dbcb0dd0e77ed1224fb6b590848283faa48593387eda2cc79fec48f14"
+    },
+    {
+      "destination": "test/batch-one.fixture.html",
+      "note": "Production bundle with synthetic WebSocket class, preferred boot/Home/open/refresh routes and explicit other-PC Wake; no real wake packet or external connection.",
+      "sha256": "e0635e3e86399e8b8b20f74ef33eccd5b7572b263818789f3667539006af3cab"
+    },
+    {
+      "destination": "client/gateway/ui/stream-menu.mjs",
+      "sha256": "7d7156e0312bea7d8bf4710bce7f9a923da20f6065638d902fd81f7da577739d",
+      "note": "Canonical stream-menu DOM with existing actions/focus/localization; label distinguishes visible, hidden-recording and OFF using the actual diagnostic session state."
+    },
+    {
+      "destination": "client/gateway/tests/batch-two.test.mjs",
+      "sha256": "049908ed40e96c0ba34b7351f9839e923b782d70cf05072b75c0465b31ff0c9e",
+      "note": "Ten behavioral consumers for independent stale stores, real opt-in sessions, last-ten retention, comparison, quota/security/read failures, compatible save, retryable deletion and OFF/visible/hidden recording labels without extra work."
+    },
+    {
+      "destination": "test/batch-two.fixture.html",
+      "sha256": "c00af45e8c97076c5bd8be8435a8eedf87c2461dfb6697f5d0a61652f1613051",
+      "note": "Production bundle integration: eleven sessions starting OFF, newest ten, Last diagnosis, A/B choices, hidden-recording labels and failed delete in EN/PT-BR/ES, Cancel/retry, fresh external writers and 720p/1080p/4K layout."
+    },
+    {
+      "destination": "client/gateway/src/compatibility.mjs",
+      "note": "Small client-only equivalents for own-property tests/profile objects and conditional globalThis bootstrap on Chromium 69; no global prototype patch, WebRTC emulation or polling.",
+      "sha256": "36d9f9e2b876a092c7c98ed25dbb988c02018ded7e523d8d7a1a126bd33534fe"
+    },
+    {
+      "destination": "client/gateway/ui/boot.mjs",
+      "note": "Bootstrap the actual canonical shell after installing globalThis only when absent; source remains modern, delivered classic bundle is transformed for Chromium 69.",
+      "sha256": "7febb9d8df1ef41893df337c32a7f814981cf8fb0ba6dfde9c17ca285c4ef62e"
+    },
+    {
+      "destination": "packaging/config.xml",
+      "note": "Corrected own package VibeLightR (ten alphanumeric characters) and app VibeLightR.WebRTC; preserve Tizen 5.5, privileges, visible name, widget URI and version.",
+      "sha256": "44dab6ed62d8db4e0f583f883730b565ea3b80f6770b9b124228308123d11e12"
+    },
+    {
+      "destination": "packaging/web-runtime.json",
+      "note": "Single declared Tizen 5.5 / Chromium 69 / ES2018 target used by bundling, package validation and independent parser tests.",
+      "sha256": "ee6419064550c5eb6d4704ec2f49f8c0bc28aec1f647489808a78f4a9b6fb561"
+    },
+    {
+      "destination": "package.json",
+      "note": "Private local Node 18+ development tooling with exact esbuild 0.25.12 and Acorn 8.15.0; not a TV runtime dependency or publication package.",
+      "sha256": "38938bb0c2b6258c6a4062d3f9d49c8f613dd12b812011d4ba477536a8d4eb9c"
+    },
+    {
+      "destination": "package-lock.json",
+      "note": "npm integrity/platform lock for exact MIT tooling dependencies; installed locally with scripts disabled, no system installation.",
+      "sha256": "e5f60fbb02785b940a089b706728c0caa0dc63d9ac5db2d32472949062f39ffe"
+    },
+    {
+      "destination": "licenses/build-tools/esbuild-LICENSE.txt",
+      "note": "Unmodified MIT license from the integrity-pinned esbuild 0.25.12 development package.",
+      "sha256": "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681"
+    },
+    {
+      "destination": "licenses/build-tools/acorn-LICENSE.txt",
+      "note": "Unmodified MIT license from the integrity-pinned Acorn 8.15.0 development package.",
+      "sha256": "76a876cf886ff9be2a8b5e2e86514fed06223c8c9f0c1e9ee9606e93841e00b7"
+    },
+    {
+      "destination": "tools/bundle_ui.mjs",
+      "note": "Preserve the explicit module registry/classic-script entry graph; transform syntax with pinned esbuild for chrome69, no minification, then validate classic syntax in Node. Node 18+ file URL handling.",
+      "sha256": "9580c0f845c52621856eda5c4e244f77f701994a4b3cbf5c69ce376e5477193e"
+    },
+    {
+      "destination": "tools/package_wgt.py",
+      "note": "Hash-verified canonical wake glue wrapped in a private factory; preserve canonical WASM and worker files, validate lazy helper assets without generating a product during checks.",
+      "sha256": "e5d4c592c7225841788907257edb158bb3e44166d73821da1f003ccbe9eb0838",
+      "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
+    },
+    {
+      "destination": "test/app-shell-browser.cjs",
+      "note": "Reusable canonical Chromium fixture runner; optional legacy mode removes newer Object/Array/global APIs before the delivered bundle boots. Synthetic localhost only.",
+      "sha256": "029e297a64a30370049138857c3847b5f14ae21d4ef0d6aa5ff87ff179998c37",
+      "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
+    },
+    {
+      "destination": "test/ui-file-browser.cjs",
+      "note": "Isolated packaged file:// boot with metadata/lazy-WoL checks, optional removed-API mode and configurable evidence directory; never generates a WGT.",
+      "sha256": "00e24c1e3734e78712eda1d8e8cd7502c1d83d1654cb6e1c57aad199fdc8d963",
+      "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
+    },
+    {
+      "destination": "test/ui-bundle.test.cjs",
+      "note": "Deterministic committed bundle check using the pinned transformer and a portable temporary path, without requiring an unrelated /tmp directory.",
+      "sha256": "ee9a8c4c88aba77e8909c57b3531d0ed4d9567e13728dc85136f217378cc0957"
+    },
+    {
+      "destination": "test/tizen-compatibility.test.cjs",
+      "note": "Five independent delivery regressions: ES2018 parsing of bundle/staged assets/lazy helper, removed runtime APIs, profile/error behavior, unchanged surround SDP and isolated Blob worker/frame identity.",
+      "sha256": "4b870c8f25d5f65a9c2e8e36415839be8c53849322b88d5146e6823b4d918569"
+    },
+    {
+      "destination": "test/tizen-compatibility.fixture.html",
+      "note": "Production classic bundle boot and settings/mapping/history flows with newer runtime Object/Array/global APIs removed; not an actual Samsung engine/decoder test.",
+      "sha256": "5a8f1e6d11498bb60343587b9078d5911ea12357e6c67f1c5eadf843476c7dee"
+    },
+    {
+      "destination": "test/package-identity.test.py",
+      "note": "Seven package identity/runtime/version consumers with malformed metadata mutations and a real isolated stage, without WGT/signing/install. Compare package/app/widget identities with the actual canonical WASM WGT configuration to verify coexistence.",
+      "sha256": "e4044cdb63ba8df59e3d1343ce1d40867eb07025dbd3aca8e0350c6f344cedf0",
+      "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
+    },
+    {
+      "destination": "test/package-assets.test.py",
+      "note": "Existing package assets, independent release channel, classic-app rejection and lazy wake bridge order tests updated for VibeLightR.WebRTC.",
+      "sha256": "f1dd5cd67499930aad7e6453814ef1eb889e0ed0c47ba70a9e5cfa66f4d08ec3"
+    },
+    {
+      "destination": "test/controller-mapping.fixture.html",
+      "sha256": "c19c719e411d7992d4dbe93cafb2fb070f34693f6f4d9127cf9141ec4bd9edda",
+      "note": "Canonical mapping/tuning, family/test mode and 720p/1080p/4K consumer; dispatch a real KeyboardEvent through the focused element instead of an incomplete event-shaped object. Also validated with newer Object/Array/global APIs removed."
+    },
+    {
+      "destination": "packaging/wol-bridge.js",
+      "note": "Lazy Wake bridge with per-runtime ownership, bounded requests, retry and worker cleanup; no legacy globals or event callbacks exposed to WebRTC.",
+      "sha256": "1a915a486f769eaf434f2b51300ff39eadcaf3aece0d13081c21ab5c0952653f"
+    },
+    {
+      "destination": "packaging/wol-module.template.js",
+      "note": "GPL-3.0-only local wrapper for the pinned 4.0.4 glue; lexical globals, pre-main JSEvents suppression, post-main readiness, original pthread URL and deterministic disposal.",
+      "sha256": "7417122b9f22fd5bae464a035def2a041c78d483051ce16c796af6f0c0ce2429"
+    },
+    {
+      "destination": "gateway/CMakeLists.txt",
+      "sha256": "1a5a24ade6f53035cc005bd19c9cba46f75af84ced2200f4e3652c13ab5cf8d8",
+      "note": "Existing local CMake integration; dependency paths relocated outside source checkout"
+    }
+  ],
+  "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"
+}

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Statistics history fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {DiagnosticsStore} from '/client/gateway/src/diagnostics-store.mjs';
+import {WebRtcDiagnosticsSampler} from '/client/gateway/src/diagnostics-sampler.mjs';
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+const context=(title,fps)=>({version:'4.0.4',build:'local',variant:'Normal',appId:'7',title,durationMs:600000,recordedMs:60000,
+  settings:{width:1920,height:1080,fps:60,codec:'h264'}});
+const sampler=new WebRtcDiagnosticsSampler({clock:{setTimeout(){return 1;},clearTimeout(){}}});
+sampler.start();const diagnosticGroups=sampler.stop().groups;
+const record=(id,title,fps,offset)=>({id,savedAt:1000+offset,context:context(title,fps),
+  groups:{...diagnosticGroups,Video:{...diagnosticGroups.Video,decodedFps:{value:fps,unit:'fps',coverage:'session'}},
+    Network:{...diagnosticGroups.Network,bitrateMbps:{value:30+offset/100,unit:'Mbps',coverage:'session'}}}});
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    if(frame.contentDocument?.readyState!=='complete'||!frame.contentWindow.location.pathname.startsWith('/ui/'))
+      await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
+    const store=new DiagnosticsStore(w.localStorage);
+    store.add(record('a'.repeat(32),'Old game',54,0));
+    store.add(record('b'.repeat(32),'Middle game',57,10));
+    store.add(record('c'.repeat(32),'Newest game',60,20));
+
+    byId('diagnosticsHistoryBtn').click();await wait(40);
+    assert(byId('diagnosisDialog').open===true,'history dialog opens');
+    assert(byId('diagnosisTitle').textContent==='Diagnosis history','history title');
+    assert(d.querySelectorAll('#diagnosisList button').length===3,'three records listed');
+    assert(byId('diagnosis-record-0').textContent.includes('Newest game'),'newest first');
+    check('list','3 records');
+
+    byId('diagnosis-record-0').click();await wait(20);
+    assert(byId('diagnosisRows').querySelectorAll('tr').length>80,'complete diagnostic details rendered');
+    assert(byId('diagnosisDevice').textContent.includes('4.0.4'),'context rendered');
+    byId('diagnosis-record-1').click();await wait(20);
+    assert(byId('diagnosisDevice').textContent==='A/B comparison','compare mode');
+    const compareText=byId('diagnosisRows').textContent;
+    assert(compareText.includes('decodedFps')&&compareText.includes('-3'),'delta shown between A and B');
+    const fpsRow=[...byId('diagnosisRows').querySelectorAll('tr')].find(row=>row.cells[0]?.textContent==='Video · decodedFps');
+    assert(fpsRow?.cells[1]?.textContent==='60'&&fpsRow.cells[2]?.textContent==='57','actual A/B values shown');
+    assert(compareText.includes('firstDecodedFps')&&compareText.includes('heapStartMiB'),'new scalar groups compared');
+    const table=byId('diagnosisRows').parentElement.getBoundingClientRect();
+    assert(table.left>=0&&table.right<=w.innerWidth,'complete comparison fits TV width');
+    check('compare','delta');
+
+    byId('diagnosisClear').click();await wait(20);
+    assert(byId('diagnosisRows').querySelectorAll('tr').length===0,'clear removes details');
+    byId('diagnosis-record-0').click();await wait(20);
+    byId('diagnosisDelete').click();await wait(20);
+    assert(byId('diagnosisConfirmDelete').hidden===false&&d.activeElement?.id==='diagnosisConfirmDelete','delete asks confirmation');
+    byId('diagnosisCancelDelete').click();await wait(20);
+    assert(d.querySelectorAll('#diagnosisList button').length===3,'cancel keeps the record');
+    byId('diagnosisDelete').click();await wait(20);
+    byId('diagnosisConfirmDelete').click();await wait(20);
+    assert(d.querySelectorAll('#diagnosisList button').length===2,'confirm deletes one record');
+    assert(new DiagnosticsStore(w.localStorage).list().length===2,'storage updated');
+    check('delete','confirmation + removal');
+
+    byId('diagnosisClose').click();await wait(20);
+    byId('diagnosticsReportBtn').click();await wait(30);
+    assert(byId('diagnosisTitle').textContent==='Last diagnosis','last diagnosis title');
+    assert(byId('diagnosisRows').querySelectorAll('tr').length>=2,'last record details shown');
+    byId('diagnosisDialog').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    await wait(20);
+    assert(byId('diagnosisDialog').open===false,'Escape closes');
+    check('last','details + close');
+    result.status='PASS';result.code='STATISTICS_HISTORY_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

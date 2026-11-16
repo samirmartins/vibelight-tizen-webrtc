@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Physical gamepad menu integration</title></head>
+<body style="margin:0"><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function assert(ok,message){if(!ok)throw Error(message);}
+(async()=>{const result={status:'FAIL',checks};try{
+  const frame=document.getElementById('ui');
+  await new Promise(resolve=>{frame.onload=resolve;});
+  const w=frame.contentWindow,d=frame.contentDocument;
+  for(let i=0;i<60&&!w.__vibelightShell;i++)await wait(50);
+  const shell=w.__vibelightShell;assert(shell,'actual product bundle did not boot');
+  const errors=[];w.addEventListener('error',event=>{if(event.message)errors.push(event.message);});
+  const pad={index:0,id:'Fixture Xbox',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  let time=0,poll=null;
+  shell.menuGamepad.stop();shell.menuGamepad.pads=()=>[pad];shell.menuGamepad.now=()=>time;
+  shell.menuGamepad.clock={setInterval(fn){poll=fn;return 1;},clearInterval(){poll=null;}};shell.menuGamepad.start();
+  const tick=(ms=80)=>{time+=ms;poll?.();};
+  async function press(index){tick();pad.buttons[index].pressed=true;tick();await wait(20);pad.buttons[index].pressed=false;tick();await wait(20);}
+  const entry={host:'192.168.0.7',port:8000,fingerprint:'a'.repeat(64),token:'b'.repeat(64)};
+  shell.hosts.discoveryFactory=null;shell.hosts.trust={read:()=>[entry]};shell.hosts.render();
+  shell.hosts.focusId='host-container-'+entry.fingerprint;shell.hosts.paint();
+  shell.library.clientFactory=()=>({ready:true,connect:async()=>{},listApps:async()=>({version:1,type:'apps',apps:Array.from({length:30},(_,i)=>({id:String(i+1),title:'Game '+String(i+1).padStart(2,'0')}))}),close(){}});
+  let launches=0,launchOptions=null;shell.game.play=(app,options)=>{launches++;launchOptions=options;return false;};
+
+  if(shell.hosts.focusId==='addHostContainer')await press(14);
+  await press(3);assert(shell.hosts.menu(),'context button opens the selected PC menu');
+  await press(13);assert(d.activeElement.id==='host-menu-wake-'+entry.fingerprint,'D-pad moves inside PC menu');
+  await press(0);assert(d.getElementById('wakeDialog').open,'Accept opens Wake PC');
+  await press(1);assert(!d.getElementById('wakeDialog').open,'Back closes Wake PC safely');
+  checks.push('PC menu and Wake modal via physical buttons');
+  await press(0);await wait(80);assert(shell.library.isOpen()&&shell.library.items().length===30,'Accept opens library');
+  const columns=shell.library.columns();assert(columns>1,'real grid has multiple columns');
+  shell.library.select(String(columns));await press(15);assert(shell.library.focusId===String(columns),'Right cannot cross a row boundary');
+  shell.library.select('1');await press(13);assert(shell.library.focusId===String(columns+1),'D-pad down moves one actual row');
+  pad.axes[0]=.8;tick();pad.axes[0]=0;tick(80);
+  assert(shell.library.focusId===String(columns+2),'left stick uses the same grid');
+  await press(12);await press(12);assert(shell.library.zone==='actions','Up reaches library actions');
+  await press(12);assert(d.activeElement.closest('#main-header'),'Up reaches header');
+  for(let i=0;i<8&&d.activeElement.id!=='settingsBtn';i++)await press(15);
+  assert(d.activeElement.id==='settingsBtn','header Settings is reachable');await press(0);await wait(80);
+  assert(shell.navigation.isRunning(),'gamepad opens Settings');
+  await press(0);await wait(300);assert(d.activeElement.id==='selectResolution','Picture pane reached');
+  await press(0);await press(13);await press(0);await wait(70);
+  assert(!d.querySelector('#videoResolutionMenu .is-visible'),'resolution selector closes after selection');
+  await press(1);await wait(300);await press(1);await wait(80);
+  if(shell.navigation.isRunning()){d.getElementById('goBackBtn').click();await wait(30);}
+  if(!shell.library.isOpen()||d.getElementById('game-grid').getClientRects().length===0){shell.hosts.onOpen(entry);await wait(80);}
+  checks.push('grid, stick, header, Settings and selector');
+
+  shell.library.zone='cards';shell.library.select('2');await press(2);
+  assert(shell.library.record.favorites.includes('2'),'advertised favorite button works');
+  await press(5);assert(shell.library.filter==='favorites'&&shell.library.items().length===1,'RB selects Favorites');
+  await press(5);assert(shell.library.filter==='recent'&&shell.library.items().length===0,'RB selects Recent');
+  const before=launches;await press(0);assert(launches===before,'Accept cannot launch a hidden selection');
+  await press(4);await press(4);assert(shell.library.filter==='all','LB cycles filters');
+  shell.library.select('1');const pageItems=shell.library.items(),pageIndex=pageItems.findIndex(app=>app.id==='1'),page=pageItems[Math.min(pageItems.length-1,pageIndex+2*shell.library.columns())].id;await press(7);
+  assert(shell.library.focusId===page,'RT moves two real card rows');
+  pad.axes[2]=-.8;tick();const pageBack=shell.library.focusId;tick(500);assert(shell.library.focusId===pageBack,'held right stick pages once');pad.axes[2]=0;tick(80);
+  checks.push('favorite, filter, empty-list protection and paging');
+
+  for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+    frame.style.width=width+'px';frame.style.height=height+'px';await wait(80);
+    shell.library.select('1');const layoutItems=shell.library.items(),layoutIndex=layoutItems.findIndex(app=>app.id==='1'),expected=layoutItems[Math.min(layoutItems.length-1,layoutIndex+2*shell.library.columns())].id;await press(7);
+    assert(shell.library.focusId===expected,'paging follows '+width+'px columns');
+  }
+  checks.push('paging at 720p/1080p/4K layouts');
+  shell.library.zone='cards';shell.library.select('2');shell.library.record.apps[0].running=true;shell.library.render();
+  await press(0);assert(d.getElementById('quitAppDialog').open,'card Accept preserves app-switch confirmation');
+  assert(launches===before,'host is untouched before confirmation');await press(1);assert(!d.getElementById('quitAppDialog').open,'Back cancels switch');
+  await press(0);await press(14);await press(0);assert(launches===before+1&&launchOptions?.switching===true,'confirmed switch reaches the shared launch path');
+  checks.push('Play/Resume switch confirmation preserved');
+
+  await press(16);assert(d.getElementById('guideHelpDialog').open,'Guide opens navigation help');
+  await press(1);assert(!d.getElementById('guideHelpDialog').open,'Back closes Guide');
+  await press(9);assert(shell.quickHelp.isOpen(),'Start opens quick help');await press(9);assert(!shell.quickHelp.isOpen(),'Start closes quick help');
+  await press(9);assert(shell.quickHelp.isOpen(),'Start reopens quick help after release');await press(1);assert(!shell.quickHelp.isOpen(),'Back closes quick help');
+  shell.mappingMenu.open();shell.mappingMenu.navigator={getGamepads:()=>[pad]};await wait(30);
+  const chosen=shell.mappingMenu.selected;await press(15);assert(shell.mappingMenu.selected!==chosen,'mapping dialog receives D-pad');
+  shell.mappingMenu.startTest();await press(1);assert(shell.mappingMenu.testing,'physical B does not exit Guide-only test');
+  pad.buttons[16].pressed=true;tick();await wait(3200);tick();
+  assert(!shell.mappingMenu.testing&&!d.getElementById('guideHelpDialog').open,'Guide hold exits test without opening global Guide');
+  pad.buttons[16].pressed=false;tick(80);shell.mappingMenu.close(false);
+  checks.push('Guide, quick help, mapping and Guide-only test');
+
+  shell.menuGamepad.active=()=>false;const frozen=shell.library.focusId;pad.buttons[13].pressed=true;tick(500);
+  assert(shell.library.focusId===frozen,'menu input cannot leak during gameplay');
+  shell.menuGamepad.active=()=>true;tick();pad.buttons[13].pressed=false;tick(80);
+  assert(shell.library.focusId===frozen,'held gameplay input is gated on menu return');
+  let hidden=true;Object.defineProperty(d,'hidden',{configurable:true,get:()=>hidden});
+  d.dispatchEvent(new w.Event('visibilitychange'));assert(!poll,'hidden page stops menu polling');
+  w.dispatchEvent(new w.CustomEvent('vibelight-game-state',{detail:{inGame:false}}));
+  assert(!poll,'stream closure cannot restart polling while hidden');
+  hidden=false;d.dispatchEvent(new w.Event('visibilitychange'));assert(poll,'visible menu resumes polling');
+  checks.push('visibility and stream-closure polling lifecycle');
+  shell.menuGamepad.stop();assert(errors.length===0,'runtime errors: '+errors.join(' | '));
+  result.status='PASS';result.code='GAMEPAD_MENUS_OK';
+}catch(error){result.message=String(error.stack||error);}await fetch('/result',{method:'POST',body:JSON.stringify(result)});})();
+</script></body></html>

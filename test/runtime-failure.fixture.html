@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Runtime failure regression</title></head>
+<body><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px"></iframe><script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
+(async()=>{let result;try{
+ const frame=document.getElementById('ui');await new Promise(resolve=>{frame.onload=resolve;});
+ const w=frame.contentWindow,d=frame.contentDocument;
+ for(let i=0;i<80&&!w.__vibelightShell;i++)await wait(30);
+ const shell=w.__vibelightShell,game=shell.game,el=id=>d.getElementById(id);
+ const listeners=new Set(),sent=[];let disconnected=0,exits=0,stops=0,pad=null;
+ Object.defineProperty(w.navigator,'getGamepads',{configurable:true,value:()=>pad?[pad]:[]});
+ const gateway={ready:true,capabilities:{},subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},
+  start:async()=>{},disconnectStream:async()=>{disconnected++;},close(){},send:async message=>sent.push(message)};
+ class Channel{constructor(label){Object.assign(this,{label,ordered:label==='control',maxRetransmits:label==='control'?null:0,
+  maxPacketLifeTime:null,bufferedAmount:0,readyState:'open'});}send(data){sent.push(JSON.parse(data));}close(){this.readyState='closed';}}
+ game.gateway=gateway;game.onExit=()=>{exits++;};
+ game.factories.media=()=>({prepare(){},close(){},offer:async()=>{}});
+ game.factories.sampler=()=>({start(){},stop(){stops++;return {groups:{},notes:[]};},snapshot:()=>({groups:{},samples:1,durationMs:100})});
+ for(const [index,mode] of ['pointer','media','media-off'].entries()){
+  verify(game.play({id:'7',title:'Runtime failure'}),'Play '+mode);
+  game.input.channel(new Channel('control'));game.input.channel(new Channel('gamepad'));
+  for(const fn of listeners)fn({type:'session-status',state:'streaming',sessionId:index+1});
+  game.session.media.onReady();await wait(60);
+  verify(game.inGame&&!game.startup.active()&&game.input.running,'healthy stream '+mode);
+  const previousStops=stops;
+  if(mode!=='media-off')game.diagnostics.toggle();
+  game.overlay.open();
+  if(mode==='pointer'){
+   game.overlay.terminate();
+   Object.defineProperty(el('wasm_module'),'requestPointerLock',{configurable:true,
+    value:()=>Promise.reject(Error('Synthetic pointer capture rejection'))});
+   el('wasm_module').dispatchEvent(new w.MouseEvent('mousedown',{bubbles:true,cancelable:true,buttons:1,button:0}));
+  }else game.session.media.onFailure('Synthetic decoder failure');
+  await wait(80);
+  verify(!el('streamStartupPanel').hidden&&game.startup.active(),'fatal error panel visible '+mode);
+  verify(el('streamStartupMessage').textContent.length>0&&d.activeElement===el('streamStartupCancel'),'error and focused exit '+mode);
+  verify(el('streamOverlay').hidden&&!game.diagnostics.isVisible(),'no overlapping menu/statistics '+mode);
+  verify(game.session.disposed&&!game.input.running,'failed media/input disposed '+mode);
+  verify(shell.menuGamepad.timer!==null&&game.recoveryUi,'controller can leave failed stream '+mode);
+  verify(game.diagnostics.timer===null&&!game.diagnostics.isRecording(),'diagnosis stopped immediately '+mode);
+  verify(stops===previousStops+(mode==='media-off'?0:1),'only opted-in diagnosis finalized '+mode);
+  if(mode==='pointer')d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'GoBack',keyCode:10009,bubbles:true,cancelable:true}));
+  else if(mode==='media'){
+   pad={index:0,id:'Xbox Controller',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+   await wait(80);pad.buttons[1]={pressed:true,value:1};await wait(100);pad=null;
+  }else el('streamStartupCancel').click();
+  await wait(60);
+  verify(!game.inGame&&!game.session&&!game.recoveryUi&&!game.startup.active(),'exit restores local state '+mode);
+  verify(el('main-header').style.display!=='none'&&el('wasm_module').style.display==='none','library visible after failure '+mode);
+  verify(stops===previousStops+(mode==='media-off'?0:1),'exit does not duplicate diagnosis '+mode);
+ }
+ verify(exits===3&&disconnected===3,'each failed stream disconnects once without host quit');
+ verify(!sent.some(message=>['stop-host-session','switch-session'].includes(message.type)),'no automatic host game termination');
+ result={status:'PASS',code:'RUNTIME_FAILURE_OK',checks};
+ game.destroy();
+}catch(error){result={status:'FAIL',code:'RUNTIME_FAILURE',message:String(error.stack||error),checks};}
+await fetch('/result',{method:'POST',body:JSON.stringify(result)});
+})();</script></body></html>

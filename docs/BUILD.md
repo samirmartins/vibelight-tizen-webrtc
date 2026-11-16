@@ -1,0 +1,97 @@
+# Build layout
+
+Use a parent workspace for every local or generated input/output:
+
+```text
+workspace/
+  vibelight-tizen-webrtc/   source checkout
+  node_modules/            pinned JavaScript build tools
+  dependencias/            downloaded, verified native build inputs
+  build/                   regenerable compilation output
+  evidencias/              local test/build reports
+  VibeLight-WebRTC-0.1.0-unsigned.wgt
+  VibeLight-WebRTC-gateway.exe
+  SHA256SUMS
+```
+
+Local plans, private history, installation support and quarantine do not belong in
+the source checkout. Neither the original WASM checkout nor the old prototype is
+required to package this client. `resources/wake/` contains the publicly released,
+hash-verified helper assets; it contains no package signatures or private identities.
+
+## JavaScript and TV widget
+
+Requirements: Node 18 or newer, npm, Python 3.12 or newer. From this checkout:
+
+```sh
+node tools/setup-js.mjs
+node tools/bundle_ui.mjs
+node test/tizen-compatibility.test.cjs
+node test/ui-bundle.test.cjs
+node test/ui-baseline.test.cjs
+python3 test/package-assets.test.py
+python3 test/package-identity.test.py
+python3 tools/package_wgt.py
+```
+
+`setup-js.mjs` installs the pinned lockfile outside the checkout. Existing matching
+tools are reused; mismatched tools are not deleted automatically. The widget and
+its private manifest are written to the parent directory. `VIBELIGHT_WORKSPACE`
+selects another parent workspace; `VIBELIGHT_ARTIFACT_DIR` selects an external output
+folder. Installer output inside this checkout is rejected.
+
+The WGT is unsigned. Use the appropriate Tizen installation/signing profile;
+packaging does not install, sign, or modify another app's identity.
+
+## Windows x64 gateway from Linux
+
+Requirements: Docker and network access for the initial public-source acquisition.
+The existing local toolchain image can be reused. To create it when absent:
+
+```sh
+docker build -f tools/windows/Dockerfile -t vibelight-webrtc-windows-toolchain:local .
+```
+
+Then:
+
+```sh
+python3 tools/windows/acquire_sources.py
+bash packaging/windows/build-docker-local.sh
+```
+
+Sources are pinned and verified by content manifest; build-tool archives have
+locked SHA-256 values. Downloads and compilation remain outside this checkout.
+The container has no network access, mounts dependency sources read-only and hides
+the `desnecessarios` quarantine. OpenSSL is built from the pinned source when its
+private static prefix is absent. The gateway is linked statically against its
+non-system dependencies. No gateway executable or service is launched by the build.
+
+The EXE is written to the parent workspace, with licenses under `install-support/`
+and hashes in `SHA256SUMS`. A detached validation build can set external paths:
+
+```sh
+VIBELIGHT_BUILD_DIR=/path/to/workspace/build/validation \
+VIBELIGHT_ARTIFACT_DIR=/path/to/workspace/evidencias/validation \
+bash packaging/windows/build-docker-local.sh
+```
+
+For vcpkg/MinGW or MSVC, see [Windows alternatives](../packaging/windows/README.md).
+MSVC's dynamic triplet also requires its deployed DLLs beside the executable.
+
+## Regression coverage
+
+```sh
+python3 tools/build_protocol_probe.py
+VIBELIGHT_PROTOCOL_PROBE="$(realpath ../build/native-protocol-probe/ProtocolBridgeProbe)" \
+  node --test client/gateway/tests/*.test.mjs test/*.test.cjs
+```
+
+The protocol probe uses the real native protocol code with system GCC/G++, OpenSSL
+development headers and UndefinedBehaviorSanitizer; it does not start the gateway.
+Local WebSocket fixtures may require the `ws` package or `VIBELIGHT_WS_FIXTURE_MODULE`.
+Browser fixtures require a compatible Chromium binary, optionally selected with
+`MOONLIGHT_TEST_CHROME`; write their outputs to an external `MOONLIGHT_TEST_OUTPUT`.
+The historical native/probe runner accepts verified test-only dependency caches
+in the parent workspace; those caches are not shipped in this repository. A normal
+native CMake test build uses installed OpenSSL/dav1d development packages instead.
+Automated fixtures never replace Windows/TV acceptance.

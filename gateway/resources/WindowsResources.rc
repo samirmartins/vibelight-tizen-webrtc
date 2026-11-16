@@ -1,0 +1,2 @@
+#include "WindowsResources.h"
+VIBELIGHT_ICON_ID ICON "gateway.ico"

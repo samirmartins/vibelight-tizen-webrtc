@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>WebRTC release notice</title></head>
+<body style="margin:0"><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
+(async()=>{let result;try{
+ const frame=document.getElementById('ui');await new Promise(resolve=>{frame.onload=resolve;});
+ const w=frame.contentWindow,d=frame.contentDocument;for(let i=0;i<60&&!w.__vibelightShell;i++)await delay(50);
+ const shell=w.__vibelightShell,el=id=>d.getElementById(id);verify(shell,'actual shell booted');
+ const requests=[],repo='samirmartins/vibelight-tizen-webrtc',root='https://github.com/'+repo;let time=0;
+ const NativeXHR=w.XMLHttpRequest;
+ w.vibelightInfo={name:'VibeLight WebRTC',product:'vibelight-webrtc',applicationId:'VibeLightR.WebRTC',version:'0.1.0',variant:'Normal',
+   update:{repository:repo,tagPrefix:'v'}};
+ shell.updates.now=()=>time;
+ class Request{
+  constructor(){requests.push(this);}open(method,url,async){Object.assign(this,{method,url,async});}send(){}abort(){this.aborted=true;}
+  respond(data){this.status=200;this.responseText=JSON.stringify(data);this.onload?.();}
+ }
+ w.XMLHttpRequest=Request;
+ const release=version=>{const tag='v'+version,asset=name=>({name,size:100,state:'uploaded',browser_download_url:root+'/releases/download/'+tag+'/'+name});
+   return {draft:false,prerelease:false,tag_name:tag,html_url:root+'/releases/tag/'+tag,
+    assets:[asset('VibeLight-WebRTC-'+version+'-Normal.wgt'),asset('VibeLight-WebRTC-gateway.exe')]};};
+ const entry={host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)};
+ shell.trust.save(entry);const originalTrust=JSON.stringify(shell.trust.read());
+ w.localStorage.setItem('vibelight.release-notice.v1','4.0.4');
+ shell.library.clientFactory=()=>({ready:false,async connect(){this.ready=true;},async listApps(){return {version:1,type:'apps',apps:[{id:'7',title:'Synthetic game'}]};},close(){this.ready=false;}});
+ shell.hosts.onOpen(entry);await delay(70);
+ verify(requests.length===1&&requests[0].url==='https://api.github.com/repos/'+repo+'/releases/latest','one public metadata request uses the WebRTC repository');
+ const card=d.querySelector('#game-grid .game-container');card.focus();
+ const dialog=el('warningDialog'),initial={top:dialog.style.top,bottom:dialog.style.bottom,transform:dialog.style.transform};
+ requests[0].respond(release('0.2.0'));await delay(20);
+ verify(dialog.open&&el('warningDialogText').textContent.includes('VibeLight WebRTC 0.2.0'),'stable WebRTC update shown');
+ verify(d.activeElement===el('closeWarning'),'Close owns focus');
+ verify(el('warningDialogText').textContent.includes('TV app and PC gateway'),'notice describes the complete TV/PC update');
+ for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+   frame.style.width=width+'px';frame.style.height=height+'px';await delay(30);const rect=dialog.getBoundingClientRect();
+   verify(rect.left>=0&&rect.top>=0&&rect.right<=width&&rect.bottom<=height,'dialog fits '+width+'px');
+   verify(el('warningDialogText').scrollWidth<=el('warningDialogText').clientWidth+1,'release URL wraps at '+width+'px');
+ }
+ shell.menuGamepad.onBack();await delay(20);
+ verify(!dialog.open&&!w.isDialogOpen&&d.activeElement===card,'physical Back closes and restores library focus');
+ verify(dialog.style.top===initial.top&&dialog.style.bottom===initial.bottom&&dialog.style.transform===initial.transform,'dialog placement is restored');
+ const seenKey=[...Array(w.localStorage.length)].map((_,i)=>w.localStorage.key(i)).find(key=>key.startsWith('vibelight.webrtc.release-notice'));
+ verify(!!seenKey&&w.localStorage.getItem('vibelight.release-notice.v1')==='4.0.4','WebRTC dismissal does not modify the WASM record');
+ shell.library.render();verify(requests.length===1,'menu redraw cannot spam GitHub');
+
+ for(const [locale,version,title,body] of [['pt-BR','0.3.0','Atualização disponível','Atualize o app da TV'],['es','0.4.0','Actualización disponible','Actualiza la app de TV']]){
+   w.MenuI18n.choose(locale);time+=60000;shell.updates.check();requests.at(-1).respond(release(version));await delay(20);
+   verify(el('warningDialogTitle').textContent===title&&el('warningDialogText').textContent.includes(body),'localized notice '+locale);
+   shell.menuGamepad.onAccept();await delay(20);verify(!dialog.open,'physical Accept closes '+locale);
+ }
+ time+=60000;shell.updates.check();const old=requests.at(-1),late=old.onload;
+ shell.open();verify(old.aborted&&shell.updates.request===null,'Settings cancels the pending request');
+ old.status=200;old.responseText=JSON.stringify(release('0.5.0'));late();verify(!dialog.open,'late response cannot open over Settings');
+ time+=60000;const before=requests.length;shell.updates.check();verify(requests.length===before,'Settings never requests updates');
+ el('goBackBtn').click();shell.hosts.onOpen(entry);await delay(70);
+ const guideRequest=requests.at(-1);shell.guide.openGuide();guideRequest.respond(release('0.5.0'));
+ verify(!dialog.open&&el('guideHelpDialog').open,'update result cannot steal another dialog');shell.guide.close();await delay(20);
+ time+=60000;shell.updates.check();const hiddenRequest=requests.at(-1),hiddenLate=hiddenRequest.onload;
+ let hidden=true;Object.defineProperty(d,'hidden',{configurable:true,get:()=>hidden});d.dispatchEvent(new w.Event('visibilitychange'));
+ hiddenRequest.status=200;hiddenRequest.responseText=JSON.stringify(release('0.6.0'));hiddenLate();
+ verify(hiddenRequest.aborted&&!dialog.open,'backgrounding aborts and suppresses the notice');hidden=false;d.dispatchEvent(new w.Event('visibilitychange'));
+
+ time+=60000;shell.updates.check();const playRequest=requests.at(-1),playLate=playRequest.onload;
+ shell.game.factories={input:()=>({attach(){},prepare(){},stop(){},suppress(){}}),media:()=>({}),
+   session:()=>({async start(){},dispose(){},disconnect(){},isPending(){return true;}})};
+ shell.game.gateway=shell.library.client;verify(shell.game.play({id:'7',title:'Game'}),'Play starts');
+ verify(playRequest.aborted&&shell.updates.request===null,'no release request survives stream startup');
+ playRequest.status=200;playRequest.responseText=JSON.stringify(release('0.7.0'));playLate();
+ verify(!dialog.open&&!el('streamStartupPanel').hidden,'late update cannot overlap startup');shell.game.cancelStartup();await delay(20);
+ time+=60000;shell.updates.check();const leave=requests.at(-1);shell.library.back();
+ verify(leave.aborted&&shell.updates.request===null,'leaving the library aborts the request');
+ verify(JSON.stringify(shell.trust.read())===originalTrust,'update checking preserves PC trust');
+ verify(requests.every(xhr=>xhr.method==='GET'&&xhr.withCredentials===false&&xhr.timeout===5000&&xhr.url.endsWith('/releases/latest')),'no credentials, binaries or telemetry are sent');
+ w.XMLHttpRequest=class extends NativeXHR{
+   open(method,url,async){if(url!=='https://api.github.com/repos/'+repo+'/releases/latest')throw Error('Unexpected update URL');
+     super.open(method,'/client/gateway/tests/fixtures/release.json',async);}
+ };
+ time+=60000;shell.hosts.onOpen(entry);
+ for(let i=0;i<80&&!dialog.open;i++)await delay(25);
+ verify(dialog.open&&el('warningDialogText').textContent.includes('0.9.0'),'native browser XHR consumes the local API-shaped response');
+ el('closeWarning').click();await delay(20);
+ shell.updates.cancel();shell.menuGamepad.stop();
+ result={status:'PASS',code:'RELEASE_NOTICE_OK',checks};
+}catch(error){result={status:'FAIL',code:'RELEASE_NOTICE',message:String(error.stack||error),checks};}
+await fetch('/result',{method:'POST',body:JSON.stringify(result)});})();
+</script></body></html>

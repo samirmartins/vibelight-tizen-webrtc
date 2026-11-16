@@ -1,0 +1,231 @@
+{
+  "reference_tag": "v4.0.4",
+  "reference_commit": "b9d27ad49874384737c49862715cba9b44999b1b",
+  "controls": [
+    {
+      "id": "goBackBtn"
+    },
+    {
+      "id": "libraryHomeBtn"
+    },
+    {
+      "id": "libraryPCsBtn"
+    },
+    {
+      "id": "languageBtn"
+    },
+    {
+      "id": "language-en"
+    },
+    {
+      "id": "language-pt-BR"
+    },
+    {
+      "id": "language-es"
+    },
+    {
+      "id": "settingsBtn"
+    },
+    {
+      "id": "quitRunningAppBtn"
+    },
+    {
+      "id": "selectResolution"
+    },
+    {
+      "id": "selectFramerate"
+    },
+    {
+      "id": "selectBitrate"
+    },
+    {
+      "id": "bitrateSlider"
+    },
+    {
+      "id": "selectCodec"
+    },
+    {
+      "id": "hdrModeSwitch"
+    },
+    {
+      "id": "fullRangeSwitch"
+    },
+    {
+      "id": "framePacingSwitch"
+    },
+    {
+      "id": "gameModeSwitch"
+    },
+    {
+      "id": "selectAudio"
+    },
+    {
+      "id": "selectAudioJitter"
+    },
+    {
+      "id": "jitterSlider"
+    },
+    {
+      "id": "playHostAudioSwitch"
+    },
+    {
+      "id": "controllerMappingBtn"
+    },
+    {
+      "id": "rumbleFeedbackSwitch"
+    },
+    {
+      "id": "mouseEmulationSwitch"
+    },
+    {
+      "id": "ipAddressFieldModeSwitch"
+    },
+    {
+      "id": "optimizeGamesSwitch"
+    },
+    {
+      "id": "sortAppsListSwitch"
+    },
+    {
+      "id": "removeAllHostsBtn"
+    },
+    {
+      "id": "disableWarningsSwitch"
+    },
+    {
+      "id": "diagnosticsReportBtn"
+    },
+    {
+      "id": "diagnosticsHistoryBtn"
+    },
+    {
+      "id": "languageSettingsBtn"
+    },
+    {
+      "id": "interfaceSoundsSwitch"
+    },
+    {
+      "id": "systemInfoBtn"
+    },
+    {
+      "id": "navigationGuideBtn"
+    },
+    {
+      "id": "restartAppBtn"
+    },
+    {
+      "id": "restoreDefaultsBtn"
+    },
+    {
+      "id": "libraryWake"
+    },
+    {
+      "id": "libraryPlay"
+    },
+    {
+      "id": "libraryFavorite"
+    },
+    {
+      "id": "libraryAll"
+    },
+    {
+      "id": "libraryFavorites"
+    },
+    {
+      "id": "libraryRecent"
+    },
+    {
+      "id": "libraryRefresh"
+    },
+    {
+      "id": "streamStartupCancel"
+    },
+    {
+      "id": "guideHelpClose"
+    },
+    {
+      "id": "guideHelpControls"
+    },
+    {
+      "id": "wakeMac"
+    },
+    {
+      "id": "wakeSend"
+    },
+    {
+      "id": "wakeSave"
+    },
+    {
+      "id": "wakeDetected"
+    },
+    {
+      "id": "wakeClose"
+    },
+    {
+      "id": "diagnosisClose"
+    },
+    {
+      "id": "ipAddressTextInput"
+    },
+    {
+      "id": "ipAddressField1"
+    },
+    {
+      "id": "ipAddressField2"
+    },
+    {
+      "id": "ipAddressField3"
+    },
+    {
+      "id": "ipAddressField4"
+    },
+    {
+      "id": "cancelAddHost"
+    },
+    {
+      "id": "continueAddHost"
+    },
+    {
+      "id": "cancelPairing"
+    },
+    {
+      "id": "cancelDeleteHost"
+    },
+    {
+      "id": "continueDeleteHost"
+    },
+    {
+      "id": "cancelRestoreDefaults"
+    },
+    {
+      "id": "continueRestoreDefaults"
+    },
+    {
+      "id": "cancelQuitApp"
+    },
+    {
+      "id": "continueQuitApp"
+    },
+    {
+      "id": "closeNavGuide"
+    },
+    {
+      "id": "closeWarning"
+    },
+    {
+      "id": "cancelRestartApp"
+    },
+    {
+      "id": "continueRestartApp"
+    },
+    {
+      "id": "cancelExitApp"
+    },
+    {
+      "id": "continueExitApp"
+    },
+    {
+      "id": "snackButton"
+    }
+  ]
+}

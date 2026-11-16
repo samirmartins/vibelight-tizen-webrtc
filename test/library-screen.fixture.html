@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Library fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {GatewayClient} from '/client/gateway/src/gateway-client.mjs';
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    if(frame.contentDocument?.readyState!=='complete'||!frame.contentWindow.location.pathname.startsWith('/ui/'))
+      await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id),cards=()=>[...d.querySelectorAll('#game-grid .game-container')];
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    shell.hosts.render();
+    let lists=0,closed=0;const cacheMap=new Map(),artCalls={1:0,2:0};
+    const PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=';
+    shell.library.cache={get:async key=>cacheMap.get(key)??null,put:async(key,blob)=>{cacheMap.set(key,blob);},close(){}};
+    shell.library.clientFactory=()=>{
+      const network={onEvent:()=>{},close(){closed++;},async request(type,payload){
+        const emit=message=>queueMicrotask(()=>network.onEvent({type:'message',text:JSON.stringify({version:1,...message})}));
+        if(type==='connect'){emit({type:'authentication-required'});return {};}
+        assert(type==='send','only signaling requests');const message=JSON.parse(payload.text);
+        if(message.type==='authenticate'){
+          for(const type of ['gateway-status','capabilities','session-status'])emit({type});
+        }else if(message.type==='get-apps'){
+          lists++;emit({type:'apps',sourceId:'synthetic-host',apps:[{id:'1',title:'Alpha'},{id:'2',title:'Beta',running:true}]});
+        }else if(message.type==='get-app-artwork'){
+          const id=message.appId;artCalls[id]++;
+          emit({type:'app-artwork',appId:id,...(id==='1'?{available:true,mimeType:'image/png',data:PNG}:{available:false})});
+        }else throw Error('Unexpected fixture command');
+        return {};
+      }};
+      return new GatewayClient(network,w);
+    };
+    d.querySelector('#host-grid .host-container').click();await wait(80);
+    assert(byId('host-grid').style.display==='none','hosts screen hidden');
+    assert(byId('console-panel').style.display!=='none','library panel visible');
+    assert(byId('libraryHost').textContent==='192.168.50.10','host shown in the library');
+    assert(cards().length===2,'two games rendered');
+    assert(shell.library.client instanceof GatewayClient&&shell.library.client.ready,'real GatewayClient authenticated');
+    check('catalog-contract','actual GatewayClient envelope consumed by the actual library UI');
+    assert(cards()[0].textContent.includes('Alpha')&&cards()[1].textContent.includes('Beta'),'titles rendered');
+    assert(cards()[1].querySelector('.console-card-badge').textContent==='Resume','running game shows Resume');
+    assert(byId('libraryStatus').textContent==='2 games','status counts games');
+    await wait(200);
+    assert(cards()[0].querySelector('img').src.startsWith('blob:'),'cached cover is rendered as a blob URL');
+    assert(cacheMap.size===1,'downloaded cover is cached');
+    const firstArt=artCalls[1];
+    assert(byId('libraryPlay').disabled===false,'Play is wired to the session');
+    let launchArgs=null;shell.library.onLaunch=(app,current)=>{launchArgs={app,current};};
+    shell.library.select('2');byId('libraryPlay').click();await wait(10);
+    assert(launchArgs.app.id==='2'&&launchArgs.current===null,'resuming the running app has no switch target');
+    shell.library.select('1');byId('libraryPlay').click();await wait(10);
+    assert(launchArgs.app.id==='1'&&launchArgs.current?.id==='2','starting another app carries the running app');
+    check('play-resume','same app resumes; different app carries switch');
+    check('open','2 games');
+
+    cards()[0].click();await wait(20);
+    assert(shell.library.selected==='1','card selection stored');
+    byId('libraryFavorite').click();await wait(20);
+    assert(cards()[0].querySelector('.console-card-badge').textContent==='★','favorite badge');
+    assert(byId('libraryFavorite').getAttribute('aria-pressed')==='true','favorite state reflected');
+    byId('libraryFavorites').click();await wait(20);
+    assert(cards().length===1&&cards()[0].id==='game-container-1','favorites filter');
+    byId('libraryRecent').click();await wait(20);
+    assert(cards().length===0&&byId('libraryEmpty').hidden===false,'recent filter is empty');
+    byId('libraryAll').click();await wait(20);
+    assert(cards().length===2,'all filter restores');
+    shell.library.select('1');byId('libraryFavorite').click();await wait(20);
+    assert(cards()[0].querySelector('.console-card-badge').textContent==='','favorite cleared for the ordering check');
+    check('filters','favorite/recent/all');
+
+    shell.preferences.save({...shell.preferences.load(),sortAppsDescending:true});
+    shell.library.render();await wait(20);
+    assert(cards()[0].id==='game-container-2','descending order puts Beta first');
+    shell.preferences.save({...shell.preferences.load(),sortAppsDescending:false});
+    shell.library.render();await wait(20);
+    assert(cards()[0].id==='game-container-1','ascending order restores Alpha first');
+    byId('libraryRefresh').click();await wait(60);
+    assert(lists===2,'refresh re-queries the gateway');
+    assert(cards().length===2,'refresh keeps the cards');
+    check('refresh',lists);
+
+    d.getElementById('settings-list').classList.remove('hide-container');
+    for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+      frame.style.width=width+'px';frame.style.height=height+'px';
+      await wait(120);
+      const card=cards()[0].getBoundingClientRect();
+      assert(card.width>0&&card.height>0,`card collapsed at ${width}x${height}`);
+      check('layout',`${width}x${height}`);
+    }
+    let launched=null;shell.library.onLaunch=app=>{launched=app;};
+    assert(shell.library.focusId==='1','first card is focused');
+    shell.onKey({key:'ArrowDown'});await wait(20);
+    assert(shell.library.focusId==='2'&&shell.library.selected==='2','ArrowDown moves focus');
+    assert(cards()[1].classList.contains('hovered'),'focused card is marked');
+    shell.onKey({key:'Enter'});await wait(20);
+    assert(launched?.id==='2','Enter launches the focused game');
+    shell.onKey({key:'ArrowDown'});await wait(20);
+    assert(shell.library.focusId==='2','navigation clamps at the last card');
+    launched=null;shell.onKey({key:'ArrowUp'});await wait(20);
+    assert(shell.library.zone==='actions'&&byId('libraryAll').classList.contains('hovered'),'ArrowUp reaches the filter/action bar');
+    for(let step=0;step<5;step++){shell.onKey({key:'ArrowRight'});await wait(5);}
+    assert(byId('libraryPlay').classList.contains('hovered'),'right moves to Play');
+    shell.onKey({key:'Enter'});await wait(20);
+    assert(launched?.id===shell.library.selected,'Enter activates the focused action');
+    shell.onKey({key:'ArrowDown'});await wait(20);
+    assert(shell.library.zone==='cards','ArrowDown returns to the cards');
+    check('dpad-actions','filters/actions');
+    shell.onKey({key:'Escape'});await wait(60);
+    assert(byId('host-grid').style.display!=='none'&&byId('console-panel').style.display==='none','Back returns to the PC list');
+    check('dpad','move/launch/back');
+    d.querySelector('#host-grid .host-container').click();await wait(200);
+    assert(artCalls[1]===firstArt,'cached cover is not downloaded again');
+    assert(cards()[0].querySelector('img').src.startsWith('blob:'),'cached cover renders on reopen');
+    check('cover-cache','hit on reopen');
+    assert(byId('libraryHomeBtn').style.display==='none','Home is hidden inside the library');
+    assert(byId('libraryPCsBtn').style.display!=='none','PCs is available inside the library');
+    byId('libraryPCsBtn').click();await wait(60);
+    assert(byId('host-grid').style.display!=='none','PCs returns to the host list');
+    assert(byId('libraryHomeBtn').style.display!=='none','Home returns when a preferred PC exists');
+    byId('libraryHomeBtn').click();await wait(100);
+    assert(byId('console-panel').style.display!=='none','Home reopens the preferred library');
+    assert(byId('libraryHomeBtn').style.display==='none','Home hides inside the library again');
+    check('preferred','home/pcs');
+    result.status='PASS';result.code='LIBRARY_SCREEN_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

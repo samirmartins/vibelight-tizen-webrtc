@@ -1,0 +1,14 @@
+/* Approved Code mark and block editor only. All other colors stay at 3.4.10. */
+#header-logo { border-radius: 0; box-shadow: none; }
+#controllerMappingDialog { background: #333846; color: #f3f3f5; border-color: #666875; box-shadow: none; }
+#controllerMappingDialog button { color: #f3f3f5; background: #404354; border-color: #666875; }
+#controllerMappingDialog button:focus, #controllerMappingDialog .cm-selected { outline-color: #cfcfcf; border-color: #cfcfcf; background: #585d75; }
+#controllerMappingDialog #cm-enabled[aria-pressed="true"], #controllerMappingDialog #cm-save { background: #404354; border-color: #cfcfcf; }
+#controllerMappingDialog .cm-body > section { padding: .65em; border-radius: 8px; }
+#controllerMappingDialog .cm-visual { background: #282c38; }
+#controllerMappingDialog .cm-body > section:last-child { background: #3e4454; }
+#controllerMappingDialog .cm-pressed { background: #4d6670; color: white; }
+#controllerMappingDialog .cm-label { background: #404354; border-color: #666875; }
+#controllerMappingDialog .cm-credit, #controllerMappingDialog .cm-note, #controllerMappingDialog #cm-status { color: #cfcfcf; }
+#controllerMappingDialog #cm-exit-hint { background: #282c38; border-color: #666875; color: #f3f3f5; }
+#controllerMappingDialog footer { border-top-color: #666875; }

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Page entry fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    const errors=[];w.addEventListener('error',event=>errors.push(String(event.message)));
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'page entry did not boot the shell');
+    assert(w.__vibelightShell.panes.length===4,'four panes booted');
+    const shell=w.__vibelightShell,p=()=>shell.preferences.load();
+    check('boot','shell ready');
+
+    assert(d.getElementById('settings-list').classList.contains('hide-container'),'settings starts hidden');
+    d.getElementById('settingsBtn').click();await wait(60);
+    assert(!d.getElementById('settings-list').classList.contains('hide-container'),'settings button opens the screen');
+    assert(d.activeElement?.dataset?.category==='basicSettings','Picture focused');
+    check('open','settings');
+
+    shell.input('accept');await wait(320);
+    assert(d.activeElement?.id==='selectResolution','resolution focused');
+    shell.input('accept');await wait(30);
+    d.querySelector('.videoResolutionMenu .mdl-menu__item[data-value="854:480"]').click();
+    assert(p().width===854&&p().height===480,'480p persisted through the page entry');
+    shell.input('back');await wait(320);
+    check('picture','480p');
+
+    shell.input('down');await wait(30);await wait(10);
+    for(let down=0;down<1;down++){shell.input('down');await wait(20);}
+    assert(d.activeElement?.dataset?.category==='inputSettings','Controls category focused');
+    shell.input('accept');await wait(320);
+    shell.input('down');await wait(30);
+    assert(d.getElementById('rumbleFeedbackBtn').classList.contains('hovered'),'rumble marked');
+    shell.input('accept');await wait(60);
+    assert(p().rumble===false,'rumble toggled through the page');
+    shell.input('back');await wait(320);
+    check('controls','rumble');
+
+    w.MenuI18n.choose('pt-BR');await wait(80);
+    assert(d.getElementById('selectResolution').textContent.includes('854 x 480'),'dynamic label survives language change');
+    check('language','pt-BR');
+
+    d.getElementById('goBackBtn').click();await wait(30);
+    assert(d.getElementById('settings-list').classList.contains('hide-container'),'back closes settings');
+    assert(errors.length===0,'browser errors: '+errors.join(' | '));
+    result.status='PASS';result.code='PAGE_ENTRY_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

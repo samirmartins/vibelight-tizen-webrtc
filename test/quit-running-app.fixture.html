@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Quit running app fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    shell.hosts.render();
+    const listeners=[];let ends=0,lists=0,running=true;
+    shell.library.clientFactory=()=>({
+      ready:true,connect:async()=>{},listApps:async()=>{lists++;return {version:1,type:'apps',apps:[{id:'7',title:'Alpha',running}]};},
+      artwork:async()=>({available:false}),send:async()=>{},
+      endHostGame:async()=>{ends++;running=false;return {};},
+      subscribe(fn){listeners.push(fn);return()=>{const index=listeners.indexOf(fn);if(index>=0)listeners.splice(index,1);};},
+      close(){}
+    });
+    const emit=async message=>{for(const listener of [...listeners])listener(message);await wait(20);};
+    d.querySelector('#host-grid .host-container').click();await wait(80);
+    assert(byId('quitRunningAppBtn').style.display!=='none','Quit Running App is visible with a running app');
+
+    byId('quitRunningAppBtn').click();await wait(30);
+    assert(byId('quitAppDialog').open===true,'dialog opens');
+    assert(byId('quitAppDialogText').textContent.includes('Alpha'),'dialog names the running app');
+    assert(d.activeElement?.id==='cancelQuitApp','cancel is focused');
+    byId('cancelQuitApp').click();await wait(20);
+    assert(byId('quitAppDialog').open===false&&ends===0,'cancel sends nothing');
+    check('open','named + cancel');
+
+    byId('quitRunningAppBtn').click();await wait(20);
+    byId('continueQuitApp').click();
+    byId('continueQuitApp').click();
+    assert(ends===1,'confirm sends exactly one stop-host-session request');
+    assert(byId('continueQuitApp').disabled===true,'confirm is disabled while pending');
+    await emit({type:'host-session-status',state:'stopping'});
+    assert(byId('quitAppDialogText').textContent.includes('Stopping'),'stopping status shown');
+    await emit({type:'host-session-status',state:'stopped'});
+    assert(byId('quitAppDialog').open===false,'stopped closes the dialog');
+    assert(lists>=2,'library refreshed after the host stopped');
+    assert(byId('quitRunningAppBtn').style.display==='none','button hides after the app stops');
+    check('stopped','single request + refresh');
+
+    running=true;await shell.library.refresh();await wait(20);
+    assert(byId('quitRunningAppBtn').style.display!=='none','button returns when a game runs again');
+    byId('quitRunningAppBtn').click();await wait(20);
+    byId('continueQuitApp').click();
+    await emit({type:'host-session-status',state:'failed',message:'Host refused'});
+    assert(byId('quitAppDialog').open===true,'error keeps the dialog open');
+    assert(byId('quitAppDialogText').textContent.includes('Host refused'),'error message shown');
+    assert(byId('continueQuitApp').disabled===false,'confirm is re-enabled after an error');
+    assert(ends===2,'error does not trigger another request automatically');
+    byId('cancelQuitApp').click();await wait(20);
+    check('error','kept open + no retrigger');
+
+    let switched=0;
+    assert(shell.quit.openSwitch({id:'8',title:'Beta'},{id:'7',title:'Alpha'},()=>{switched++;})===true,'switch dialog opens');
+    assert(byId('quitAppDialog').open===true,'switch dialog is modal');
+    assert(byId('quitAppDialogText').textContent.includes('Alpha')&&byId('quitAppDialogText').textContent.includes('Beta'),'switch dialog names both apps');
+    assert(d.activeElement?.id==='cancelQuitApp','switch dialog focuses No');
+    byId('cancelQuitApp').click();await wait(20);
+    assert(byId('quitAppDialog').open===false&&switched===0,'No cancels the switch');
+    check('switch','named + cancel');
+
+    shell.quit.openSwitch({id:'8',title:'Beta'},{id:'7',title:'Alpha'},()=>{switched++;});
+    byId('continueQuitApp').click();await wait(20);
+    assert(switched===1,'Yes starts the pending switch callback once');
+    assert(byId('quitAppDialog').open===false,'switch dialog closes on Yes');
+    assert(ends===2,'switch confirmation does not send a separate stop request');
+    check('switch','confirm without duplicate stop');
+    result.status='PASS';result.code='QUIT_RUNNING_APP_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

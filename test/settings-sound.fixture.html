@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sound settings fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {Preferences} from '/files/client/gateway/src/preferences.mjs';
+import {SoundSettings} from '/files/client/gateway/ui/settings-sound.mjs';
+
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    await wait(300);
+    const w=frame.contentWindow,d=frame.contentDocument;
+    const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+    const preferences=new Preferences(storage);
+    const changes=[];
+    const view=new SoundSettings({document:d,preferences,onChange:value=>changes.push(value)}).mount();
+    const byId=id=>d.getElementById(id);
+    const value=()=>preferences.load();
+    const savedKeys=()=>Object.keys(JSON.parse(data.get('vibelight.webrtc.preferences.v1')).value).sort();
+    const click=selector=>{const node=d.querySelector(selector);assert(node,'missing '+selector);node.click();};
+
+    assert(byId('selectAudio').dataset.value==='Stereo','default channels');
+    assert(byId('selectAudio').textContent==='Stereo','default channel label');
+    assert(byId('playHostAudioSwitch').checked===false,'host audio off by default');
+    check('defaults','Stereo/hostAudioOff');
+
+    click('.audioConfigMenu .mdl-menu__item[data-value="51Surround"]');
+    assert(value().audioChannels===6,'5.1 persisted');
+    assert(byId('selectAudio').dataset.value==='51Surround','5.1 selected value');
+    assert(byId('selectAudio').textContent==='5.1 Surround Sound','5.1 label');
+    click('.audioConfigMenu .mdl-menu__item[data-value="71Surround"]');
+    assert(value().audioChannels===8&&byId('selectAudio').textContent==='7.1 Surround Sound','7.1 persisted');
+
+    const host=byId('playHostAudioSwitch');host.checked=true;host.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(value().playHostAudio===true,'host audio persisted');
+    host.checked=false;host.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(value().playHostAudio===false,'host audio off persisted');
+
+    assert(view.select('audio','Quad')===false,'unknown channel layout rejected');
+    assert(view.select('channels','Stereo')===false,'wrong option kind rejected');
+    assert(value().audioChannels===8,'rejections left saved channels intact');
+
+    const keys=savedKeys();
+    
+    assert(!d.getElementById('jitterSlider')&&!d.getElementById('selectAudioJitter'),'adaptive jitter controls were removed by decision D1');
+
+    const reloaded=new SoundSettings({document:d,preferences}).mount();
+    reloaded.apply(preferences.load());
+    assert(byId('selectAudio').textContent==='7.1 Surround Sound','reloaded channels');
+    assert(byId('playHostAudioSwitch').checked===false,'reloaded host audio');
+    assert(changes.length>=4,'change callback fired');
+
+    d.getElementById('settings-list').classList.remove('hide-container');
+    d.getElementById('settings-list').style.display='flex';
+    d.getElementById('audioSettings').style.display='block';
+    for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+      frame.style.width=width+'px';frame.style.height=height+'px';
+      await wait(120);
+      const select=byId('selectAudio').getBoundingClientRect();
+      const slider=byId('selectAudio').getBoundingClientRect();
+      assert(select.width>0&&select.height>0,`audio control collapsed at ${width}x${height}`);
+      assert(slider.width>0,`jitter slider collapsed at ${width}x${height}`);
+      check('layout',`${width}x${height}`);
+    }
+
+    result.status='PASS';result.code='SOUND_SETTINGS_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error)+' @ '+String(error&&error.stack||'').split('\n').slice(0,3).join(' | ');
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

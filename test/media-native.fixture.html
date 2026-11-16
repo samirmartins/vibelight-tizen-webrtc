@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>WebRtcMedia native validation</title></head>
+<body><video id="media" autoplay playsinline></video><canvas id="source" width="128" height="72"></canvas>
+<script type="module">
+import {WebRtcMedia} from '/client/gateway/src/webrtc-media.mjs';
+const checks=[];
+const verify=(value,label)=>{if(!value)throw Error(label);checks.push(label);};
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function until(predicate,label){for(let i=0;i<120;i++){if(predicate())return;await delay(50);}throw Error(label);}
+function samsungOffer(sdp){
+  const videoPt=/a=rtpmap:(\d+) H264\/90000/i.exec(sdp)?.[1];
+  if(!videoPt)throw Error('NO_H264');
+  const audioPt=/a=rtpmap:(\d+) opus\/48000\/2/i.exec(sdp)?.[1];
+  if(!audioPt)throw Error('NO_OPUS');
+  const prune=(text,kind,pt)=>text.split(/\r\n(?=m=)/).map(section=>{
+    if(!section.startsWith('m='+kind+' '))return section;
+    const lines=section.split('\r\n');const head=lines[0].split(' ');head[3]=pt;lines[0]=head.join(' ');
+    const drop=new RegExp('^a=(rtpmap|fmtp|rtcp-fb):(?!'+pt+')');
+    return lines.filter((line,index)=>index===0||!drop.test(line)).join('\r\n');
+  }).join('\r\n');
+  sdp=prune(prune(sdp,'video',videoPt),'audio',audioPt);
+  sdp=sdp.replace(/(a=rtpmap:\d+ H264\/90000\r\n)/i,'$1a=imageattr:'+videoPt+' send [x=[1280:1280],y=[720:720],fps=[60:60]]\r\n');
+  const format=new RegExp('a=fmtp:'+audioPt+' ([^\\r\\n]*)');
+  sdp=format.test(sdp)
+    ?sdp.replace(format,(_,params)=>'a=fmtp:'+audioPt+' '+params.split(';').filter(part=>!/^stereo=/.test(part.trim())).concat('stereo=1').join(';'))
+    :sdp.replace(new RegExp('(a=rtpmap:'+audioPt+' opus/48000/2\\r\\n)','i'),'$1a=fmtp:'+audioPt+' stereo=1\r\n');
+  return sdp;
+}
+(async()=>{
+  let gateway,audio,oscillator,paint,media;const tracks=[];let result;
+  try{
+    const settings={width:1280,height:720,fps:60,bitrateKbps:30000,codec:'h264',hdr:false,fullRange:false,audioChannels:2,playHostAudio:false,optimizeGames:true};
+    const canvas=document.getElementById('source'),ctx=canvas.getContext('2d');let phase=0;
+    const draw=()=>{ctx.fillStyle=(phase++%2)?'#16b8a6':'#1935d1';ctx.fillRect(0,0,128,72);};
+    draw();paint=setInterval(draw,33);tracks.push(...canvas.captureStream(30).getTracks());
+    audio=new AudioContext();const destination=audio.createMediaStreamDestination();oscillator=audio.createOscillator();
+    const gain=audio.createGain();gain.gain.value=0;oscillator.connect(gain).connect(destination);oscillator.start();await audio.resume();
+    tracks.push(...destination.stream.getTracks());
+    gateway=new RTCPeerConnection({iceServers:[]});
+    tracks.forEach(track=>gateway.addTrack(track,new MediaStream(tracks)));
+    const control=gateway.createDataChannel('control');
+    const gamepad=gateway.createDataChannel('gamepad',{ordered:false,maxRetransmits:0});
+    const received=[];let mediaControl=null,hostMessages=0;
+    control.onmessage=()=>{hostMessages++;};
+    const video=document.getElementById('media');
+    const mediaSend=async message=>{
+      if(message.type==='answer'){await gateway.setRemoteDescription({type:'answer',sdp:message.sdp});}
+      else if(message.type==='candidate'){await gateway.addIceCandidate({candidate:message.candidate,sdpMid:message.mid});}
+    };
+    media=new WebRtcMedia(video,mediaSend,channel=>{
+      received.push(channel.label);
+      if(channel.label==='control'){
+        mediaControl=channel;
+        channel.onmessage=event=>{control.messages=(control.messages??0)+1;control.last=event.data;};
+      }
+    });
+    media.prepare(settings);
+    gateway.onicecandidate=event=>{if(event.candidate)media.candidate({sessionId:1,candidate:event.candidate.candidate,mid:event.candidate.sdpMid});};
+    const offer=await gateway.createOffer();
+    const sdp=samsungOffer(offer.sdp);
+    await gateway.setLocalDescription({type:'offer',sdp});
+    verify(sdp.endsWith('\r\n')&&sdp.includes('a=imageattr:'),'samsung_offer_sdp');
+    let ready=false;media.onReady=()=>{ready=true;};
+    await media.offer({sessionId:1,sdp});
+    await until(()=>ready,'MEDIA_READY_TIMEOUT');
+    verify(video.videoWidth===128&&video.videoHeight===72,'native_video_decoded');
+    verify(video.srcObject?.getAudioTracks().length===1,'native_audio_track');
+    const before=video.currentTime;await delay(200);verify(video.currentTime>before,'media_time_advances');
+    await until(()=>received.includes('control')&&received.includes('gamepad'),'CHANNELS_TIMEOUT');
+    await until(()=>mediaControl?.readyState==='open','CONTROL_NOT_OPEN');
+    verify(gamepad.readyState==='open','gamepad_channel_open');
+    const payload=JSON.stringify({v:2,type:'keyboard',key:87,pressed:true,modifiers:0});
+    control.send(payload);await until(()=>control.messages>0,'CONTROL_RX_TIMEOUT');
+    verify(JSON.parse(control.last).key===87,'control_message_received');
+    mediaControl.send(JSON.stringify({v:2,type:'rumble',controllerId:1,lowfreq:1,highfreq:2}));
+    await until(()=>hostMessages>0,'CONTROL_TX_TIMEOUT');
+    const stream=video.srcObject;
+    media.close();
+    verify(video.srcObject===null,'video_released');
+    verify(stream.getTracks().every(track=>track.readyState==='ended'),'tracks_ended');
+    result={status:'PASS',checks};
+  }catch(error){
+    result={status:'FAIL',code:/^[A-Z0-9_]+$/.test(error.message)?error.message:'MEDIA_NATIVE_FAILED',checks,detail:String(error&&error.stack||error).slice(0,400)};
+  }finally{
+    try{media?.close();}catch(_){}try{gateway?.close();}catch(_){}tracks.forEach(track=>track.stop());
+    clearInterval(paint);try{oscillator?.stop();}catch(_){}try{await audio?.close();}catch(_){}
+  }
+  await fetch('/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(result)});
+})();
+</script></body></html>

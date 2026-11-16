@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>UI shell fixture</title></head>
+<body style="margin:0">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+'use strict';
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const frame = document.getElementById('ui');
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+(async () => {
+  const result = {status:'FAIL',code:'UNKNOWN',checks:[]};
+  try {
+    await new Promise((resolve,reject) => {
+      frame.onload = resolve;
+      setTimeout(() => reject(new Error('iframe load timeout')),20000);
+    });
+    const w = frame.contentWindow, d = frame.contentDocument;
+    if (!w || !d) throw new Error('iframe document unavailable');
+    const ids = await (await fetch('/inventario.json')).json();
+    const missing = ids.filter(id => !d.getElementById(id));
+    if (missing.length) throw new Error('missing controls: ' + missing.slice(0,8).join(','));
+    result.checks.push({controls:ids.length});
+    const order = Array.from(d.querySelectorAll('#language-en,#language-pt-BR,#language-es')).map(node => node.id);
+    if (order.join(',') !== 'language-en,language-pt-BR,language-es') throw new Error('language order: ' + order.join(','));
+    result.checks.push({languages:order});
+    const i18n = w.MenuI18n;
+    if (!i18n) throw new Error('MenuI18n unavailable');
+    if (i18n.locale() !== 'en') throw new Error('default locale: ' + i18n.locale());
+    if (i18n.text('Resume') !== 'Resume') throw new Error('english text');
+    i18n.choose('pt-BR');
+    if (d.documentElement.lang !== 'pt-BR') throw new Error('pt-BR document lang');
+    if (!d.getElementById('languageFlag').src.endsWith('/ui/static/res/flags/br.svg')) throw new Error('pt-BR flag: ' + d.getElementById('languageFlag').src);
+    if (d.getElementById('language-pt-BR').getAttribute('aria-checked') !== 'true') throw new Error('pt-BR aria-checked');
+    if (i18n.text('Resume') !== 'Retomar') throw new Error('pt-BR translation: ' + i18n.text('Resume'));
+    if (w.localStorage.getItem('vibelight.language.v1') !== 'pt-BR') throw new Error('pt-BR persistence');
+    result.checks.push({ptBR:i18n.text('Resume')});
+    i18n.choose('es');
+    if (i18n.text('Resume') !== 'Reanudar') throw new Error('es translation: ' + i18n.text('Resume'));
+    if (!d.getElementById('languageFlag').src.endsWith('/ui/static/res/flags/es.svg')) throw new Error('es flag');
+    result.checks.push({es:i18n.text('Resume')});
+    i18n.choose('en');
+    if (i18n.text('Resume') !== 'Resume') throw new Error('english restored');
+    result.status = 'PASS';
+    result.code = 'UI_SHELL_OK';
+  } catch (error) {
+    result.status = 'FAIL';
+    result.code = 'ASSERTION';
+    result.message = String(error && error.message || error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

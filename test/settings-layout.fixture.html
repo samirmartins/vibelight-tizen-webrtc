@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Settings layout fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+const panes=['basicSettings','audioSettings','inputSettings','hostSettings','advancedSettings','aboutSettings'];
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
+    shell.open();await wait(60);
+    for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+      frame.style.width=width+'px';frame.style.height=height+'px';await wait(140);
+      for(const pane of panes){
+        w.handleSettingsView(pane);await wait(330);
+        const node=byId(pane),list=byId('settings-list'),categories=d.getElementById('settings-left-pane');
+        const rect=node.getBoundingClientRect(),listRect=list.getBoundingClientRect(),catRect=categories.getBoundingClientRect();
+        assert(node.style.display==='block',`${pane} hidden at ${width}x${height}`);
+        assert(rect.width>0&&rect.right<=width+1&&rect.left>=-1,`${pane} clipped horizontally at ${width}x${height}: ${JSON.stringify(rect)}`);
+        assert(listRect.width>0&&catRect.width>0,`settings columns collapsed at ${width}x${height}`);
+        assert(node.scrollWidth<=node.clientWidth+2,`${pane} overflows horizontally at ${width}x${height}`);
+        assert(d.activeElement&&node.contains(d.activeElement),`${pane} did not take focus at ${width}x${height}`);
+      }
+      check('size',`${width}x${height}`);
+    }
+    result.status='PASS';result.code='SETTINGS_LAYOUT_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>

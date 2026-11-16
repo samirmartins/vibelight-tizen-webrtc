@@ -1,0 +1,201 @@
+import {hasOwn} from '../src/compatibility.mjs';
+// Shell bootstrap for the settings slice: mounts the wired panes on the
+// canonical page, installs the navigation engine and routes D-pad/keyboard.
+// Hosts, library and gameplay are outside this slice.
+import {Preferences} from '../src/preferences.mjs';
+import {install} from './settings-navigation.mjs';
+import {PictureSettings} from './settings-picture.mjs';
+import {SoundSettings} from './settings-sound.mjs';
+import {ControlsSettings} from './settings-controls.mjs';
+import {HostsSettings} from './settings-hosts.mjs';
+import {MaintenanceSettings} from './settings-maintenance.mjs';
+import {TrustStore} from '../src/trust-store.mjs';
+import {WakeStore} from '../src/wake-store.mjs';
+import {WakeDialog} from './wake-dialog.mjs';
+import {GuideHelp} from './guide-help.mjs';
+import {AppActions} from './app-actions.mjs';
+import {InterfaceSounds} from './interface-sounds.mjs';
+import {SystemInfo} from './system-info.mjs';
+import {QuitRunningApp} from './quit-running-app.mjs';
+import {StatisticsHistory} from './statistics-history.mjs';
+import {ConnectionWarningsView} from './connection-warnings.mjs';
+import {HostsScreen} from './hosts-screen.mjs';
+import {LibraryScreen} from './library-screen.mjs';
+import {GatewayClient} from '../src/gateway-client.mjs';
+import {GameScreen} from './game-screen.mjs';
+import {PairingController} from '../src/pairing-controller.mjs';
+import {NativeWebSocketNetwork} from '../src/native-websocket.mjs';
+import {NativeGatewayDiscovery} from '../src/lan-discovery.mjs';
+import {tvNetworkInfo} from '../src/tv-platform.mjs';
+import {MappingMenu} from './controller-mapping-menu.mjs';
+import {QuickHelp,labelsForFamily} from './quick-help.mjs';
+import {MenuGamepad} from './menu-gamepad.mjs';
+import {dispatchMenuKey,dialogKey} from './menu-keys.mjs';
+import {controllerFamily} from '../src/controller-mapping.mjs';
+import {ReleaseUpdate} from '../src/release-update.mjs';
+import {ReleaseNotice} from './release-notice.mjs';
+
+const keys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'accept',
+  Escape:'back',Backspace:'back'};
+const tvKeys={38:'up',40:'down',37:'left',39:'right',13:'accept',10009:'back'};
+
+export function createShell({document=globalThis.document,storage=globalThis.localStorage,scope=globalThis}={}){
+  let updates=null;
+  const preferences=new Preferences(storage);
+  const panes=[
+    new PictureSettings({document,preferences,onChange:()=>scope.dispatchEvent?.(new Event('vibelight-preferences'))}).mount(),
+    new SoundSettings({document,preferences}).mount(),
+    new ControlsSettings({document,preferences}).mount(),
+    new HostsSettings({document,preferences}).mount(),
+  ];
+  const trust=new TrustStore(storage);
+  let maintenance=null;
+  const reapplyAll=()=>reapply();
+  const mappingMenu=new MappingMenu({document,storage,i18n:globalThis.MenuI18n,onClose:()=>scope.dispatchEvent?.(new Event('vibelight-mapping-closed'))});
+  document.getElementById('controllerMappingBtn')?.addEventListener('click',()=>mappingMenu.open());
+  if(typeof scope.isInGame==='undefined')scope.isInGame=false;
+  if(typeof scope.isDialogOpen==='undefined')scope.isDialogOpen=false;
+  if(typeof scope.platformVer==='undefined')scope.platformVer='9.0';
+  if(typeof scope.ConsoleLibrary==='undefined')scope.ConsoleLibrary={visible:()=>false};
+  const systemInfo=new SystemInfo({document,scope}).mount();
+  const diagnosticsHistory=new StatisticsHistory({document,scope,storage}).mount();
+  const warnings=new ConnectionWarningsView({document,preferences,scope}).mount();
+  const sounds=new InterfaceSounds({document,scope,storage}).mount();
+  scope.addEventListener?.('vibelight-game-state',event=>{if(event?.detail?.inGame)sounds.stop();else sounds.start();});
+  const appActions=new AppActions({document,scope}).mount();
+  const guide=new GuideHelp({document,scope}).mount();
+  const wakeStore=new WakeStore(storage);
+  const wake=new WakeDialog({document,store:wakeStore,
+    transport:typeof scope.vibelightWake==='function'?{wake:scope.vibelightWake}:null,
+    currentEntry:()=>library.isOpen()?library.entry:null,
+    detected:entry=>entry?.fingerprint===library.entry?.fingerprint?library.client?.gatewayStatus?.hostMac??null:null,
+    inGame:()=>game?.inGame===true}).mount();
+  const game=new GameScreen({document,storage,preferences,scope,warnings,
+    gateway:null,onStart:()=>updates?.cancel(),onExit:()=>library.refresh(),
+    onPlayed:(id,gateway)=>{if(library.client===gateway&&library.record)library.store.played(library.record,id);},reconnect:gateway=>{
+      const entry=library.entry;if(!entry)return null;
+      const saved=trust.load(entry.fingerprint);return saved?()=>gateway.connect(saved):null;
+    }});
+  let quit=null;
+  const library=new LibraryScreen({document,storage,trust,preferences,
+    clientFactory:entry=>new GatewayClient(new NativeWebSocketNetwork(),scope),
+    onRender:()=>{quit?.sync();updates?.check();},onLeave:()=>updates?.cancel(),
+    onBack:()=>hosts.open(),
+    onLaunch:(app,current)=>{updates?.cancel();game.gateway=library.client;
+      if(current)quit.openSwitch(app,current,()=>game.play(app,{switching:true}));
+      else game.play(app);}}).mount();
+  quit=new QuitRunningApp({document,scope,
+    gateway:()=>library.client,record:()=>library.record,
+    onRefresh:()=>library.refresh(),clock:scope}).mount();
+  const hosts=new HostsScreen({document,trust,scope,preferences,
+    discoveryFactory:()=>new NativeGatewayDiscovery(),networkInfo:tvNetworkInfo,
+    pairingFactory:({onState})=>new PairingController(new NativeWebSocketNetwork(),trust,()=>true,{onState})}).mount();
+  function preferredHost(){
+    const fingerprint=library.store.preferred;
+    if(!fingerprint)return null;
+    try{return trust.read().find(entry=>entry.fingerprint===fingerprint)??null;}catch(_){return null;}
+  }
+  function syncHeader(){
+    const home=document.getElementById('libraryHomeBtn'),pcs=document.getElementById('libraryPCsBtn');
+    if(!home||!pcs)return;
+    home.style.display=!library.isOpen()&&preferredHost()?'inline-flex':'none';
+    pcs.style.display=library.isOpen()?'inline-flex':'none';
+  }
+  document.getElementById('libraryHomeBtn')?.addEventListener('click',()=>{
+    const entry=preferredHost();if(!entry)return;
+    library.open(entry);syncHeader();
+  });
+  document.getElementById('libraryPCsBtn')?.addEventListener('click',()=>{library.back();syncHeader();});
+  const quickHelp=new QuickHelp({document,scope,i18n:scope.MenuI18n,
+    labels:index=>labelsForFamily(controllerFamily(scope.navigator?.getGamepads?.()[index])??'xbox'),
+    libraryVisible:()=>library.isOpen()});
+  let headerFocus=null;
+  const modalOpen=()=>!!document.querySelector('dialog[open]')||scope.isDialogOpen||game.startup.activeState;
+  const libraryAvailable=()=>library.isOpen()&&!nav.navigation.isRunning()&&!modalOpen()&&!game.inGame;
+  const menuGamepad=new MenuGamepad({pads:()=>scope.navigator?.getGamepads?.()??[],clock:scope,
+    context:()=>quickHelp.isOpen()?'quick-help':game.startup.activeState?'startup':document.querySelector('dialog[open]')?.id??
+      (nav.navigation.isRunning()?nav.navigation.current():headerFocus?'header':library.isOpen()?'library:'+library.zone:hosts.menu()?.id??'hosts'),
+    onStart:index=>{if(quickHelp.isOpen())quickHelp.close();else if(!modalOpen())quickHelp.open(index);},
+    onGuide:()=>{if(!modalOpen()&&!quickHelp.isOpen())guide.openGuide();},
+    onBack:()=>dispatchMenuKey(document,scope,'back'),onAccept:()=>dispatchMenuKey(document,scope,'accept'),
+    onDirection:(direction,index,repeat)=>dispatchMenuKey(document,scope,direction,repeat),
+    onFilter:delta=>{if(libraryAvailable())library.filterStep(delta);},
+    onPage:delta=>{if(libraryAvailable())library.page(delta);},
+    onPress:()=>{if(modalOpen()||quickHelp.isOpen())return;
+      if(libraryAvailable())library.toggleFavorite();else if(!nav.navigation.isRunning()&&hosts.isOpen())hosts.press();else input('press');},
+    active:()=>(game.inGame!==true||game.recoveryUi)&&!mappingMenu.testing&&document.visibilityState!=='hidden'});
+  hosts.onOpen=entry=>{if(entry){hosts.openState=false;library.open(entry);syncHeader();}};
+  hosts.onDelete=entry=>maintenance.openHostDelete(entry);
+  hosts.onWake=entry=>wake.open(entry);
+  hosts.onRefresh=entry=>{library.open(entry);syncHeader();};
+  scope.addEventListener?.('vibelight-settings-closed',()=>{if(library.isOpen())library.back();else hosts.open();syncHeader();});
+  document.getElementById('languageSettingsBtn')?.addEventListener('click',()=>{
+    if(typeof scope.MenuI18n?.openSettings==='function'&&!scope.isDialogOpen)scope.MenuI18n.openSettings();
+  });
+  maintenance=new MaintenanceSettings({document,preferences,trust,scope,onRestored:()=>{reapplyAll();warnings.sync();},onHostsCleared:()=>scope.dispatchEvent?.(new Event('vibelight-hosts-cleared'))}).mount();
+  const nav=install({scope,onClose:()=>scope.dispatchEvent?.(new Event('vibelight-settings-closed'))});
+  const canCheckUpdate=()=>library.isOpen()&&library.client?.ready===true&&!document.hidden&&!game.session&&!game.inGame&&
+    !game.startup.active()&&!nav.navigation.isRunning()&&!scope.isDialogOpen&&!quickHelp.isOpen()&&!document.querySelector('dialog[open]');
+  const releaseNotice=new ReleaseNotice({document,scope,canShow:canCheckUpdate}).mount();
+  updates=new ReleaseUpdate({info:()=>scope.vibelightInfo,storage,requestFactory:()=>new scope.XMLHttpRequest(),
+    canCheck:canCheckUpdate,canShow:canCheckUpdate,onRelease:release=>releaseNotice.show(release),onCancel:()=>releaseNotice.close()});
+  document.getElementById('settingsBtn')?.addEventListener('click',()=>updates.cancel(),true);
+  const navigation=nav.navigation;
+  const reapply=()=>{const value=preferences.load();for(const pane of panes)pane.apply(value);return value;};
+  const input=action=>{
+    if(!navigation.isRunning()||!hasOwn(navigation,action))return false;
+    navigation[action]();
+    return true;
+  };
+  function headerItems(){
+    return ['goBackBtn','libraryHomeBtn','libraryPCsBtn','languageBtn','settingsBtn','quitRunningAppBtn']
+      .map(id=>document.getElementById(id)).filter(node=>node&&!node.disabled&&node.getClientRects().length&&scope.getComputedStyle(node).visibility!=='hidden');
+  }
+  function paintHeader(node){
+    document.querySelectorAll('#main-header .hovered').forEach(item=>item.classList.remove('hovered'));
+    headerFocus=node?.id??null;if(node){node.classList.add('hovered');node.focus();}
+  }
+  const onKey=event=>{
+    if(event.defaultPrevented||quickHelp.isOpen()||scope.isInGame)return;
+    if(document.querySelector('dialog[open]')){dialogKey(event,document,scope);return;}
+    if(game.startup.activeState)return;
+    const action=keys[event.key]??tvKeys[event.keyCode];if(!action)return;
+    event.preventDefault?.();
+    if(navigation.isRunning()){paintHeader(null);input(action);return;}
+    if(headerFocus){
+      const items=headerItems(),index=items.findIndex(item=>item.id===headerFocus);
+      if(action==='accept'){const target=items[index];paintHeader(null);target?.click();return;}
+      if(action==='down'||action==='back'){paintHeader(null);if(library.isOpen()){library.zone='actions';library.paintActions();}else hosts.paint();return;}
+      if(['left','right','up'].includes(action)){const step=action==='right'?1:-1;paintHeader(items[(index+step+items.length)%items.length]);return;}
+    }
+    if(action==='up'&&(library.isOpen()&&library.zone==='actions'||!library.isOpen()&&hosts.isOpen()&&!hosts.menu()&&hosts.cardIds().indexOf(hosts.focusId)<5)){
+      paintHeader(headerItems()[0]);return;
+    }
+    if(library.isOpen()){library.input(action);return;}
+    if(hosts.isOpen()){if(action==='back'){if(!hosts.closeMenu())appActions.open('exit');}else hosts.input(action);return;}
+    if(action==='back')appActions.open('exit');
+  };
+  document.addEventListener('keydown',onKey);
+  // Dynamic labels from the canonical menus must follow the chosen language.
+  for(const id of ['language-en','language-pt-BR','language-es'])
+    document.getElementById(id)?.addEventListener('click',()=>setTimeout(reapply,0));
+  const preferred=preferredHost();
+  if(preferred)library.open(preferred);else hosts.open();
+  syncHeader();
+  scope.addEventListener?.('vibelight-game-state',event=>{
+    if(event?.detail?.inGame){updates.cancel();quickHelp.close();menuGamepad.stop();}
+    else if(!document.hidden)menuGamepad.start();
+  });
+  scope.addEventListener?.('vibelight-recovery-state',event=>{
+    if(event?.detail?.active&&!document.hidden)menuGamepad.start();
+    else if(game.inGame)menuGamepad.stop();
+  });
+  document.addEventListener?.('visibilitychange',()=>{
+    if(document.hidden){updates.cancel();game.session?.visibility?.(true);quickHelp.close();menuGamepad.stop();}
+    else if(!game.inGame||game.recoveryUi)menuGamepad.start();
+  });
+  menuGamepad.start();
+  maintenance.onHostDeleted=()=>hosts.render();
+  return {preferences,panes,mappingMenu,maintenance,trust,wakeStore,wake,guide,appActions,sounds,systemInfo,diagnosticsHistory,warnings,quit,hosts,library,game,navigation,input,reapply,syncHeader,quickHelp,menuGamepad,updates,releaseNotice,
+    open:()=>{updates.cancel();nav.openSettings();},close:nav.closeSettings,onKey};
+}
