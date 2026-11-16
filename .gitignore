@@ -2,7 +2,7 @@
 node_modules/
 build/
 evidence/
-evidencias/
+evidence/
 artefatos/
 .cache/
 .local/

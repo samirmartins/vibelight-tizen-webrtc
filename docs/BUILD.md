@@ -6,9 +6,9 @@ Use a parent workspace for every local or generated input/output:
 workspace/
   vibelight-tizen-webrtc/   source checkout
   node_modules/            pinned JavaScript build tools
-  dependencias/            downloaded, verified native build inputs
+  dependencies/            downloaded, verified native build inputs
   build/                   regenerable compilation output
-  evidencias/              local test/build reports
+  evidence/                local test/build reports
   VibeLight-WebRTC-0.1.0-unsigned.wgt
   VibeLight-WebRTC-gateway.exe
   SHA256SUMS
@@ -62,7 +62,7 @@ bash packaging/windows/build-docker-local.sh
 Sources are pinned and verified by content manifest; build-tool archives have
 locked SHA-256 values. Downloads and compilation remain outside this checkout.
 The container has no network access, mounts dependency sources read-only and hides
-the `desnecessarios` quarantine. OpenSSL is built from the pinned source when its
+the `quarantine/` directory. OpenSSL is built from the pinned source when its
 private static prefix is absent. The gateway is linked statically against its
 non-system dependencies. No gateway executable or service is launched by the build.
 
@@ -71,7 +71,7 @@ and hashes in `SHA256SUMS`. A detached validation build can set external paths:
 
 ```sh
 VIBELIGHT_BUILD_DIR=/path/to/workspace/build/validation \
-VIBELIGHT_ARTIFACT_DIR=/path/to/workspace/evidencias/validation \
+VIBELIGHT_ARTIFACT_DIR=/path/to/workspace/evidence/validation \
 bash packaging/windows/build-docker-local.sh
 ```
 

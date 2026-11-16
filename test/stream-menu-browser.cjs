@@ -2,7 +2,7 @@
 // Stream menu over the canonical shell in Chromium: DOM, focus, languages,
 // confirmation, disconnect/end and layout at 720p/1080p/4K. No TV or host.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),cp=require('node:child_process');
-const root=path.resolve(__dirname,'..'),evidence=path.join(root,'../evidencias/stream-menu-2026-11-15');
+const root=path.resolve(__dirname,'..'),evidence=path.join(root,'../evidence/stream-menu-2026-11-15');
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript',
   '.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain'};
 (async()=>{

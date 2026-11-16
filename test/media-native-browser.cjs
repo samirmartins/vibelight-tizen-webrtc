@@ -1,7 +1,7 @@
 'use strict';
 // WebRtcMedia over two native Chromium peers; no host, TV or credentials.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),cp=require('node:child_process');
-const root=path.resolve(__dirname,'..'),evidence=path.join(root,'../evidencias/media-native-2026-11-15');
+const root=path.resolve(__dirname,'..'),evidence=path.join(root,'../evidence/media-native-2026-11-15');
 const files={'/': ['test/media-native.fixture.html','text/html'],
   '/client/gateway/src/webrtc-media.mjs':['client/gateway/src/webrtc-media.mjs','text/javascript'],
   '/client/gateway/src/media-negotiation.mjs':['client/gateway/src/media-negotiation.mjs','text/javascript'],

@@ -11,12 +11,12 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parent.parent
 WORKSPACE=Path(os.environ.get('VIBELIGHT_WORKSPACE',ROOT.parent)).resolve()
-OUT=WORKSPACE/'evidencias/nucleo-gateway-2026-11-15'
+OUT=WORKSPACE/'evidence/gateway-core-2026-11-15'
 BUILD=WORKSPACE/'build/gateway-unit'
-SSL=WORKSPACE/'dependencias/gateway-native-tests/root/usr/include'
-DEB=WORKSPACE/'dependencias/gateway-native-tests/libssl-dev_3.5.7-1~deb13u3_arm64.deb'
+SSL=WORKSPACE/'dependencies/gateway-native-tests/root/usr/include'
+DEB=WORKSPACE/'dependencies/gateway-native-tests/libssl-dev_3.5.7-1~deb13u3_arm64.deb'
 DEB_SHA='ee3ce1214925d3905a8ad54ea1250b016438322f73a9719474fcd0ece6243a8e'
-AV1=WORKSPACE/'dependencias/gateway-av1-tests'
+AV1=WORKSPACE/'dependencies/gateway-av1-tests'
 AV1_INCLUDE=AV1/'root/usr/include'
 AV1_LIB=AV1/'root/usr/lib/aarch64-linux-gnu'
 AV1_DEB=AV1/'libdav1d-dev_1.5.1-1_arm64.deb'
@@ -150,7 +150,7 @@ def main():
   'native_crypto_sha256':sha(library),'probe_binary_sha256':sha(binaries['ProtocolBridgeProbe']),
   'probe_reused_by_input_hash':args.js_only,'windows_binary_built':False,'host_contacted':False,
   'tv_tested':False,'wgt_generated':False,'full_parity_approved':False}
- (OUT/('resultado-js.json' if args.js_only else 'resultado-nativo.json' if args.native_only else 'resultado.json')).write_text(json.dumps(report,indent=2)+'\n')
+ (OUT/('js-result.json' if args.js_only else 'native-result.json' if args.native_only else 'result.json')).write_text(json.dumps(report,indent=2)+'\n')
  print('PASS selected core: '+str(report['js_tests'])+' JS tests and '+str(report['native_ubsan_groups'])+' native groups. No Windows/Tizen product build.',flush=True)
 
 if __name__=='__main__':main()

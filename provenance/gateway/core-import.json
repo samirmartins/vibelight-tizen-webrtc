@@ -1580,7 +1580,7 @@
     {
       "destination": "gateway/tests/MoonlightInputBridgeV2Test.cpp",
       "reason": "Cover tuning acceptance/shaping, UTF-8 text and high-resolution scroll forwarding.",
-      "sha256": "34f31e33a4c85e87c073da9887e16d0fd4b5992b40b1f2d1e2123a92db703d86"
+      "sha256": "bae269c4158812541f9349810311eb516568bdee632b80b3217e8a4d7a6c243a"
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
@@ -1680,7 +1680,7 @@
     },
     {
       "destination": "client/gateway/tests/codec-controls-parity.test.mjs",
-      "sha256": "c3f0cf77f1cc5362a6b23738ec8d462be09fd346ae7c257be3b428a33548a5c0",
+      "sha256": "85b1b93d4bee486e8fcdd4dac3fdb8c237f2f10ec5c99a98b982eeff8427239d",
       "note": "Consumer checks for the codec/profile matrix, mapping/tuning sessions, pointer capture, key repeat and UTF-8 composition."
     },
     {
@@ -1790,7 +1790,7 @@
     },
     {
       "destination": "tools/run_gateway_checks.py",
-      "sha256": "b74fecdef71f3c0cd16388818a8eb3ab581458b296ea7f26903371c2ff31ee55",
+      "sha256": "22950ca779b5b1f68032205d40137bfe5f53e9c04c2aacaa97ff031505eb491d",
       "note": "Source-verified native-unit/JS check orchestrator including batch-one and batch-two regressions; JS-only uses a verified unchanged protocol probe, never builds the product.",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
@@ -2165,13 +2165,13 @@
     {
       "destination": "test/app-shell-browser.cjs",
       "note": "Reusable canonical Chromium fixture runner; optional legacy mode removes newer Object/Array/global APIs before the delivered bundle boots. Synthetic localhost only.",
-      "sha256": "029e297a64a30370049138857c3847b5f14ae21d4ef0d6aa5ff87ff179998c37",
+      "sha256": "4baf95be224df2818381a1d84a6868c887cb48f6c2542e26ebea210e4654c8d4",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
       "destination": "test/ui-file-browser.cjs",
       "note": "Isolated packaged file:// boot with metadata/lazy-WoL checks, optional removed-API mode and configurable evidence directory; never generates a WGT.",
-      "sha256": "00e24c1e3734e78712eda1d8e8cd7502c1d83d1654cb6e1c57aad199fdc8d963",
+      "sha256": "56832d5ca62b1c121602120e81356e1efe1d6ff5c61ce8672e7bd37fbdeadd42",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {

@@ -691,7 +691,7 @@ void testTuningTextAndHighResolutionScroll()
     require(!bridge.handleControlMessage(badCurve.dump()),
             "Out-of-range tuning curve was accepted");
 
-    const Json text{{"v", 2U}, {"type", "text"}, {"text", "ação 🎮"}};
+    const Json text{{"v", 2U}, {"type", "text"}, {"text", "Unicode \u00e7\u00e3 🎮"}};
     require(bridge.handleControlMessage(text.dump()), "UTF-8 text was rejected");
     auto empty = text;
     empty["text"] = "";
@@ -717,7 +717,7 @@ void testTuningTextAndHighResolutionScroll()
             "Out-of-range high-resolution scroll was accepted");
     {
         const std::lock_guard lock(recorder.mutex);
-        require(recorder.texts.size() == 1 && recorder.texts[0] == "ação 🎮",
+        require(recorder.texts.size() == 1 && recorder.texts[0] == "Unicode \u00e7\u00e3 🎮",
                 "Text was not forwarded unchanged");
         require(recorder.highRes.size() == 2
                     && recorder.highRes[0] == std::pair<std::int16_t, std::int16_t>(1, 120)

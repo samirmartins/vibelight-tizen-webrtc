@@ -46,8 +46,8 @@ test('keyboard repeat reaches the host; composition sends UTF-8 once and suppres
   const f=pointer();f.document.pointerLockElement=f.surface;f.document.emit('pointerlockchange');
   f.document.emit('keydown',{code:'KeyA'});f.document.emit('keydown',{code:'KeyA',repeat:true});f.document.emit('keyup',{code:'KeyA'});
   assert.equal(f.messages.filter(m=>m.type==='keyboard').length,3);assert.equal(f.messages[1].repeat,true);
-  f.document.emit('compositionstart');f.document.emit('keydown',{code:'KeyE',isComposing:true});f.document.emit('compositionend',{data:'ação 🎮'});
-  assert.equal(f.messages.filter(m=>m.type==='text').length,1);assert.equal(f.messages.at(-1).text,'ação 🎮');f.input.stop();
+  f.document.emit('compositionstart');f.document.emit('keydown',{code:'KeyE',isComposing:true});f.document.emit('compositionend',{data:'Unicode \u00e7\u00e3 🎮'});
+  assert.equal(f.messages.filter(m=>m.type==='text').length,1);assert.equal(f.messages.at(-1).text,'Unicode \u00e7\u00e3 🎮');f.input.stop();
 });
 test('keyboard works during gameplay without pointer capture while movement still requires capture',()=>{
   const f=pointer();

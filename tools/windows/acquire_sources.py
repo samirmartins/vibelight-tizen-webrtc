@@ -15,7 +15,7 @@ def extract(archive,destination):
         if any(m.issym() or m.islnk() for m in data.getmembers()):raise ValueError('Linked source archive member')
         data.extractall(destination,filter='data')
 def main():
-    cache=WORKSPACE/'dependencias/windows-cache';sources=cache/'windows-sources'
+    cache=WORKSPACE/'dependencies/windows-cache';sources=cache/'windows-sources'
     lock=json.loads((ROOT/'tools/windows/sources.lock.json').read_text())
     for item in lock['components']:
         parent=sources/item.get('parent',item['name']);target=parent/item['subdirectory'] if 'subdirectory' in item else parent
@@ -27,7 +27,7 @@ def main():
         if target.exists():raise ValueError('Refusing to replace a different dependency cache: '+item['name'])
         target.parent.mkdir(parents=True,exist_ok=True);shutil.move(str(children[0]),target);stage.rmdir()
     verify(sources)
-    tools=WORKSPACE/'dependencias/windows-build-tools';tools.mkdir(parents=True,exist_ok=True)
+    tools=WORKSPACE/'dependencies/windows-build-tools';tools.mkdir(parents=True,exist_ok=True)
     for item in json.loads((ROOT/'tools/windows/build-tools.lock.json').read_text()):
         filename=item['url'].rsplit('/',1)[-1] if item['name']!='dav1d' else 'dav1d-'+item['version']+'.tar.gz'
         archive=tools/filename;download(item['url'],archive,item['sha256'])
