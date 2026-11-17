@@ -11,7 +11,7 @@ namespace {
 void require(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
 struct Sink : gateway::MediaSender {
     std::vector<std::uint8_t> packet;
-    void sendVideoAccessUnit(gateway::VideoCodec, std::span<const std::uint8_t>, std::uint32_t) override {}
+    void sendVideoAccessUnit(gateway::VideoCodec, gateway::VideoAccessUnit, std::uint32_t) override {}
     void sendOpusPacket(std::span<const std::uint8_t> value, std::uint32_t) override { packet.assign(value.begin(), value.end()); }
 };
 void rejected(const std::vector<std::uint8_t>& input) {

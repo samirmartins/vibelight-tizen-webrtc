@@ -14,9 +14,10 @@ void require(bool value, const char* message) {
 struct Sender : gateway::MediaSender {
     std::vector<std::uint8_t> bytes;
     std::vector<std::uint32_t> times;
-    void sendVideoAccessUnit(gateway::VideoCodec, std::span<const std::uint8_t> data,
+    void sendVideoAccessUnit(gateway::VideoCodec, gateway::VideoAccessUnit data,
                              std::uint32_t timestamp) override {
-        bytes.insert(bytes.end(), data.begin(), data.end()); times.push_back(timestamp);
+        const auto* begin = reinterpret_cast<const std::uint8_t*>(data.data());
+        bytes.insert(bytes.end(), begin, begin + data.size()); times.push_back(timestamp);
     }
     void sendOpusPacket(std::span<const std::uint8_t> data, std::uint32_t timestamp) override {
         bytes.insert(bytes.end(), data.begin(), data.end()); times.push_back(timestamp);

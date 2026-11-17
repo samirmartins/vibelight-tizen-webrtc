@@ -244,7 +244,7 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
         return DR_NEED_IDR;
     }
 
-    const auto flattened = flattenDecodeUnit(decodeUnit);
+    auto flattened = flattenDecodeUnit(decodeUnit);
     if (!flattened) {
         log("Invalid Moonlight video decode unit");
         return DR_NEED_IDR;
@@ -270,14 +270,16 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
         }
 
         if (!main10Verified_.load(std::memory_order_acquire)) {
+            const auto headerBytes = std::span<const std::uint8_t>(
+                reinterpret_cast<const std::uint8_t*>(flattened->data()), flattened->size());
             if (settings_.codec == VideoCodec::AV1) {
-                if (const auto header = parseAv1SequenceHeader(*flattened)) {
+                if (const auto header = parseAv1SequenceHeader(headerBytes)) {
                     bitDepthLuma_.store(header->bitDepth); bitDepthChroma_.store(header->bitDepth);
                     chromaFormatIdc_.store(header->chromaFormatIdc);
                     if (!header->isMain10_420()) failHdrValidation("HDR AV1 sequence is not Main 10-bit 4:2:0");
                     else main10Verified_.store(true, std::memory_order_release);
                 }
-            } else if (const auto sps = parseHevcSps(*flattened)) {
+            } else if (const auto sps = parseHevcSps(headerBytes)) {
                 bitDepthLuma_.store(sps->bitDepthLuma, std::memory_order_release);
                 bitDepthChroma_.store(sps->bitDepthChroma, std::memory_order_release);
                 chromaFormatIdc_.store(sps->chromaFormatIdc, std::memory_order_release);
@@ -325,7 +327,8 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
     }
 
     if (hdrValidationFailed_.load(std::memory_order_acquire)) return DR_OK;
-    sender_.sendVideoAccessUnit(settings_.codec, *flattened, decodeUnit->rtpTimestamp);
+    const auto frameBytes = flattened->size();
+    sender_.sendVideoAccessUnit(settings_.codec, std::move(*flattened), decodeUnit->rtpTimestamp);
 
     if (decodeUnit->frameType == FRAME_TYPE_IDR
         && waitingForMoonlightIdr_.exchange(false, std::memory_order_acq_rel)) {
@@ -334,8 +337,8 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
 
     if (logger_) {
         const auto frames = videoFrames_.fetch_add(1, std::memory_order_relaxed) + 1;
-        const auto bytes = videoBytes_.fetch_add(flattened->size(), std::memory_order_relaxed)
-            + flattened->size();
+        const auto bytes = videoBytes_.fetch_add(frameBytes, std::memory_order_relaxed)
+            + frameBytes;
         const auto now = std::chrono::steady_clock::now();
         bool report = false;
         {
@@ -347,7 +350,7 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
                 decodeUnit->presentationTimeUs,
                 decodeUnit->receiveTimeUs,
                 decodeUnit->enqueueTimeUs,
-                flattened->size(),
+                frameBytes,
                 decodeUnit->hdrActive,
                 static_cast<int>(decodeUnit->colorspace),
                 main10Verified_.load(std::memory_order_acquire),
@@ -459,21 +462,21 @@ void MoonlightMediaBridge::submitAudio(char* sampleData, int sampleLength)
     }
 }
 
-std::optional<std::vector<std::uint8_t>> MoonlightMediaBridge::flattenDecodeUnit(
+std::optional<VideoAccessUnit> MoonlightMediaBridge::flattenDecodeUnit(
     PDECODE_UNIT decodeUnit)
 {
     if (!decodeUnit || !decodeUnit->bufferList || decodeUnit->fullLength <= 0) {
         return std::nullopt;
     }
 
-    std::vector<std::uint8_t> flattened;
+    VideoAccessUnit flattened;
     flattened.reserve(static_cast<std::size_t>(decodeUnit->fullLength));
 
     for (auto* entry = decodeUnit->bufferList; entry; entry = entry->next) {
         if (!entry->data || entry->length <= 0) {
             return std::nullopt;
         }
-        const auto* begin = reinterpret_cast<const std::uint8_t*>(entry->data);
+        const auto* begin = reinterpret_cast<const std::byte*>(entry->data);
         flattened.insert(flattened.end(), begin, begin + entry->length);
     }
 

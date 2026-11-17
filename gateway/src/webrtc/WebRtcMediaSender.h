@@ -25,7 +25,7 @@ public:
                       VideoCodec videoCodec);
 
     void sendVideoAccessUnit(VideoCodec codec,
-                             std::span<const std::uint8_t> accessUnit,
+                             VideoAccessUnit accessUnit,
                              std::uint32_t rtpTimestamp) override;
     void sendOpusPacket(std::span<const std::uint8_t> packet,
                         std::uint32_t rtpTimestamp) override;

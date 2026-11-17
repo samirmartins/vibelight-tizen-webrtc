@@ -22,10 +22,11 @@ struct SentFrame {
 class RecordingMediaSender final : public gateway::MediaSender {
 public:
     void sendVideoAccessUnit(gateway::VideoCodec codec,
-                             std::span<const std::uint8_t> accessUnit,
+                             gateway::VideoAccessUnit accessUnit,
                              std::uint32_t rtpTimestamp) override
     {
-        video.push_back({{accessUnit.begin(), accessUnit.end()}, rtpTimestamp, codec});
+        const auto* begin = reinterpret_cast<const std::uint8_t*>(accessUnit.data());
+        video.push_back({{begin, begin + accessUnit.size()}, rtpTimestamp, codec});
     }
 
     void sendOpusPacket(std::span<const std::uint8_t> packet,

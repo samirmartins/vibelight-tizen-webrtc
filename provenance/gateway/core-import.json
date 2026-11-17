@@ -1504,13 +1504,13 @@
     },
     {
       "destination": "gateway/src/main.cpp",
-      "reason": "Offer 4K/HDR parameters and forward Moonlight connection status to the streaming TV through the streaming-thread queue; streamingActive is atomic for the callback guard.",
-      "sha256": "b64676a06128cfa36b99295bc76e745004a33db56f2878e180367d0dce123cd7"
+      "reason": "Offer 4K/HDR parameters and forward Moonlight connection status to the streaming TV through the streaming-thread queue; streamingActive is atomic for the callback guard. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes.",
+      "sha256": "4725e0d5944287b0506ec9c9b019f87d00790943e182c238d50b1ea29c6db254"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
-      "reason": "Validate AV1 Main10 from the sequence header and stop forwarding frames after HDR validation fails. Preserve missing Opus intervals in the RTP timeline without synthesizing encoded audio.",
-      "sha256": "0ff9eb9dd5b16538717c641a62220dfe96fd7fda906201ff6719d3d6e2bec719"
+      "reason": "Validate AV1 Main10 from the sequence header and stop forwarding frames after HDR validation fails. Preserve missing Opus intervals in the RTP timeline without synthesizing encoded audio. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes.",
+      "sha256": "8e3f28b0fd54df1441c625d20daf8bc3447642ddaac0a7ab7f2b9a2a480447e1"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1584,8 +1584,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
-      "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF. Verify audio loss timing, unchanged payloads and lifecycle with diagnostics on/off for stereo and surround.",
-      "sha256": "bf5bc747e9f620fbfacb94d7ea90d456d4b66de6d2fe80e087e13eb9733b40a1"
+      "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF. Verify audio loss timing, unchanged payloads and lifecycle with diagnostics on/off for stereo and surround. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes.",
+      "sha256": "4a3dd2e261162d178caa4ea76e33e48fdfb29062ddab67c6a0bd5ffe86ef5464"
     },
     {
       "destination": "gateway/vcpkg.json",
@@ -1654,8 +1654,33 @@
     },
     {
       "destination": "gateway/tests/MediaFormatsTest.cpp",
-      "sha256": "edbfc21ec69c176c06eed12c187c2c10e529e1fead793122ab44a02037fbd40e",
-      "reason": "Assert supported AV1 Main10/Rec.2020 HDR rather than the superseded AV1 HDR rejection."
+      "sha256": "cb6028885d6be42932f75ab81a753b806cdf85e985b6b521abc017bb240d70da",
+      "reason": "Assert supported AV1 Main10/Rec.2020 HDR rather than the superseded AV1 HDR rejection. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+    },
+    {
+      "destination": "gateway/src/media/MediaSender.h",
+      "sha256": "025732783d4de453e1362fc54f16a10dec78cd7cc195b5d6f206dd47f246705d",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+    },
+    {
+      "destination": "gateway/src/webrtc/WebRtcMediaSender.h",
+      "sha256": "cf48c0a4e00172b4d3ecad93f2ea024d9fd91b26c419e32ee14d84a68f5a8641",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+    },
+    {
+      "destination": "gateway/src/webrtc/WebRtcMediaSender.cpp",
+      "sha256": "c9d678b784a07cc0b4b80f16ed15b39734c67f4d065bd5d05098f4e4be13d2c5",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+    },
+    {
+      "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
+      "sha256": "e4bc49463ad89fa1ad67a87429acf1ac8e7457d170767f58357a9d8142989145",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+    },
+    {
+      "destination": "gateway/tests/DiagnosticsOffTest.cpp",
+      "sha256": "9507f36b9d37afd1e7624ad175f59432f5fcb0ab746b812f967d7d0cccc5fc0c",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
     }
   ],
   "local_files": [
@@ -2222,13 +2247,18 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "4754b6a6f0d5e38e4ebf28a534a45892f30b1d447f73afd2773c0c353eceee11",
+      "sha256": "a5bc8dafa5befd7c782373de21cdbbe4fddf4da83c20f1d14ae3cfd4127a0bf1",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references"
     },
     {
       "destination": "gateway/tests/GatewayServicesTest.cpp",
       "sha256": "802fe7766c899842b4117dd1f4e422c3db09c09a549f2ac7495eb00f2ce7732a",
       "reason": "Exercise artwork reassembly/cache isolation and local IPC contracts instead of absent placeholder tests."
+    },
+    {
+      "destination": "gateway/tests/VideoBufferOwnershipTest.cpp",
+      "sha256": "0f34ee6e4639a7cc4fefbdb42ff573ac9a78bbdf112b66885bcdc46ea52d6b69",
+      "note": "Production bridge allocation/lifetime contract using the frozen libdatachannel Message move constructor; no network or product execution."
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"

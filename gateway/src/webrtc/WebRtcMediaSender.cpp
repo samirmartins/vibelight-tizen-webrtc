@@ -3,6 +3,7 @@
 
 #include <stdexcept>
 #include <utility>
+#include <type_traits>
 
 #include <rtc/rtc.hpp>
 
@@ -38,15 +39,14 @@ WebRtcMediaSender::WebRtcMediaSender(std::shared_ptr<rtc::Track> videoTrack,
 }
 
 void WebRtcMediaSender::sendVideoAccessUnit(VideoCodec codec,
-                                            std::span<const std::uint8_t> accessUnit,
+                                            VideoAccessUnit accessUnit,
                                             std::uint32_t rtpTimestamp)
 {
     if (codec != videoCodec_) {
         throw std::invalid_argument("Video access unit codec does not match the WebRTC track");
     }
-    videoTrack_->sendFrame(reinterpret_cast<const rtc::byte*>(accessUnit.data()),
-                           accessUnit.size(),
-                           rtc::FrameInfo(rtpTimestamp));
+    static_assert(std::is_same_v<VideoAccessUnit, rtc::binary>);
+    videoTrack_->sendFrame(std::move(accessUnit), rtc::FrameInfo(rtpTimestamp));
 }
 
 std::shared_ptr<rtc::RtpPacketizer> makeVideoRtpPacketizer(

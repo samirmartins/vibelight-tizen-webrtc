@@ -38,7 +38,7 @@ target_link_libraries(vg_input PUBLIC vg_core moonlight-common-c)
 if(BUILD_TESTING)
     foreach(name IN ITEMS MediaFormats CorePolicies SessionRecovery HostIdentity TvPairing
             DiagnosticsOff GatewayLifecycle GatewayProtocol MoonlightMediaBridge MoonlightInputBridgeV2
-            ConfigurationRejection ConfigurationParity ControllerTuning Av1SequenceHeader GatewayServices)
+            ConfigurationRejection ConfigurationParity ControllerTuning Av1SequenceHeader GatewayServices VideoBufferOwnership)
         add_executable(${name}Test tests/${name}Test.cpp)
         target_link_libraries(${name}Test PRIVATE vg_core vg_media vg_input)
         add_test(NAME ${name} COMMAND ${name}Test)
@@ -48,6 +48,8 @@ endif()
 
 if(BUILD_TESTING)
     target_include_directories(CorePoliciesTest PRIVATE third_party/libdatachannel/include)
+    target_include_directories(VideoBufferOwnershipTest PRIVATE third_party/libdatachannel/include)
+    target_compile_definitions(VideoBufferOwnershipTest PRIVATE RTC_STATIC)
     set(protocol_configuration_sources
         src/moonlight/control/MoonlightStreamConfiguration.cpp
         src/moonlight/control/SunshineLaunchQuery.cpp)

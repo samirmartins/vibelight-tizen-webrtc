@@ -1075,8 +1075,9 @@ private:
                         + static_cast<std::uint32_t>(
                             (videoFramesSent * VideoRtpClockRate)
                             / static_cast<std::uint64_t>(VideoFrameRate));
-                    session.mediaSender->sendVideoAccessUnit(
-                        gateway::VideoCodec::H264, accessUnit, rtpTimestamp);
+                    const auto* frameBegin = reinterpret_cast<const std::byte*>(accessUnit.data());
+                    session.mediaSender->sendVideoAccessUnit(gateway::VideoCodec::H264,
+                        gateway::VideoAccessUnit(frameBegin, frameBegin + accessUnit.size()), rtpTimestamp);
 
                     ++videoFramesSent;
                     videoBytesSent += accessUnit.size();
