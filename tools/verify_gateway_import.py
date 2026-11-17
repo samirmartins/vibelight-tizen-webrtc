@@ -31,10 +31,13 @@ def main():
         for origin in row.get('derived_from', []):
             assert origin['sha256'] == snapshot['files'][origin['source']]['sha256'], origin['source']
     vendors = [name for name in snapshot['files'] if name.startswith('gateway/third_party/')]
-    assert all(name in destinations and name not in adaptations for name in vendors)
+    # One reviewed local audio adaptation; all other frozen vendor sources stay exact.
+    vendor_adaptations = {'gateway/third_party/moonlight-common-c/src/AudioStream.c'}
+    assert vendor_adaptations.issubset(adaptations)
+    assert all(name in destinations and (name not in adaptations or name in vendor_adaptations) for name in vendors)
     assert 'Version 3, 29 June 2007' in (ROOT / 'gateway/LICENSE').read_text()
     print(f'PASS provenance: {len(destinations)} imported files, {len(adaptations)} recorded adaptations, '
-          f'{len(vendors)} vendor files unchanged; no product/host/TV validation implied.')
+          f'{len(vendors)-len(vendor_adaptations)} vendor files unchanged, {len(vendor_adaptations)} reviewed vendor adaptation; no product/host/TV validation implied.')
 
 
 if __name__ == '__main__':

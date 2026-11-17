@@ -500,6 +500,9 @@ int main()
                 "HDR DECODE_UNIT diagnostics were not propagated");
         require(std::ranges::find(logs, "HEVC bit depth: 10") != logs.end(),
                 "Verified HEVC bit depth diagnostic was not logged");
+        require(std::ranges::any_of(logs, [](const std::string& text) {
+                    return text.find("encoded colors unverified") != std::string::npos;
+                }), "HEVC host color flags were presented as verified encoded color metadata");
         hdrCallbacks->stop();
         hdrCallbacks->cleanup();
 

@@ -1459,8 +1459,8 @@
     },
     {
       "destination": "client/gateway/src/session-controller.mjs",
-      "reason": "Retain host-stop confirmation ownership after media closure; success releases resources, failures keep healthy media or show a cancellable failed-stop panel; generation guards prevent late results affecting another play.",
-      "sha256": "cc68e952bd7810f6442be6ccd1afeb698690d8e0943f1b285a15d4ccc344f6f9"
+      "reason": "Retain host-stop confirmation ownership after media closure; success releases resources, failures keep healthy media or show a cancellable failed-stop panel; generation guards prevent late results affecting another play. Preserve menu-owned refresh samples across session construction and leave restart ownership to menus.",
+      "sha256": "3c3c7440ca0e2f32351ecedab6ef4620ae9929bb25af3d4c3c7bff67db154907"
     },
     {
       "destination": "client/gateway/src/trust-store.mjs",
@@ -1474,8 +1474,8 @@
     },
     {
       "destination": "client/gateway/tests/client.test.mjs",
-      "reason": "Actual terminal host-stop acknowledgement consumer; socket send alone no longer fulfills the fake contract. Verify one native A/V stream regardless of audio/video track delivery order.",
-      "sha256": "1f1d9334f6c1981bdb1b0d74644885f9faf25c922ff49e53d32a8859e39f627d"
+      "reason": "Actual terminal host-stop acknowledgement consumer; socket send alone no longer fulfills the fake contract. Verify one native A/V stream regardless of audio/video track delivery order. Verify that injected menu refresh samplers are not restarted by session cleanup.",
+      "sha256": "831f33a28d57d086a366defdd3be2bffb15182bf8bb7798c2be7cbe7ebaaf460"
     },
     {
       "destination": "client/gateway/tests/gameplay.test.mjs",
@@ -1509,8 +1509,8 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
-      "reason": "Validate AV1 Main10 from the sequence header and stop forwarding frames after HDR validation fails. Preserve missing Opus intervals in the RTP timeline without synthesizing encoded audio. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes.",
-      "sha256": "8e3f28b0fd54df1441c625d20daf8bc3447642ddaac0a7ab7f2b9a2a480447e1"
+      "reason": "Validate AV1 Main10 from the sequence header and stop forwarding frames after HDR validation fails. Preserve missing Opus intervals in the RTP timeline without synthesizing encoded audio. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Separate verified Main10 format from host-reported colors, qualify absent HEVC/AV1 metadata, and report AV1 HDR10/range conflicts without changing encoded passthrough or acceptance.",
+      "sha256": "0111c7cd3c47894a75f6617ccd416cb4b9e5a3ca6adb4fee5fa0243458e43685"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1584,8 +1584,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
-      "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF. Verify audio loss timing, unchanged payloads and lifecycle with diagnostics on/off for stereo and surround. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes.",
-      "sha256": "4a3dd2e261162d178caa4ea76e33e48fdfb29062ddab67c6a0bd5ffe86ef5464"
+      "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF. Verify audio loss timing, unchanged payloads and lifecycle with diagnostics on/off for stereo and surround. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Require HEVC to qualify encoded colors as unverified rather than trusting host flags.",
+      "sha256": "1f2a863a98e49d0bc4bb2da5a82814f1117c12598c5472c3b77377f74d642001"
     },
     {
       "destination": "gateway/vcpkg.json",
@@ -1674,13 +1674,18 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
-      "sha256": "e4bc49463ad89fa1ad67a87429acf1ac8e7457d170767f58357a9d8142989145",
-      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+      "sha256": "48c0f72da9f2b5b79ac139d9d8e15d7ad00a209df6e9ba2f8ae60e30ed657bbd",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Store the initial video-thread color verification result without gameplay diagnostics collection."
     },
     {
       "destination": "gateway/tests/DiagnosticsOffTest.cpp",
       "sha256": "9507f36b9d37afd1e7624ad175f59432f5fcb0ab746b812f967d7d0cccc5fc0c",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+    },
+    {
+      "destination": "gateway/third_party/moonlight-common-c/src/AudioStream.c",
+      "reason": "Preserve ordered audio sample intervals across LBQ overflow using producer delivery indices and decoder-thread loss callbacks; report decryption failures as one lost interval. Queue bounds, direct submission and encoded payloads stay unchanged.",
+      "sha256": "103c6d6b85c12d7888c28d035ad1136ee1bebc6c2f8293d93dcf12d8bc101716"
     }
   ],
   "local_files": [
@@ -1724,7 +1729,7 @@
     },
     {
       "destination": "client/gateway/tests/display-refresh.test.mjs",
-      "sha256": "35a455109f0e336ca60042484c7907f0e368f5d34fa3f5aa6b7494464b93f65a",
+      "sha256": "203aa8f64d7c64fe9b717315c94bb75362344fc41ade89d55591f2bcbe075d4a",
       "note": "Cadence sampling, snapping, mixed-rate rejection, deadline, bounds and dispose cancellation."
     },
     {
@@ -1743,13 +1748,13 @@
     },
     {
       "destination": "gateway/src/media/Av1SequenceHeader.cpp",
-      "sha256": "3074497a057e8348594a19952fce7753d82f5331fc8a1db1cfd98e13e5147d4b",
+      "sha256": "d6c3f207ff5d277b9b5463bbafb4963c2af6fc96970f205c5fefd043914d21cb",
       "note": "OBU sequence-header parsing through the public dav1d parser; no decoder context or pixel buffers.",
       "reference_source": "wasm/wasmplayer.cpp"
     },
     {
       "destination": "gateway/src/media/Av1SequenceHeader.h",
-      "sha256": "f6edab8df2f5ec5d50d198ed79ec83d310afcf891bc7e37593a0c0918d420729",
+      "sha256": "3920da29a5d907beab1e8a2f03f0d4edc9da4cb92e1178f728c4070adec3413c",
       "note": "AV1 Main10 4:2:0 predicate used by the HDR validator.",
       "reference_source": "wasm/wasmplayer.cpp"
     },
@@ -1805,7 +1810,7 @@
     },
     {
       "destination": "gateway/tests/fixtures/README.md",
-      "sha256": "aa757aeca00f8da93a648bfbeb836f0c02c2293a107d06eb326f7a99575d8296",
+      "sha256": "f50593d077cf99cdd9e830fb22ba1a317445ce27539c29f6ce0c78aead70b645",
       "note": "Regeneration command and provenance for the AV1 fixtures."
     },
     {
@@ -1826,7 +1831,7 @@
     },
     {
       "destination": "tools/verify_gateway_import.py",
-      "sha256": "7f3b876119291da9e3c05075cb5c819a45e4a96d4baee72a41a9571a7f6a5b40",
+      "sha256": "56108ba102bf4735b055a142b5b2134e16703a709d49910fbab4ed4d0f90e9dc",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
@@ -1984,7 +1989,7 @@
     },
     {
       "destination": "client/gateway/ui/game-screen.mjs",
-      "sha256": "46f0dee134c2e39edda0d65636eb17241a263191f570a1b2aee41c0e2ef17795",
+      "sha256": "0c2e43e221e9e9f75a0e97fc4cd44472fd288716497390696d87aa86f3308b7e",
       "note": "Record successful play once per logical session, preserve PC client identity, and reuse the localized cancellable panel after a failed host stop with media lost."
     },
     {
@@ -2004,7 +2009,7 @@
     },
     {
       "destination": "client/gateway/ui/library-screen.mjs",
-      "sha256": "f67f18fa0f3bb13df9d1f24bd68a394eec4d09a89f912de3c19c390ca5bcbd76",
+      "sha256": "5f6e61e81dced0f3eddd12bb9491f5c3f373ad460930389ea8b502d3a2b8a35a",
       "note": "Canonical library UI consuming GatewayClient protocol envelopes through response.apps; retain validated store, cache, favorites, focus and Play/Resume behavior."
     },
     {
@@ -2074,7 +2079,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "2fd58ae2fd18f7132d2c44e8b9ab487bb120107c7209b4436c6348ac0e7cfd16"
+      "sha256": "15e0605bb03481e60ecdef860ebe40681fb31f202869524c009fcb9540e9cb72"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",
@@ -2247,7 +2252,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "db5c41caa4c59d7336a689270df5c5ed13b26ea41decd415634b2e38261fc161",
+      "sha256": "bf041a76bb230583c50f1d638ccf1ec9f2b6ad860d79e3911df779990a8fb1da",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references"
     },
     {
@@ -2274,6 +2279,46 @@
       "destination": "gateway/tests/ForwardingBackpressureTest.cpp",
       "sha256": "32f8538fcf638b9853d0325a9b8a7884034e736475aaed3f2ff13727de4beb14",
       "note": "Real Moonlight LBQ plus production media bridge with a controlled blocking sender; not a live RTP queue or throughput measurement. No product instrumentation."
+    },
+    {
+      "destination": "gateway/tests/AudioLocalLossTest.cpp",
+      "sha256": "189915cf417d318ef2064154091c9a0a9d13f4de139c63221abca0736146771e",
+      "note": "Actual audio queue/decode loss timing, healthy delivery, reset, all negotiated channel layouts and controlled producer/decoder overlap."
+    },
+    {
+      "destination": "gateway/tests/AudioStreamHarness.c",
+      "sha256": "3efa771f66b82bc082f3e89e4a49b508bc2cd7712450e0035d31652d7b83c0d0",
+      "note": "Test-only inclusion of the production Moonlight audio source; inject crypto outcomes without sockets or host operation."
+    },
+    {
+      "destination": "gateway/tests/HdrColorValidationTest.cpp",
+      "sha256": "e01b79284a8f869e9f8ccc300d1336dd1d10288a040de70fd0e5bbf4b4abc8a0",
+      "note": "Production HDR bridge acceptance, explicit AV1 color/range status and unchanged encoded passthrough."
+    },
+    {
+      "destination": "gateway/tests/fixtures/av1-hdr10-full.obu",
+      "sha256": "a5a8f82c44d236a3c92820dcc9cac06229b5c8c424928df59048cc848a5e1ff3",
+      "note": "Artificial AV1 Main10 sequence header with BT.2020/PQ/non-constant matrix, full range."
+    },
+    {
+      "destination": "gateway/tests/fixtures/av1-hdr10-limited.obu",
+      "sha256": "8f3834d6b5074789f08e80053d9259619a76531c2ae1eeb45ec7867c0bc6b9db",
+      "note": "Artificial AV1 Main10 sequence header with BT.2020/PQ/non-constant matrix, limited range."
+    },
+    {
+      "destination": "gateway/tests/fixtures/av1-main10-bt709.obu",
+      "sha256": "d4f4cfedb1a7c6aa29981f67f88d8220a09b72a8a94cd8b02893263bb71b2c13",
+      "note": "Artificial AV1 Main10 sequence header with BT.709 color declarations."
+    },
+    {
+      "destination": "client/gateway/tests/menu-background.test.mjs",
+      "sha256": "e3674ba79a0e8100d13582e7938bb8fe9892cfd6daef5b0ab73ca525d3153732",
+      "note": "Menu-owned refresh and cover lifecycle tests added by pre-candidate batch one."
+    },
+    {
+      "destination": "test/menu-background.fixture.html",
+      "sha256": "b3b28a9e387f009850653e189261b8b5060a9ef7a940ac2822421360453049b4",
+      "note": "Actual shell/session lifecycle consumer from pre-candidate batch one."
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"

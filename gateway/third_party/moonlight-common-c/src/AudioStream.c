@@ -14,6 +14,11 @@ static uint32_t avRiKeyId;
 
 static unsigned short lastSeq;
 
+// Local adaptation: ordered delivery indices preserve intervals flushed by the LBQ.
+// The receive thread owns queuedAudioPackets; only the decoder owns decodedAudioPackets.
+static uint64_t queuedAudioPackets;
+static uint64_t decodedAudioPackets;
+
 static bool pingThreadStarted;
 static bool receivedDataFromPeer;
 static uint64_t firstReceiveTime;
@@ -28,6 +33,7 @@ static uint8_t opusHeaderByte;
 typedef struct _QUEUE_AUDIO_PACKET_HEADER {
     LINKED_BLOCKING_QUEUE_ENTRY lentry;
     int size;
+    uint64_t deliveryIndex;
 } QUEUED_AUDIO_PACKET_HEADER, *PQUEUED_AUDIO_PACKET_HEADER;
 
 typedef struct _QUEUED_AUDIO_PACKET {
@@ -69,6 +75,8 @@ int initializeAudioStream(void) {
     LbqInitializeLinkedBlockingQueue(&packetQueue, 30);
     RtpaInitializeQueue(&rtpAudioQueue);
     lastSeq = 0;
+    queuedAudioPackets = 0;
+    decodedAudioPackets = 0;
     receivedDataFromPeer = false;
     pingThreadStarted = false;
     firstReceiveTime = 0;
@@ -142,6 +150,9 @@ void destroyAudioStream(void) {
 static bool queuePacketToLbq(PQUEUED_AUDIO_PACKET* packet) {
     int err;
 
+    // Assign once, including placeholders, before an overflow can discard older entries.
+    (*packet)->header.deliveryIndex = queuedAudioPackets++;
+
     do {
         err = LbqOfferQueueItem(&packetQueue, *packet, &(*packet)->header.lentry);
         if (err == LBQ_SUCCESS) {
@@ -160,6 +171,15 @@ static bool queuePacketToLbq(PQUEUED_AUDIO_PACKET* packet) {
 }
 
 static void decodeInputData(PQUEUED_AUDIO_PACKET packet) {
+    if ((AudioCallbacks.capabilities & CAPABILITY_DIRECT_SUBMIT) == 0) {
+        // Never notify from the producer: a decoder callback may still be in flight.
+        while (decodedAudioPackets != packet->header.deliveryIndex) {
+            AudioCallbacks.decodeAndPlaySample(NULL, 0);
+            decodedAudioPackets++;
+        }
+        decodedAudioPackets++;
+    }
+
     // If the packet size is zero, this is a placeholder for a missing
     // packet. Trigger packet loss concealment logic in libopus by
     // invoking the decoder with a NULL buffer.
@@ -196,6 +216,7 @@ static void decodeInputData(PQUEUED_AUDIO_PACKET packet) {
                                (unsigned char*)(rtp + 1), dataLength,
                                decryptedOpusData, &dataLength)) {
             Limelog("Failed to decrypt audio packet (sequence number: %u)\n", rtp->sequenceNumber);
+            AudioCallbacks.decodeAndPlaySample(NULL, 0);
             LC_ASSERT_VT(false);
             return;
         }

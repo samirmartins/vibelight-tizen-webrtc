@@ -276,6 +276,7 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
                 if (const auto header = parseAv1SequenceHeader(headerBytes)) {
                     bitDepthLuma_.store(header->bitDepth); bitDepthChroma_.store(header->bitDepth);
                     chromaFormatIdc_.store(header->chromaFormatIdc);
+                    hdrColorMatches_ = header->hdr10ColorMatches(settings_.fullRange);
                     if (!header->isMain10_420()) failHdrValidation("HDR AV1 sequence is not Main 10-bit 4:2:0");
                     else main10Verified_.store(true, std::memory_order_release);
                 }
@@ -305,7 +306,12 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
             && observedRec2020_.load(std::memory_order_acquire)
             && main10Verified_.load(std::memory_order_acquire)
             && !hdrValidationComplete_.exchange(true, std::memory_order_acq_rel)) {
-            log("Moonlight HDR validation passed: Main10 4:2:0, hdrActive=true, Rec.2020");
+            if (logger_) {
+                const char* color = !hdrColorMatches_ ? "encoded colors unverified"
+                    : *hdrColorMatches_ ? "HDR10 color metadata matches requested range"
+                    : "HDR10 color metadata conflicts with requested settings; passthrough preserved";
+                log(std::string("Moonlight HDR format validation passed: Main10 4:2:0; host reports HDR/Rec.2020; ") + color);
+            }
         }
 
         std::chrono::steady_clock::time_point deadline;

@@ -93,6 +93,14 @@ VIBELIGHT_PROTOCOL_PROBE="$(realpath ../local-data/build/native-tests/bin/Protoc
 
 The native CMake graph requires OpenSSL and dav1d development packages and registers
 all maintained portable suites, including artwork/cache/IPC and configuration parity.
+`AudioLocalLoss` includes the production Moonlight audio source and uses its actual
+LBQ/decode path with a test-only crypto result injector. It checks overflow ordering,
+missing intervals, teardown and byte preservation; it does not exercise UDP/FEC or
+certify real cryptography/throughput. The only vendor adaptation is the recorded
+`AudioStream.c` loss-accounting change; original source hashes and all other vendor
+files remain verified. `HdrColorValidation` uses explicit AV1 CICP/range fixtures
+through dav1d. HEVC's existing parser verifies Main10 format, not encoded color VUI;
+unknown/conflicting colors do not rewrite or reject previously compatible video.
 Forwarding backpressure checks combine the actual Moonlight queue primitive with
 the production media bridge and a deliberately blocked test sender. They verify
 FIFO/drain/shutdown, encoded bytes and audio gaps at the current queue bounds;

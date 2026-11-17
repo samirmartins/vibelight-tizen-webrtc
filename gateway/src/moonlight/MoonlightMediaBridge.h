@@ -109,6 +109,8 @@ private:
     std::atomic<bool> observedHdrActive_ = false;
     std::atomic<bool> observedRec2020_ = false;
     std::atomic<bool> main10Verified_ = false;
+    // Header inspection is owned by the video forwarding thread; absent is unverified.
+    std::optional<bool> hdrColorMatches_;
     std::atomic<bool> hdrValidationComplete_ = false;
     std::atomic<bool> hdrValidationFailed_ = false;
     std::atomic<int> bitDepthLuma_ = 0;
