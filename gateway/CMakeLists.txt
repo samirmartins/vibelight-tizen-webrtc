@@ -38,7 +38,7 @@ target_link_libraries(vg_input PUBLIC vg_core moonlight-common-c)
 if(BUILD_TESTING)
     foreach(name IN ITEMS MediaFormats CorePolicies SessionRecovery HostIdentity TvPairing
             DiagnosticsOff GatewayLifecycle GatewayProtocol MoonlightMediaBridge MoonlightInputBridgeV2
-            ConfigurationRejection ConfigurationParity ControllerTuning Av1SequenceHeader GatewayServices VideoBufferOwnership)
+            ConfigurationRejection ConfigurationParity ControllerTuning Av1SequenceHeader GatewayServices VideoBufferOwnership ForwardingBackpressure)
         add_executable(${name}Test tests/${name}Test.cpp)
         target_link_libraries(${name}Test PRIVATE vg_core vg_media vg_input)
         add_test(NAME ${name} COMMAND ${name}Test)

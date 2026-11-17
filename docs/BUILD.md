@@ -93,6 +93,10 @@ VIBELIGHT_PROTOCOL_PROBE="$(realpath ../local-data/build/native-tests/bin/Protoc
 
 The native CMake graph requires OpenSSL and dav1d development packages and registers
 all maintained portable suites, including artwork/cache/IPC and configuration parity.
+Forwarding backpressure checks combine the actual Moonlight queue primitive with
+the production media bridge and a deliberately blocked test sender. They verify
+FIFO/drain/shutdown, encoded bytes and audio gaps at the current queue bounds;
+they do not operate the live RTP queues, measure the network/TV or certify throughput.
 For actual NACK retention/recovery tests on the portable build, also configure with
 `-DVIBELIGHT_RTC_TEST_SOURCES=/path/to/workspace/local-data/dependencies/windows-cache/windows-sources`.
 This reuses four unmodified libdatachannel source files from the verified offline

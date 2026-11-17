@@ -98,7 +98,7 @@ class WindowsBuild(unittest.TestCase):
     def test_windows_testing_graph_configures_without_missing_sources(self):
         for _, targets in self.configure(testing=True):
             for name in ['GatewayServicesTest', 'ConfigurationParityTest',
-                         'MoonlightMediaBridgeTest', 'WebRtcMediaSenderTest', 'VideoRetransmissionTest', 'ProtocolBridgeProbe']:
+                         'MoonlightMediaBridgeTest', 'ForwardingBackpressureTest', 'WebRtcMediaSenderTest', 'VideoRetransmissionTest', 'ProtocolBridgeProbe']:
                 self.assertIn(name, targets)
                 self.assertEqual(targets[name]['type'], 'EXECUTABLE')
 

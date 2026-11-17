@@ -2068,7 +2068,7 @@
     },
     {
       "destination": "test/windows-build.test.py",
-      "sha256": "fe1dcecaeebdb05449f623e53576afb978d02884c598c09ee03b6e5dc0bade07",
+      "sha256": "8b8a7ccf801cb513f2572626ead5c4c87bab15db011a610df8dc27ecf44b096e",
       "note": "Nine configure-only consumers: actual CMake File API with sentinel compilers/synthetic packages, target/standard/static libs/output paths/host OFF, Bash arguments/error propagation and static PowerShell contract. Include BUILD_TESTING=ON configuration without launching or compiling the gateway."
     },
     {
@@ -2247,7 +2247,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "0a8d3ea05e265be8d8adc81e1e5f95af116457a624e82119eaccf52369b18416",
+      "sha256": "db5c41caa4c59d7336a689270df5c5ed13b26ea41decd415634b2e38261fc161",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references"
     },
     {
@@ -2269,6 +2269,11 @@
       "destination": "gateway/tests/VideoRetransmissionTest.cpp",
       "sha256": "08f76f6690c7f053321900451052f83d61062c41434fce82b9e98bcf009ba5bb",
       "note": "Exercise actual pinned NACK storage/recovery, sequence wrap, compound feedback and bounded teardown without a network or decoder."
+    },
+    {
+      "destination": "gateway/tests/ForwardingBackpressureTest.cpp",
+      "sha256": "32f8538fcf638b9853d0325a9b8a7884034e736475aaed3f2ff13727de4beb14",
+      "note": "Real Moonlight LBQ plus production media bridge with a controlled blocking sender; not a live RTP queue or throughput measurement. No product instrumentation."
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"
