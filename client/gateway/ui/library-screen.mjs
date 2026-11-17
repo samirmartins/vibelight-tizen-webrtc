@@ -9,7 +9,7 @@ export class LibraryScreen {
     this.openState=false;this.focusId=null;this.zone='cards';this.actionIndex=0;
     this.actionIds=['libraryAll','libraryFavorites','libraryRecent','libraryRefresh','libraryWake','libraryPlay','libraryFavorite'];
     this.store=new LibraryStore(storage);this.filter='all';this.record=null;this.client=null;
-    this.selected=null;this.urls=new Map();this.epoch=0;this.listeners=[];
+    this.selected=null;this.urls=new Map();this.epoch=0;this.coverEpoch=0;this.coversPaused=false;this.listeners=[];
   }
   el(id){return this.document.getElementById(id);}
   bind(target,type,handler){
@@ -32,7 +32,7 @@ export class LibraryScreen {
     if(!entry)return false;
     this.mount();
     this.closeClient();
-    this.entry=entry;this.filter='all';this.selected=null;this.zone='cards';this.actionIndex=0;
+    this.coversPaused=false;this.entry=entry;this.filter='all';this.selected=null;this.zone='cards';this.actionIndex=0;
     this.openState=true;
     this.el('host-grid').style.display='none';
     this.el('console-panel').style.display='';
@@ -49,7 +49,7 @@ export class LibraryScreen {
     return true;
   }
   refresh(epoch=this.epoch){
-    if(!this.client)return Promise.resolve(false);
+    if(!this.client||this.coversPaused)return Promise.resolve(false);
     this.status('Refreshing library…');
     return Promise.resolve(this.client.listApps()).then(response=>{
       if(epoch!==this.epoch)return false;
@@ -186,17 +186,27 @@ export class LibraryScreen {
     if(image)image.src=url;
     return true;
   }
+  pauseCovers(){
+    if(this.coversPaused)return;
+    // Invalidate late catalog/cover work without closing the shared stream socket.
+    this.coversPaused=true;++this.epoch;++this.coverEpoch;
+    this.client?.cancelArtwork?.();
+  }
+  resumeCovers(){this.coversPaused=false;}
   loadCovers(epoch){
-    if(!this.client?.artwork||!this.cache)return;
+    if(this.coversPaused||epoch!==this.epoch||!this.client?.artwork||!this.cache)return;
+    const client=this.client,generation=++this.coverEpoch;
+    client.cancelArtwork?.();
+    const active=()=>!this.coversPaused&&epoch===this.epoch&&generation===this.coverEpoch&&client===this.client;
     const apps=this.items().slice();
     const next=()=>{
-      if(epoch!==this.epoch||!apps.length)return;
+      if(!active()||!apps.length)return;
       const app=apps.shift(),key=this.coverKey(app.id);
       Promise.resolve(this.cache.get(key)).then(cached=>{
-        if(epoch!==this.epoch)return false;
+        if(!active())return false;
         if(cached instanceof Blob){this.showCover(app.id,cached);return null;}
-        return Promise.resolve(this.client.artwork(app.id)).then(message=>{
-          if(epoch!==this.epoch)return;
+        return Promise.resolve(client.artwork(app.id)).then(message=>{
+          if(!active())return;
           const blob=artworkBlob(message);if(!blob)return;
           this.showCover(app.id,blob);
           Promise.resolve(this.cache.put(key,blob)).catch(()=>{});
@@ -206,6 +216,7 @@ export class LibraryScreen {
     next();next();
   }
   closeClient(){
+    ++this.epoch;++this.coverEpoch;
     this.onLeave();
     try{this.client?.close?.();}catch(_){/* Local teardown only. */}
     this.client=null;

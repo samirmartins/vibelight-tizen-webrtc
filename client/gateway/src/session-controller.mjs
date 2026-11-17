@@ -4,8 +4,10 @@ import {DisplayRefresh} from './display-refresh.mjs';
 export class SessionController {
   constructor(gateway,media,input,onState=()=>{},clock=globalThis,refresh=null,{reconnect=null,canRecover=()=>true}={}) {
     this.gateway=gateway;this.media=media;this.input=input;this.onState=onState;
+    // An injected menu sampler already contains samples; do not restart it here.
+    this.ownsRefresh=refresh===null;
     this.refresh=refresh??new DisplayRefresh();
-    this.refresh.start?.();
+    if(this.ownsRefresh)this.refresh.start?.();
     this.state='idle';this.generation=0;this.sessionId=0;this.appId=null;this.offerReceived=false;this.ice=[];
     this.disposed=false;this.hostStreaming=false;this.playbackReady=false;this.ending=false;
     this.connection=null;this.onConnectionStatus=()=>{};
@@ -166,7 +168,7 @@ export class SessionController {
     this.clearRecoveryTimers();this.recovering=false;this.recoveryRun=null;this.recoveryPhase=null;this.everStreaming=false;
     this.input.stop();this.media.close();this.sessionId=0;
     this.offerReceived=false;this.hostStreaming=false;this.playbackReady=false;this.ice.length=0;this.setState('idle');
-    if(!this.disposed)this.refresh?.start?.();}
+    if(!this.disposed&&this.ownsRefresh)this.refresh?.start?.();}
   isPending(){return this.recovering||this.state==='starting'||this.state==='stopping'||this.ending;}
   isEndingHostGame(){return this.ending;}
   endHostGame(){

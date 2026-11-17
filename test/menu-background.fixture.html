@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Menu background lifecycle fixture</title></head>
+<body><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const checks=[],wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function verify(value,message){if(!value)throw new Error(message);checks.push(message);}
+async function until(predicate,message){for(let i=0;i<150;i++){if(predicate())return;await wait(20);}throw new Error(message);}
+(async()=>{
+ let result;
+ try{
+  const frame=document.getElementById('ui');await new Promise(resolve=>frame.onload=resolve);
+  const w=frame.contentWindow,d=frame.contentDocument;await until(()=>w.__vibelightShell,'Shell boot timeout');
+  const shell=w.__vibelightShell,el=id=>d.getElementById(id);
+  const listeners=new Set(),artwork=[],pending=[],starts=[];let closes=0,lists=0,running=false,painted=0,writes=0;
+  const catalog=()=>Array.from({length:6},(_,i)=>({id:String(i+1),title:'Game '+(i+1),running:running&&i===1}));
+  const gateway={ready:true,connect:async()=>{},subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);},
+    listApps:async()=>{lists++;return {apps:catalog()};},send:async()=>{},
+    artwork(id){artwork.push(id);return new Promise((resolve,reject)=>pending.push({resolve,reject}));},
+    cancelArtwork(){for(const task of pending.splice(0))task.reject(new Error('Cancelled'));},
+    start:async(app,settings)=>starts.push({app,settings}),disconnectStream:async()=>{},
+    close(){closes++;this.ready=false;}};
+  shell.library.clientFactory=()=>gateway;
+  const cached=new w.Blob(['retained cover']);
+  shell.library.cache={get:async key=>key.endsWith(':1')?cached:null,put:async()=>{writes++;}};
+  const paint=shell.library.showCover.bind(shell.library);
+  shell.library.showCover=(id,blob)=>{painted++;return paint(id,blob);};
+  const input={attach(){},prepare(){},start(){},stop(){},suppress(){}};
+  shell.game.factories={input:()=>input,media:()=>({prepare(){},close(){}})};
+  shell.library.open({host:'192.0.2.10',port:8000,fingerprint:'a'.repeat(64)});
+  await until(()=>artwork.length===2&&painted===1,'Initial artwork loading timeout');
+  const retainedUrl=shell.library.urls.get('1');
+  shell.library.store.favorite(shell.library.record,'1');
+  await until(()=>shell.game.refresh?.samples.length>=35||shell.game.refresh?.x100>0,'No menu refresh samples');
+  const measured=shell.game.refresh.rateX100(60),before=artwork.length,beforePaint=painted;
+  shell.library.select('1');el('libraryPlay').click();await wait(50);
+  verify(starts.length===1,'Play reaches the real session controller');
+  verify(starts[0].settings.refreshRateX100===measured,'Menu estimate survives real session construction');
+  verify(shell.game.refresh.samples.length>=30,'Menu sampling preceded Play');
+  verify(shell.game.refresh.handle===0,'Refresh callback stops before session startup');
+  verify(shell.library.coversPaused&&pending.length===0,'Play cancels pending artwork');
+  verify(artwork.length===before&&painted===beforePaint&&writes===0,'Cancelled artwork cannot restart, paint or persist');
+  verify(shell.library.client===gateway&&gateway.ready&&closes===0,'The shared streaming connection stays open');
+  verify(shell.library.urls.get('1')===retainedUrl,'Already loaded artwork stays available');
+  for(const fn of listeners)fn({type:'session-status',state:'streaming',sessionId:1});shell.game.session.media.onReady();
+  await wait(80);verify(shell.game.inGame&&shell.game.refresh.handle===0,'Gameplay has no refresh sampler');
+  verify(artwork.length===before&&painted===beforePaint,'Artwork remains suspended throughout gameplay');
+  const listsBeforeExit=lists;shell.game.exit();await wait(80);
+  verify(!shell.library.coversPaused&&lists===listsBeforeExit+1,'Exit resumes the library with one catalog refresh');
+  verify(artwork.length>before&&painted>beforePaint,'Cached and uncached artwork resume after exit');
+  verify(shell.library.record.favorites.includes('1')&&shell.library.record.focus==='1','Favorite and focus survive pause and resume');
+  verify(shell.library.record.recent[0]==='1','Successful playback remains in Recent');
+  verify(shell.game.refresh.handle!==0,'Returning to menus restarts bounded refresh sampling');
+  el('libraryPlay').click();await wait(30);shell.game.session.media.onFailure('Synthetic startup failure');await wait(30);
+  verify(shell.library.coversPaused&&shell.game.refresh.handle===0,'Failed startup stays suspended while the failure panel is open');
+  el('streamStartupCancel').click();await wait(50);
+  verify(!shell.game.session&&!shell.library.coversPaused,'Cancel after a failure restores library loading');
+  running=true;await shell.library.refresh();shell.library.select('1');el('libraryPlay').click();await wait(30);
+  verify(el('quitAppDialog').open&&!shell.library.coversPaused,'Switch confirmation does not suspend the library before acceptance');
+  el('cancelQuitApp').click();verify(!shell.game.session&&!shell.library.coversPaused,'Cancelling a switch keeps normal menu behavior');
+  shell.library.back();const afterClose=artwork.length,afterClosePaint=painted;await wait(50);
+  verify(artwork.length===afterClose&&painted===afterClosePaint,'Leaving the library invalidates pending artwork callbacks');
+  shell.game.destroy();verify(shell.game.refresh.handle===0,'Destroy releases the menu sampler');
+  result={status:'PASS',code:'MENU_BACKGROUND_LIFECYCLE_OK',checks};
+ }catch(error){result={status:'FAIL',code:'MENU_BACKGROUND_LIFECYCLE',message:String(error.stack||error),checks};}
+ await fetch('/result',{method:'POST',body:JSON.stringify(result)});
+})();
+</script></body></html>

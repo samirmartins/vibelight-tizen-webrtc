@@ -1,6 +1,7 @@
 // Play/Resume on the canonical page: session, native video, input channels and
 // the stream menu. Media/input/session factories are injectable for tests.
 import {SessionController} from '../src/session-controller.mjs';
+import {DisplayRefresh} from '../src/display-refresh.mjs';
 import {WebRtcMedia} from '../src/webrtc-media.mjs';
 import {GameplayInput} from '../src/gameplay-input.mjs';
 import {ControllerMapping} from '../src/controller-mapping.mjs';
@@ -17,6 +18,8 @@ export class GameScreen {
     this.inGame=false;this.session=null;this.input=null;this.overlay=null;this.menu=null;
     this.startupFailed=false;
     this.recoveryUi=false;
+    this.refresh=new DisplayRefresh({raf:scope.requestAnimationFrame?.bind(scope),cancel:scope.cancelAnimationFrame?.bind(scope)});
+    if(!document.hidden)this.refresh.start();
     this.startup=new StreamStartup({document,scope,i18n:scope.MenuI18n,onCancel:()=>this.cancelStartup()});
   }
   el(id){return this.document.getElementById(id);}
@@ -44,6 +47,7 @@ export class GameScreen {
     const title=typeof app==='string'?'':app?.title??'';
     if(this.inGame||this.session||!this.gateway?.ready||!appId)return false;
     const gateway=this.gateway;this.played=()=>this.onPlayed(appId,gateway);
+    this.refresh.stop();
     this.onStart();
     this.init();
     const settings=this.preferences.load();
@@ -52,7 +56,7 @@ export class GameScreen {
     this.startup.begin();
     const media=(this.factories.media??((v,gw)=>new WebRtcMedia(v,message=>gw.send(message),channel=>this.input.channel(channel))))(video,this.gateway);
     let reconnect=null;try{reconnect=this.reconnect?.(this.gateway)??null;}catch(_){/* Healthy Play remains available; recovery requires readable trust. */}
-    const factory=this.factories.session??((gw,md,inp,state)=>new SessionController(gw,md,inp,state,this.scope,null,
+    const factory=this.factories.session??((gw,md,inp,state)=>new SessionController(gw,md,inp,state,this.scope,this.refresh,
       {reconnect,canRecover:()=>!this.document.hidden}));
     this.session=factory(this.gateway,media,this.input,state=>this.state(state));
     this.session.onProgress=state=>this.recoveryUi?this.startup.reconnecting():this.startup.progress(state);
@@ -124,10 +128,11 @@ export class GameScreen {
     this.startupFailed=false;
     if(!this.inGame&&!this.session)return false;
     const session=this.session;this.session=null;
+    // dispose() may synchronously report idle through the session callback.
+    this.inGame=false;this.scope.isInGame=false;
     try{session?.dispose?.();}catch(_){/* Local resources only. */}
     this.diagnostics?.finish();this.warnings?.reset();
     this.overlay?.terminate();this.overlay && (this.overlay.session=null);
-    this.inGame=false;this.scope.isInGame=false;
     this.scope.dispatchEvent?.(new CustomEvent('vibelight-game-state',{detail:{inGame:false}}));
     const header=this.el('main-header');if(header)header.style.display='';
     for(const id of ['console-panel','game-grid'])if(this.el(id))this.el(id).style.display='';
@@ -135,9 +140,14 @@ export class GameScreen {
     for(const rule of ['position','inset','width','height','background','zIndex','objectFit'])video.style[rule]='';
     video.style.display='none';
     this.status('');
+    if(!this.document.hidden)this.refresh.start();
     this.onExit();
     return true;
   }
   status(text){const node=this.el('libraryStatus');if(node)node.textContent=text;}
-  destroy(){this.exit();this.menu?.destroy?.();this.input?.stop?.();this.overlay=null;this.menu=null;this.input=null;}
+  visibility(hidden){
+    if(hidden){this.refresh.stop();this.session?.visibility?.(true);}
+    else if(!this.session&&!this.inGame)this.refresh.start();
+  }
+  destroy(){this.exit();this.refresh.stop();this.menu?.destroy?.();this.input?.stop?.();this.overlay=null;this.menu=null;this.input=null;}
 }

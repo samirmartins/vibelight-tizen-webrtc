@@ -71,7 +71,8 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     detected:entry=>entry?.fingerprint===library.entry?.fingerprint?library.client?.gatewayStatus?.hostMac??null:null,
     inGame:()=>game?.inGame===true}).mount();
   const game=new GameScreen({document,storage,preferences,scope,warnings,
-    gateway:null,onStart:()=>updates?.cancel(),onExit:()=>library.refresh(),
+    gateway:null,onStart:()=>{updates?.cancel();library.pauseCovers();},
+    onExit:()=>{library.resumeCovers();return library.refresh();},
     onPlayed:(id,gateway)=>{if(library.client===gateway&&library.record)library.store.played(library.record,id);},reconnect:gateway=>{
       const entry=library.entry;if(!entry)return null;
       const saved=trust.load(entry.fingerprint);return saved?()=>gateway.connect(saved):null;
@@ -191,7 +192,8 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     else if(game.inGame)menuGamepad.stop();
   });
   document.addEventListener?.('visibilitychange',()=>{
-    if(document.hidden){updates.cancel();game.session?.visibility?.(true);quickHelp.close();menuGamepad.stop();}
+    game.visibility(document.hidden);
+    if(document.hidden){updates.cancel();quickHelp.close();menuGamepad.stop();}
     else if(!game.inGame||game.recoveryUi)menuGamepad.start();
   });
   menuGamepad.start();

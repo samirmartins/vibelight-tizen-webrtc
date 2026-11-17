@@ -157,8 +157,14 @@
           scope,
           warnings,
           gateway: null,
-          onStart: () => updates == null ? void 0 : updates.cancel(),
-          onExit: () => library.refresh(),
+          onStart: () => {
+            updates == null ? void 0 : updates.cancel();
+            library.pauseCovers();
+          },
+          onExit: () => {
+            library.resumeCovers();
+            return library.refresh();
+          },
           onPlayed: (id, gateway) => {
             if (library.client === gateway && library.record) library.store.played(library.record, id);
           },
@@ -425,10 +431,9 @@
           else if (game.inGame) menuGamepad.stop();
         });
         (_k = document2.addEventListener) == null ? void 0 : _k.call(document2, "visibilitychange", () => {
-          var _a2, _b2;
+          game.visibility(document2.hidden);
           if (document2.hidden) {
             updates.cancel();
-            (_b2 = (_a2 = game.session) == null ? void 0 : _a2.visibility) == null ? void 0 : _b2.call(_a2, true);
             quickHelp.close();
             menuGamepad.stop();
           } else if (!game.inGame || game.recoveryUi) menuGamepad.start();
@@ -3531,6 +3536,8 @@ Fingerprint: ${entry.fingerprint}`;
           this.selected = null;
           this.urls = /* @__PURE__ */ new Map();
           this.epoch = 0;
+          this.coverEpoch = 0;
+          this.coversPaused = false;
           this.listeners = [];
         }
         el(id) {
@@ -3558,6 +3565,7 @@ Fingerprint: ${entry.fingerprint}`;
           if (!entry) return false;
           this.mount();
           this.closeClient();
+          this.coversPaused = false;
           this.entry = entry;
           this.filter = "all";
           this.selected = null;
@@ -3579,7 +3587,7 @@ Fingerprint: ${entry.fingerprint}`;
           return true;
         }
         refresh(epoch = this.epoch) {
-          if (!this.client) return Promise.resolve(false);
+          if (!this.client || this.coversPaused) return Promise.resolve(false);
           this.status("Refreshing library…");
           return Promise.resolve(this.client.listApps()).then((response) => {
             var _a, _b, _c;
@@ -3785,21 +3793,35 @@ Fingerprint: ${entry.fingerprint}`;
           if (image) image.src = url;
           return true;
         }
+        pauseCovers() {
+          var _a, _b;
+          if (this.coversPaused) return;
+          this.coversPaused = true;
+          ++this.epoch;
+          ++this.coverEpoch;
+          (_b = (_a = this.client) == null ? void 0 : _a.cancelArtwork) == null ? void 0 : _b.call(_a);
+        }
+        resumeCovers() {
+          this.coversPaused = false;
+        }
         loadCovers(epoch) {
-          var _a;
-          if (!((_a = this.client) == null ? void 0 : _a.artwork) || !this.cache) return;
+          var _a, _b;
+          if (this.coversPaused || epoch !== this.epoch || !((_a = this.client) == null ? void 0 : _a.artwork) || !this.cache) return;
+          const client = this.client, generation = ++this.coverEpoch;
+          (_b = client.cancelArtwork) == null ? void 0 : _b.call(client);
+          const active = () => !this.coversPaused && epoch === this.epoch && generation === this.coverEpoch && client === this.client;
           const apps = this.items().slice();
           const next = () => {
-            if (epoch !== this.epoch || !apps.length) return;
+            if (!active() || !apps.length) return;
             const app = apps.shift(), key = this.coverKey(app.id);
             Promise.resolve(this.cache.get(key)).then((cached) => {
-              if (epoch !== this.epoch) return false;
+              if (!active()) return false;
               if (cached instanceof Blob) {
                 this.showCover(app.id, cached);
                 return null;
               }
-              return Promise.resolve(this.client.artwork(app.id)).then((message) => {
-                if (epoch !== this.epoch) return;
+              return Promise.resolve(client.artwork(app.id)).then((message) => {
+                if (!active()) return;
                 const blob = artworkBlob(message);
                 if (!blob) return;
                 this.showCover(app.id, blob);
@@ -3814,6 +3836,8 @@ Fingerprint: ${entry.fingerprint}`;
         }
         closeClient() {
           var _a, _b;
+          ++this.epoch;
+          ++this.coverEpoch;
           this.onLeave();
           try {
             (_b = (_a = this.client) == null ? void 0 : _a.close) == null ? void 0 : _b.call(_a);
@@ -4114,6 +4138,7 @@ Fingerprint: ${entry.fingerprint}`;
     });
     __defs.set("client/gateway/ui/game-screen.mjs", function(__exports, __require2) {
       const { SessionController } = __require2("client/gateway/src/session-controller.mjs");
+      const { DisplayRefresh } = __require2("client/gateway/src/display-refresh.mjs");
       const { WebRtcMedia } = __require2("client/gateway/src/webrtc-media.mjs");
       const { GameplayInput } = __require2("client/gateway/src/gameplay-input.mjs");
       const { ControllerMapping } = __require2("client/gateway/src/controller-mapping.mjs");
@@ -4139,6 +4164,7 @@ Fingerprint: ${entry.fingerprint}`;
           warnings = null,
           reconnect = null
         } = {}) {
+          var _a, _b;
           Object.assign(this, { document: document2, storage, preferences, gateway, scope, onExit, onStart, onPlayed, factories, warnings, reconnect });
           this.inGame = false;
           this.session = null;
@@ -4147,6 +4173,8 @@ Fingerprint: ${entry.fingerprint}`;
           this.menu = null;
           this.startupFailed = false;
           this.recoveryUi = false;
+          this.refresh = new DisplayRefresh({ raf: (_a = scope.requestAnimationFrame) == null ? void 0 : _a.bind(scope), cancel: (_b = scope.cancelAnimationFrame) == null ? void 0 : _b.bind(scope) });
+          if (!document2.hidden) this.refresh.start();
           this.startup = new StreamStartup({ document: document2, scope, i18n: scope.MenuI18n, onCancel: () => this.cancelStartup() });
         }
         el(id) {
@@ -4200,6 +4228,7 @@ Fingerprint: ${entry.fingerprint}`;
           if (this.inGame || this.session || !((_b = this.gateway) == null ? void 0 : _b.ready) || !appId) return false;
           const gateway = this.gateway;
           this.played = () => this.onPlayed(appId, gateway);
+          this.refresh.stop();
           this.onStart();
           this.init();
           const settings = this.preferences.load();
@@ -4218,7 +4247,7 @@ Fingerprint: ${entry.fingerprint}`;
             inp,
             state,
             this.scope,
-            null,
+            this.refresh,
             { reconnect, canRecover: () => !this.document.hidden }
           ));
           this.session = factory(this.gateway, media, this.input, (state) => this.state(state));
@@ -4348,6 +4377,8 @@ Fingerprint: ${entry.fingerprint}`;
           if (!this.inGame && !this.session) return false;
           const session = this.session;
           this.session = null;
+          this.inGame = false;
+          this.scope.isInGame = false;
           try {
             (_a = session == null ? void 0 : session.dispose) == null ? void 0 : _a.call(session);
           } catch (_) {
@@ -4356,8 +4387,6 @@ Fingerprint: ${entry.fingerprint}`;
           (_c = this.warnings) == null ? void 0 : _c.reset();
           (_d = this.overlay) == null ? void 0 : _d.terminate();
           this.overlay && (this.overlay.session = null);
-          this.inGame = false;
-          this.scope.isInGame = false;
           (_f = (_e = this.scope).dispatchEvent) == null ? void 0 : _f.call(_e, new CustomEvent("vibelight-game-state", { detail: { inGame: false } }));
           const header = this.el("main-header");
           if (header) header.style.display = "";
@@ -4366,6 +4395,7 @@ Fingerprint: ${entry.fingerprint}`;
           for (const rule of ["position", "inset", "width", "height", "background", "zIndex", "objectFit"]) video.style[rule] = "";
           video.style.display = "none";
           this.status("");
+          if (!this.document.hidden) this.refresh.start();
           this.onExit();
           return true;
         }
@@ -4373,9 +4403,17 @@ Fingerprint: ${entry.fingerprint}`;
           const node = this.el("libraryStatus");
           if (node) node.textContent = text;
         }
+        visibility(hidden) {
+          var _a, _b;
+          if (hidden) {
+            this.refresh.stop();
+            (_b = (_a = this.session) == null ? void 0 : _a.visibility) == null ? void 0 : _b.call(_a, true);
+          } else if (!this.session && !this.inGame) this.refresh.start();
+        }
         destroy() {
           var _a, _b, _c, _d;
           this.exit();
+          this.refresh.stop();
           (_b = (_a = this.menu) == null ? void 0 : _a.destroy) == null ? void 0 : _b.call(_a);
           (_d = (_c = this.input) == null ? void 0 : _c.stop) == null ? void 0 : _d.call(_c);
           this.overlay = null;
@@ -4396,8 +4434,9 @@ Fingerprint: ${entry.fingerprint}`;
           this.media = media;
           this.input = input;
           this.onState = onState;
+          this.ownsRefresh = refresh === null;
           this.refresh = refresh != null ? refresh : new DisplayRefresh();
-          (_b = (_a = this.refresh).start) == null ? void 0 : _b.call(_a);
+          if (this.ownsRefresh) (_b = (_a = this.refresh).start) == null ? void 0 : _b.call(_a);
           this.state = "idle";
           this.generation = 0;
           this.sessionId = 0;
@@ -4733,7 +4772,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.playbackReady = false;
           this.ice.length = 0;
           this.setState("idle");
-          if (!this.disposed) (_b = (_a = this.refresh) == null ? void 0 : _a.start) == null ? void 0 : _b.call(_a);
+          if (!this.disposed && this.ownsRefresh) (_b = (_a = this.refresh) == null ? void 0 : _a.start) == null ? void 0 : _b.call(_a);
         }
         isPending() {
           return this.recovering || this.state === "starting" || this.state === "stopping" || this.ending;

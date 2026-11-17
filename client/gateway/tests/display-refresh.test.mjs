@@ -75,6 +75,7 @@ test('disposing the session controller cancels refresh sampling and cannot start
   const {SessionController}=await import('../src/session-controller.mjs');
   const pending=new Map();let id=0;
   const refresh=new DisplayRefresh({raf:fn=>{pending.set(++id,fn);return id;},cancel:key=>pending.delete(key),now:()=>0});
+  refresh.start(); // The menu owns an injected sampler.
   const controller=new SessionController({ready:false,subscribe:()=>()=>{}},{close(){}},{stop(){}},()=>{},globalThis,refresh);
   assert.equal(pending.size,1);const late=[...pending.values()][0];controller.dispose();controller.dispose();
   assert.equal(pending.size,0,'dispose must not restart the menu refresh sampler');

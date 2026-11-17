@@ -277,7 +277,7 @@ test('end game stays pending until the gateway acknowledges and cannot be duplic
   resolve({state:'stopped'});await pending;
   assert.equal(controller.isPending(),false);assert.equal(controller.state,'idle');controller.dispose();
 });
-test('a measured display cadence is sent with the stream request and re-measured after leaving the game',async()=>{
+test('a menu-owned display cadence is sent without restarting its sampler from session cleanup',async()=>{
   const refresh={starts:0,stops:0,rateX100:()=>5994,start(){this.starts++;},stop(){this.stops++;}};
   const {controller,gateway}=session(refresh);
   const started=[];gateway.start=async(appId,settings)=>{started.push({appId,settings});};
@@ -285,5 +285,5 @@ test('a measured display cadence is sent with the stream request and re-measured
   assert.equal(refresh.stops,1);
   assert.equal(started[0].settings.refreshRateX100,5994);
   controller.disconnect();
-  assert.equal(refresh.starts,2,'the initial measurement and the return-to-menus measurement both start');
+  assert.equal(refresh.starts,0,'only the menu owner may restart an injected sampler');
 });

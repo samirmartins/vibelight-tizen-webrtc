@@ -114,6 +114,15 @@ compatible development inputs. GCC/Clang sanitizer checks can set
 Local WebSocket fixtures may require the `ws` package or `VIBELIGHT_WS_FIXTURE_MODULE`.
 Browser fixtures require a compatible Chromium binary, optionally selected with
 `MOONLIGHT_TEST_CHROME`; write their outputs to an external `MOONLIGHT_TEST_OUTPUT`.
+To exercise Play/exit/failure/cancel with the actual shell and session controller
+and synthetic media/network, run:
+
+```sh
+VIBELIGHT_BROWSER_FIXTURE=menu-background.fixture.html \
+  MOONLIGHT_TEST_OUTPUT=../local-data/evidence/menu-background \
+  node test/app-shell-browser.cjs
+```
+
 The historical native/probe runner accepts verified test-only dependency caches
 in the parent workspace; those caches are not shipped in this repository. A normal
 native CMake test build uses installed OpenSSL/dav1d development packages instead.
