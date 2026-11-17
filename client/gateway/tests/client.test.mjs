@@ -169,12 +169,17 @@ const offer={type:'offer',sessionId:1,sdp:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96
 function media(){const video={pause(){},play(){this.played=true;return Promise.resolve();}},sent=[];
   const result=new WebRtcMedia(video,message=>{sent.push(message);return Promise.resolve();},()=>{},Peer,Stream);
   return {result,video,sent};}
-test('media uses one browser stream and one video element for both tracks',async()=>{
+for(const first of ['video','audio']) test(`media keeps native A/V grouping when ${first} arrives first`,async()=>{
   const {result,video,sent}=media();await result.offer(offer);
   const peer=result.peer;const track=kind=>({kind,enabled:true,stop(){this.stopped=true;}});
-  const audio=track('audio'),image=track('video');peer.ontrack({track:image});
-  assert.equal(video.srcObject,null);peer.ontrack({track:audio});
-  assert.equal(video.srcObject.getTracks().length,2);assert.equal(video.played,true);
+  const audio=track('audio'),image=track('video');
+  peer.ontrack({track:first==='video'?image:audio});
+  assert.equal(video.srcObject,null);
+  peer.ontrack({track:first==='video'?audio:image});
+  assert.equal(video.srcObject,result.stream);
+  assert.deepEqual(video.srcObject.getVideoTracks(),[image]);
+  assert.deepEqual(video.srcObject.getAudioTracks(),[audio]);
+  assert.equal(video.played,true);
   assert.equal(sent[0].type,'answer');result.close();assert.equal(audio.enabled,false);assert.equal(image.stopped,true);
 });
 test('unnegotiated Samsung video mode fails explicitly',async()=>{

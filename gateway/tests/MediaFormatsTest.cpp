@@ -52,7 +52,14 @@ int main() {
         require(!gateway::validateStreamSettings(settings) && gateway::moonlight::moonlightVideoProfile(settings).videoFormat == VIDEO_FORMAT_AV1_MAIN8, "AV1 profile not requested exclusively");
         require(gateway::hasExpectedVideoCodec("v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 AV1/90000\r\n",settings.codec), "AV1 codec rejected");
         require(!gateway::hasExpectedVideoCodec("v=0\r\nm=video 0 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 AV1/90000\r\n",settings.codec), "Rejected video track accepted");
-        settings.hdr = true;require(gateway::validateStreamSettings(settings).has_value(), "Unvalidated AV1 HDR advertised");settings.hdr = false;
+        settings.hdr = true;
+        const auto hdrProfile = gateway::moonlight::moonlightVideoProfile(settings);
+        require(!gateway::validateStreamSettings(settings)
+                    && hdrProfile.videoFormat == VIDEO_FORMAT_AV1_MAIN10
+                    && hdrProfile.bitDepth == 10 && hdrProfile.colorSpace == COLORSPACE_REC_2020
+                    && hdrProfile.hdr,
+                "AV1 HDR did not request the validated Main10/Rec.2020 profile");
+        settings.hdr = false;
         for (int channels : {2,6,8}) for (int bitrate : {12000,30000}) {
             settings.audioChannels = channels;settings.bitrateKbps = bitrate;
             const auto layout = gateway::opusLayout(settings);

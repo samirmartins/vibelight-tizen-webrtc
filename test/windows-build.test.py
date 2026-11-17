@@ -16,7 +16,7 @@ class WindowsBuild(unittest.TestCase):
         if executable:path.chmod(0o755)
         return path
 
-    def configure(self,generator='Ninja',host=True):
+    def configure(self,generator='Ninja',host=True,testing=False):
         self.assertTrue(CMAKE and NINJA,'Set VIBELIGHT_TEST_CMAKE and VIBELIGHT_TEST_NINJA')
         marker=self.base/'compiler-invocations'
         compiler=self.write(self.base/'fixture-windres',
@@ -62,7 +62,7 @@ class WindowsBuild(unittest.TestCase):
         build=self.base/'build';self.write(build/'.cmake/api/v1/query/codemodel-v2','')
         result=subprocess.run([CMAKE,'-S',str(ROOT),'-B',str(build),'-G',generator,
             '-DCMAKE_MAKE_PROGRAM='+NINJA,'-DCMAKE_TOOLCHAIN_FILE='+str(toolchain),'-C',str(preload),
-            '-DCMAKE_BUILD_TYPE=Release','-DBUILD_TESTING=OFF','-DOPENSSL_USE_STATIC_LIBS=ON',
+            '-DCMAKE_BUILD_TYPE=Release','-DBUILD_TESTING='+('ON' if testing else 'OFF'),'-DOPENSSL_USE_STATIC_LIBS=ON',
             '-DVIBELIGHT_BUILD_WINDOWS_HOST='+('ON' if host else 'OFF')],capture_output=True,text=True,timeout=45)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertFalse(marker.exists(),'configure may only query sentinel versions: '+(marker.read_text() if marker.exists() else ''))
@@ -94,6 +94,13 @@ class WindowsBuild(unittest.TestCase):
     def test_host_off_does_not_create_the_product_target(self):
         for _,targets in self.configure(host=False):
             self.assertNotIn('vibelight_gateway',targets)
+
+    def test_windows_testing_graph_configures_without_missing_sources(self):
+        for _, targets in self.configure(testing=True):
+            for name in ['GatewayServicesTest', 'ConfigurationParityTest',
+                         'MoonlightMediaBridgeTest', 'WebRtcMediaSenderTest', 'ProtocolBridgeProbe']:
+                self.assertIn(name, targets)
+                self.assertEqual(targets[name]['type'], 'EXECUTABLE')
 
     def bash(self,*args,fail=False):
         project=self.base/'project with spaces'

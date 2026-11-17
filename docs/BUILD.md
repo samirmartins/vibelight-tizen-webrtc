@@ -84,13 +84,23 @@ MSVC's dynamic triplet also requires its deployed DLLs beside the executable.
 ## Regression coverage
 
 ```sh
-python3 tools/build_protocol_probe.py
-VIBELIGHT_PROTOCOL_PROBE="$(realpath ../local-data/build/native-protocol-probe/ProtocolBridgeProbe)" \
+cmake -S . -B ../local-data/build/native-tests -DBUILD_TESTING=ON
+cmake --build ../local-data/build/native-tests --parallel
+ctest --test-dir ../local-data/build/native-tests --output-on-failure
+VIBELIGHT_PROTOCOL_PROBE="$(realpath ../local-data/build/native-tests/bin/ProtocolBridgeProbe)" \
   node --test client/gateway/tests/*.test.mjs test/*.test.cjs
 ```
 
-The protocol probe uses the real native protocol code with system GCC/G++, OpenSSL
-development headers and UndefinedBehaviorSanitizer; it does not start the gateway.
+The native CMake graph requires OpenSSL and dav1d development packages and registers
+all maintained portable suites, including artwork/cache/IPC and configuration parity.
+Windows host builds additionally register the maintained WebRTC media-sender suite;
+this does not provide Windows UI/service runtime coverage. The protocol probe uses
+the real parser and pure configuration helpers; it does not start the gateway.
+Use `-DDAV1D_INCLUDE_DIR=/path/to/include -DDAV1D_LIBRARY=/path/to/library` for external
+compatible development inputs. GCC/Clang sanitizer checks can set
+`-DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all"` and the same
+`CMAKE_CXX_FLAGS` plus `-DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"`.
+`tools/build_protocol_probe.py` remains a protocol-only GCC/UBSan alternative.
 Local WebSocket fixtures may require the `ws` package or `VIBELIGHT_WS_FIXTURE_MODULE`.
 Browser fixtures require a compatible Chromium binary, optionally selected with
 `MOONLIGHT_TEST_CHROME`; write their outputs to an external `MOONLIGHT_TEST_OUTPUT`.

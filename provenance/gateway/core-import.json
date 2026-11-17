@@ -1474,8 +1474,8 @@
     },
     {
       "destination": "client/gateway/tests/client.test.mjs",
-      "reason": "Actual terminal host-stop acknowledgement consumer; socket send alone no longer fulfills the fake contract.",
-      "sha256": "7ce1ed4bbd4bc55743587d807601dab78abfa189db9bfcfc3d7618ac03169eb9"
+      "reason": "Actual terminal host-stop acknowledgement consumer; socket send alone no longer fulfills the fake contract. Verify one native A/V stream regardless of audio/video track delivery order.",
+      "sha256": "1f1d9334f6c1981bdb1b0d74644885f9faf25c922ff49e53d32a8859e39f627d"
     },
     {
       "destination": "client/gateway/tests/gameplay.test.mjs",
@@ -1651,6 +1651,11 @@
       "destination": "gateway/src/gateway/WindowsEntry.cpp",
       "sha256": "965073604dfe21688c567cf23e31f6eb9300e0acfa902772d0cd01f6f915ca33",
       "reason": "Share managed-mode argument detection with the parser, including custom-port invocation and reordered arguments; preserve terminal/UI behavior."
+    },
+    {
+      "destination": "gateway/tests/MediaFormatsTest.cpp",
+      "sha256": "edbfc21ec69c176c06eed12c187c2c10e529e1fead793122ab44a02037fbd40e",
+      "reason": "Assert supported AV1 Main10/Rec.2020 HDR rather than the superseded AV1 HDR rejection."
     }
   ],
   "local_files": [
@@ -2038,8 +2043,8 @@
     },
     {
       "destination": "test/windows-build.test.py",
-      "sha256": "9130bfe8d1b2ddf122ec16407b36555ebf2288ee6f1e73c17951735b5caf5446",
-      "note": "Eight configure-only consumers: actual CMake File API with sentinel compilers/synthetic packages, target/standard/static libs/output paths/host OFF, Bash arguments/error propagation and static PowerShell contract."
+      "sha256": "11cb8a676f54c333259a663c768f28ccd7e427b0b5ecf606aef8b6af5d2b8ea2",
+      "note": "Nine configure-only consumers: actual CMake File API with sentinel compilers/synthetic packages, target/standard/static libs/output paths/host OFF, Bash arguments/error propagation and static PowerShell contract. Include BUILD_TESTING=ON configuration without launching or compiling the gateway."
     },
     {
       "destination": "client/gateway/ui/app-shell.mjs",
@@ -2217,8 +2222,13 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "1a5a24ade6f53035cc005bd19c9cba46f75af84ced2200f4e3652c13ab5cf8d8",
-      "note": "Existing local CMake integration; dependency paths relocated outside source checkout"
+      "sha256": "4754b6a6f0d5e38e4ebf28a534a45892f30b1d447f73afd2773c0c353eceee11",
+      "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references"
+    },
+    {
+      "destination": "gateway/tests/GatewayServicesTest.cpp",
+      "sha256": "802fe7766c899842b4117dd1f4e422c3db09c09a549f2ac7495eb00f2ce7732a",
+      "reason": "Exercise artwork reassembly/cache isolation and local IPC contracts instead of absent placeholder tests."
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"
