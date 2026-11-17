@@ -1509,8 +1509,8 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
-      "reason": "Validate AV1 Main10 from the sequence header and stop forwarding frames after HDR validation fails.",
-      "sha256": "e9b1bf3289114a29f8c0f961072a14612557b7c9c5fc5a5e6615307f89848492"
+      "reason": "Validate AV1 Main10 from the sequence header and stop forwarding frames after HDR validation fails. Preserve missing Opus intervals in the RTP timeline without synthesizing encoded audio.",
+      "sha256": "0ff9eb9dd5b16538717c641a62220dfe96fd7fda906201ff6719d3d6e2bec719"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1584,8 +1584,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
-      "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF.",
-      "sha256": "0b6e5385652017cd9445df8377f15b9add9f24a87434423310d9a25630aaa0d5"
+      "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF. Verify audio loss timing, unchanged payloads and lifecycle with diagnostics on/off for stereo and surround.",
+      "sha256": "bf5bc747e9f620fbfacb94d7ea90d456d4b66de6d2fe80e087e13eb9733b40a1"
     },
     {
       "destination": "gateway/vcpkg.json",

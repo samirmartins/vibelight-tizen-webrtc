@@ -46,6 +46,80 @@ void require(bool condition, const std::string& message)
     }
 }
 
+void checkAudioLossTimeline(int samplesPerFrame, int channels, bool diagnosticsEnabled)
+{
+    RecordingMediaSender sender;
+    auto settings = gateway::defaultStreamSettings();
+    settings.audioChannels = channels;
+    settings.bitrateKbps = 20000;
+    std::vector<std::string> logs;
+    gateway::MoonlightMediaBridge::Logger logger;
+    if (diagnosticsEnabled) {
+        logger = [&logs](const std::string& message) { logs.push_back(message); };
+    }
+    gateway::MoonlightMediaBridge bridge(sender, settings, std::move(logger));
+    auto* callbacks = bridge.audioCallbacks();
+    OPUS_MULTISTREAM_CONFIGURATION config{};
+    config.sampleRate = 48000;
+    config.channelCount = channels;
+    config.streams = channels == 2 ? 1 : channels;
+    config.coupledStreams = channels == 2 ? 1 : 0;
+    config.samplesPerFrame = samplesPerFrame;
+    for (int channel = 0; channel < channels; ++channel) config.mapping[channel] = channel;
+    require(callbacks->init(0, &config, &bridge, 0) == 0, "Loss-test audio setup failed");
+    std::array<char, 5> packet{0x01, 0x02, 0x03, 0x04, 0x05};
+    const auto sendPacket = [&] { callbacks->decodeAndPlaySample(packet.data(), packet.size()); };
+    callbacks->decodeAndPlaySample(nullptr, 0);
+    sendPacket();
+    require(sender.audio.empty(), "Audio was forwarded before start");
+    callbacks->start();
+    sendPacket();
+    // Malformed callbacks are not Moonlight's explicit missing-packet notification.
+    callbacks->decodeAndPlaySample(packet.data(), 0);
+    callbacks->decodeAndPlaySample(nullptr, 1);
+    callbacks->decodeAndPlaySample(packet.data(), -1);
+    callbacks->decodeAndPlaySample(nullptr, -1);
+    sendPacket();
+    callbacks->decodeAndPlaySample(nullptr, 0);
+    sendPacket();
+    require(sender.audio.size() == 3, "A missing packet generated encoded audio");
+    require(sender.audio[2].rtpTimestamp == 3U * samplesPerFrame,
+            "A missing audio packet compressed the RTP timeline");
+    callbacks->decodeAndPlaySample(nullptr, 0);
+    callbacks->decodeAndPlaySample(nullptr, 0);
+    sendPacket();
+    // Loss before the first received packet must also retain its media interval.
+    require(callbacks->init(0, &config, &bridge, 0) == 0, "Audio timeline reset failed");
+    callbacks->decodeAndPlaySample(nullptr, 0);
+    sendPacket();
+    callbacks->stop();
+    callbacks->decodeAndPlaySample(nullptr, 0);
+    sendPacket();
+    callbacks->start();
+    sendPacket();
+    callbacks->cleanup();
+    callbacks->decodeAndPlaySample(nullptr, 0);
+    sendPacket();
+    require(sender.audio.size() == 6, "Stopped or cleaned-up audio was forwarded");
+    const std::array<unsigned, 6> intervals{0, 1, 3, 6, 1, 2};
+    for (std::size_t i = 0; i < intervals.size(); ++i) {
+        require(sender.audio[i].rtpTimestamp == intervals[i] * samplesPerFrame,
+                "Audio loss, invalid input or lifecycle changed the RTP timeline");
+        require(sender.audio[i].data == std::vector<std::uint8_t>(packet.begin(), packet.end()),
+                "Audio loss handling modified encoded Opus bytes");
+    }
+    require(callbacks->init(0, &config, &bridge, 0) == 0, "Audio reinitialization failed");
+    callbacks->decodeAndPlaySample(nullptr, 0);
+    sendPacket();
+    require(sender.audio.size() == 6, "Audio reinitialization bypassed start");
+    callbacks->start();
+    sendPacket();
+    require(sender.audio.size() == 7 && sender.audio.back().rtpTimestamp == 0,
+            "A new audio session retained the previous RTP timeline");
+    callbacks->stop();
+    callbacks->cleanup();
+}
+
 class BitWriter {
 public:
     void writeBits(std::uint64_t value, int count)
@@ -245,6 +319,14 @@ int main()
         audioCallbacks->cleanup();
         videoCallbacks->stop();
         videoCallbacks->cleanup();
+
+        for (const int samplesPerFrame : {240, 480, 960}) {
+            for (const int channels : {2, 6, 8}) {
+                for (const bool diagnosticsEnabled : {false, true}) {
+                    checkAudioLossTimeline(samplesPerFrame, channels, diagnosticsEnabled);
+                }
+            }
+        }
 
         RecordingMediaSender hevcSender;
         auto hevcSettings = gateway::defaultStreamSettings(

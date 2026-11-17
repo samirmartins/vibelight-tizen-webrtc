@@ -416,8 +416,16 @@ int MoonlightMediaBridge::setupAudio(const POPUS_MULTISTREAM_CONFIGURATION opusC
 void MoonlightMediaBridge::submitAudio(char* sampleData, int sampleLength)
 {
     if (!audioConfigured_.load(std::memory_order_acquire)
-        || !audioStarted_.load(std::memory_order_acquire) || !sampleData
-        || sampleLength <= 0) {
+        || !audioStarted_.load(std::memory_order_acquire)) {
+        return;
+    }
+    if (!sampleData || sampleLength <= 0) {
+        // Moonlight reports one missing audio interval as a null, zero-length callback.
+        if (!sampleData && sampleLength == 0) {
+            audioRtpTimestamp_.fetch_add(
+                static_cast<std::uint32_t>(audioSamplesPerFrame_.load(std::memory_order_acquire)),
+                std::memory_order_acq_rel);
+        }
         return;
     }
 
