@@ -2168,8 +2168,8 @@
     },
     {
       "destination": "client/gateway/ui/boot.mjs",
-      "note": "Bootstrap the actual canonical shell after installing globalThis only when absent; source remains modern, delivered classic bundle is transformed for Chromium 69.",
-      "sha256": "7febb9d8df1ef41893df337c32a7f814981cf8fb0ba6dfde9c17ca285c4ef62e"
+      "note": "Bootstrap the actual canonical shell after installing globalThis only when absent; source remains modern, delivered classic bundle is transformed for Chromium 69. Release the visual splash if shell construction throws.",
+      "sha256": "6c65a2724756673b09f76dcbe36511874fc420f874a5e967b2facbdcdb0f7938"
     },
     {
       "destination": "packaging/config.xml",
@@ -2208,8 +2208,8 @@
     },
     {
       "destination": "tools/package_wgt.py",
-      "note": "Hash-verified canonical wake glue wrapped in a private factory; preserve canonical WASM and worker files, validate lazy helper assets without generating a product during checks.",
-      "sha256": "15e472b0cde1af172d7d483386b17c28355f0caed7e8b1722d580855d65b36f6",
+      "note": "Hash-verified canonical wake glue wrapped in a private factory; preserve canonical WASM and worker files, validate lazy helper assets without generating a product during checks. Package the distinct WebRTC launcher icon.",
+      "sha256": "f6f99f330a1b9be76920fa3300c968260f9a070571f785c7bf5d8aa22c50bd40",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
@@ -2220,8 +2220,8 @@
     },
     {
       "destination": "test/ui-file-browser.cjs",
-      "note": "Isolated packaged file:// boot with metadata/lazy-WoL checks, optional removed-API mode and configurable evidence directory; never generates a WGT.",
-      "sha256": "9f737321f1dd27c06bc8a94701eb209160697ff5100c727d2e171ca652941e1b",
+      "note": "Isolated packaged file:// boot with metadata/lazy-WoL checks, optional removed-API mode and configurable evidence directory; never generates a WGT. Check splash visibility before the real bundle and dismissal after boot.",
+      "sha256": "d80a0a6cd1a15abf1b75628ee59bfab720a04f3599ce883db6723a83a1e86647",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
@@ -2247,8 +2247,8 @@
     },
     {
       "destination": "test/package-assets.test.py",
-      "note": "Existing package assets, independent release channel, classic-app rejection and lazy wake bridge order tests updated for VibeLightR.WebRTC.",
-      "sha256": "f1dd5cd67499930aad7e6453814ef1eb889e0ed0c47ba70a9e5cfa66f4d08ec3"
+      "note": "Existing package assets, independent release channel, classic-app rejection and lazy wake bridge order tests updated for VibeLightR.WebRTC. Verify app icon separation from the frozen Wake helper.",
+      "sha256": "0b29b59e71675144ca934dfc0ab301296f033e11e5a3986d39153537eeaf796e"
     },
     {
       "destination": "test/controller-mapping.fixture.html",
@@ -2339,6 +2339,11 @@
       "destination": "gateway/tests/WebRtcTransportSendTest.cpp",
       "note": "Exercise actual loopback SRTP/ICE UDP sends with a test-only sendto failure injector.",
       "sha256": "dc8892028f8dfcdb946279544dbf7725468ededfc3631a155f764df4702f24a9"
+    },
+    {
+      "destination": "packaging/webrtc-icon.png",
+      "note": "Derived from the frozen VibeLight launcher icon with the approved WebRTC caption, rendered from the approved HTML/CSS layout at 512x512 with Chromium.",
+      "sha256": "e5beb6711996a8c26ae79d74437ad0cae521553f8372049eb1176fce537f40a3"
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"

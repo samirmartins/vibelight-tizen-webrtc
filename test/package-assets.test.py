@@ -40,6 +40,17 @@ class PackageAssets(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             stage=Path(directory);(stage/'index.html').write_text('<script src="missing.js"></script>')
             with self.assertRaises(ValueError):module.validate_assets(stage)
+    def test_launcher_uses_the_separate_webrtc_icon(self):
+        import xml.etree.ElementTree as ET
+        spec=importlib.util.spec_from_file_location('package_wgt',ROOT/'tools/package_wgt.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as directory:
+            stage=Path(directory);module.prepare_stage(stage)
+            icon=ET.parse(stage/'config.xml').getroot().find('{http://www.w3.org/ns/widgets}icon')
+            packaged=(stage/icon.get('src')).read_bytes()
+            self.assertEqual(packaged,(ROOT/'packaging/webrtc-icon.png').read_bytes())
+            self.assertNotEqual(packaged,(module.RESOURCE_DIR/'icon.png').read_bytes())
+
     def test_wake_bridge_is_available_before_the_shell_is_constructed(self):
         spec=importlib.util.spec_from_file_location('package_wgt',ROOT/'tools/package_wgt.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)

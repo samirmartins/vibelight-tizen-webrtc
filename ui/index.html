@@ -5,7 +5,8 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="-1">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VibeLight Game Streaming</title>
+  <title>VibeLight WebRTC</title>
+  <link rel="preload" as="image" href="static/res/vibelight-splash.png">
   <link rel="icon" href="static/favicon/favicon.png">
   <link rel="stylesheet" href="static/css/roboto.css">
   <link rel="stylesheet" href="static/css/material-icons.css">
@@ -21,6 +22,12 @@
 <link rel="stylesheet" href="static/css/settings-experience.css">
 </head>
 <body data-name="moonlight-tizen" data-tools="emscripten" data-configs="Debug Release" data-path="{tc}/{config}">
+  <div id="webrtc-splash" role="status" aria-label="VibeLight WebRTC">
+    <div class="webrtc-splash-art">
+      <img src="static/res/vibelight-splash.png" id="wasmSpinnerLogo" alt="">
+      <span class="webrtc-splash-footer" aria-hidden="true">TIZEN · WEBRTC</span>
+    </div>
+  </div>
   <div class="mdl-layout mdl-js-layout">
     <header id="main-header" class="mdl-layout__header">
       <div class="mdl-layout__header-row">
@@ -31,6 +38,7 @@
         <!-- Header logo and title -->
         <img src="static/res/vibelight-mark.png" id="header-logo" alt="">
         <span id="header-title" class="mdl-layout-title">VibeLight</span>
+        <span class="webrtc-header-marker">WebRTC</span>
         <div id="controllerPlayers" class="controller-players" role="status" aria-live="polite" hidden></div>
         <!-- Add spacer to align navigation to the right -->
         <div class="mdl-layout-spacer"></div>
@@ -328,7 +336,6 @@
       <div id="listener"></div>
       <!-- Wasm module placeholder, Wasm gets thrown into here -->
       <div id="wasmSpinner" class="mdl-progress mdl-js-progress mdl-progress__indeterminate">
-        <img src="static/res/vibelight-splash.png" id="wasmSpinnerLogo" alt="VibeLight Tizen">
         <h4 id="wasmSpinnerMessage"></h4>
       </div>
       <div id="loadingSpinner" class="mdl-progress mdl-js-progress mdl-progress__indeterminate">

@@ -14,6 +14,7 @@ export function boot(){
     globalThis.document.dispatchEvent(new CustomEvent('vibelight-shell-ready',{detail:shell}));
     return shell;
   }catch(error){
+    try{globalThis.document.documentElement.dataset.vibelightShell='failed';}catch(_){}
     globalThis.__bootError=String(error&&error.stack||error);
     throw error;
   }

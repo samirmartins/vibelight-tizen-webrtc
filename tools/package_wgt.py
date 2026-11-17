@@ -83,7 +83,7 @@ def package_info(config):
 def prepare_stage(stage):
     shutil.copytree(UI, stage, dirs_exist_ok=True)
     shutil.copy(ROOT / 'packaging/config.xml', stage / 'config.xml')
-    shutil.copy(RESOURCE_DIR / 'icon.png', stage / 'icon.png')
+    shutil.copy(ROOT / 'packaging/webrtc-icon.png', stage / 'icon.png')
     shutil.copy(BUNDLE, stage / 'app.bundle.js')
     shutil.copy(ROOT / 'packaging/wol-bridge.js', stage / 'wol-bridge.js')
     info=package_info(stage/'config.xml')

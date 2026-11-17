@@ -12,3 +12,59 @@
 #controllerMappingDialog .cm-credit, #controllerMappingDialog .cm-note, #controllerMappingDialog #cm-status { color: #cfcfcf; }
 #controllerMappingDialog #cm-exit-hint { background: #282c38; border-color: #666875; color: #f3f3f5; }
 #controllerMappingDialog footer { border-top-color: #666875; }
+
+/* Preserve the product mark. Identify this client with a small caption. */
+.webrtc-header-marker {
+    align-self: center;
+    flex: 0 0 auto;
+    margin-left: 14px;
+    color: #b8bbc2;
+    font: 400 12px Arial, sans-serif;
+    letter-spacing: 1px;
+}
+#webrtc-splash {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #26282f;
+    pointer-events: none;
+}
+html[data-vibelight-shell] #webrtc-splash {
+    display: none;
+}
+.webrtc-splash-art {
+    width: 30vh;
+    max-width: 60vw;
+    position: relative;
+}
+.webrtc-splash-art #wasmSpinnerLogo {
+    display: block;
+    width: 100%;
+    position: static;
+    margin: 0;
+    animation: none;
+}
+.webrtc-splash-footer {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: 89.2%;
+    bottom: 3%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #26282f;
+    color: #b8bbc2;
+    white-space: nowrap;
+    font: 400 1.125vh Arial, sans-serif;
+    letter-spacing: .15vh;
+}
+@media (max-width: 720px) {
+    .webrtc-header-marker { margin-left: 8px; font-size: 10px; }
+}
