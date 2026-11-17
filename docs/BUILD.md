@@ -93,7 +93,13 @@ VIBELIGHT_PROTOCOL_PROBE="$(realpath ../local-data/build/native-tests/bin/Protoc
 
 The native CMake graph requires OpenSSL and dav1d development packages and registers
 all maintained portable suites, including artwork/cache/IPC and configuration parity.
-Windows host builds additionally register the maintained WebRTC media-sender suite;
+For actual NACK retention/recovery tests on the portable build, also configure with
+`-DVIBELIGHT_RTC_TEST_SOURCES=/path/to/workspace/local-data/dependencies/windows-cache/windows-sources`.
+This reuses four unmodified libdatachannel source files from the verified offline
+source bundle (no download, host startup or network). Without this input the NACK
+suite is explicitly unavailable; the other portable suites remain usable.
+Windows host test builds use their existing libdatachannel target for the NACK
+suite and additionally register the maintained WebRTC media-sender suite;
 this does not provide Windows UI/service runtime coverage. The protocol probe uses
 the real parser and pure configuration helpers; it does not start the gateway.
 Use `-DDAV1D_INCLUDE_DIR=/path/to/include -DDAV1D_LIBRARY=/path/to/library` for external

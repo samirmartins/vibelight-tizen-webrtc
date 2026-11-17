@@ -31,6 +31,7 @@
 #include "session/StreamSettings.h"
 #include "webrtc/SamsungSdp.h"
 #include "webrtc/WebRtcMediaSender.h"
+#include "webrtc/VideoRetransmission.h"
 
 #include <atomic>
 #include <chrono>
@@ -771,7 +772,7 @@ private:
         auto packetizer = gateway::makeVideoRtpPacketizer(
             settings.codec, rtpConfiguration);
         packetizer->addToChain(std::make_shared<rtc::RtcpSrReporter>(rtpConfiguration));
-        packetizer->addToChain(std::make_shared<rtc::RtcpNackResponder>());
+        packetizer->addToChain(gateway::makeVideoNackResponder());
         packetizer->addToChain(std::make_shared<rtc::PliHandler>(
             [this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();

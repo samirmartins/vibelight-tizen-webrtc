@@ -1504,8 +1504,8 @@
     },
     {
       "destination": "gateway/src/main.cpp",
-      "reason": "Offer 4K/HDR parameters and forward Moonlight connection status to the streaming TV through the streaming-thread queue; streamingActive is atomic for the callback guard. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes.",
-      "sha256": "4725e0d5944287b0506ec9c9b019f87d00790943e182c238d50b1ea29c6db254"
+      "reason": "Offer 4K/HDR parameters and forward Moonlight connection status to the streaming TV through the streaming-thread queue; streamingActive is atomic for the callback guard. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Use the tested 4096-packet video retransmission history; audio retains its existing default.",
+      "sha256": "ff549e6d83a2e7a68f52e31b1ef8360d403e256391786f94dc67641f21a7f6a1"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -2068,7 +2068,7 @@
     },
     {
       "destination": "test/windows-build.test.py",
-      "sha256": "11cb8a676f54c333259a663c768f28ccd7e427b0b5ecf606aef8b6af5d2b8ea2",
+      "sha256": "fe1dcecaeebdb05449f623e53576afb978d02884c598c09ee03b6e5dc0bade07",
       "note": "Nine configure-only consumers: actual CMake File API with sentinel compilers/synthetic packages, target/standard/static libs/output paths/host OFF, Bash arguments/error propagation and static PowerShell contract. Include BUILD_TESTING=ON configuration without launching or compiling the gateway."
     },
     {
@@ -2247,7 +2247,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "a5bc8dafa5befd7c782373de21cdbbe4fddf4da83c20f1d14ae3cfd4127a0bf1",
+      "sha256": "0a8d3ea05e265be8d8adc81e1e5f95af116457a624e82119eaccf52369b18416",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references"
     },
     {
@@ -2259,6 +2259,16 @@
       "destination": "gateway/tests/VideoBufferOwnershipTest.cpp",
       "sha256": "0f34ee6e4639a7cc4fefbdb42ff573ac9a78bbdf112b66885bcdc46ea52d6b69",
       "note": "Production bridge allocation/lifetime contract using the frozen libdatachannel Message move constructor; no network or product execution."
+    },
+    {
+      "destination": "gateway/src/webrtc/VideoRetransmission.h",
+      "sha256": "b52e884590805b8987f7ddc469dde716ce809ec4b7522f16ed62a0e2c8a5b20c",
+      "note": "Canonical video NACK responder configuration; native mature library reuse."
+    },
+    {
+      "destination": "gateway/tests/VideoRetransmissionTest.cpp",
+      "sha256": "08f76f6690c7f053321900451052f83d61062c41434fce82b9e98bcf009ba5bb",
+      "note": "Exercise actual pinned NACK storage/recovery, sequence wrap, compound feedback and bounded teardown without a network or decoder."
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"
