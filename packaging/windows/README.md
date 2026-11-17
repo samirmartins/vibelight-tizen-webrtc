@@ -32,7 +32,7 @@ source directory, move that old build directory aside and configure a fresh one.
 
 Output: `../VibeLight-WebRTC-gateway.exe`, notices and SHA-256.
 The `x64-windows` triplet uses dynamic dependencies: the script also copies the
-DLLs deployed by vcpkg in `build/windows-gateway/bin/Release`. Distribute them
+DLLs deployed by vcpkg in `../local-data/build/windows-gateway/bin/Release`. Distribute them
 beside the EXE. The target PC also needs the Microsoft VC++ x64 runtime.
 Use `.\packaging\windows\build.ps1 -ConfigureOnly` for configuration only.
 
@@ -73,7 +73,7 @@ dependencies and compilers; they do not download vcpkg ports or produce EXE/WGT.
 ## Verified local offline build
 
 The local Docker cross-build has produced a static Windows x64 EXE. It reuses the
-reviewed toolchain image, but all dependency sources now live in the parent workspace.
+reviewed toolchain image, but all dependency sources now live under local-data/ in the parent workspace.
 No old prototype checkout is needed. Sources and build tools are acquired from fixed
 public revisions into a private cache; output stays outside the source checkout.
 

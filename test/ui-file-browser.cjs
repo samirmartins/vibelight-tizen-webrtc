@@ -1,7 +1,7 @@
 'use strict';
 // The WGT runs from file://; classic bundle must boot without a server.
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
-const root=path.resolve(__dirname,'..'),evidence=process.env.MOONLIGHT_TEST_OUTPUT||path.join(root,'../evidence/ui-file-2026-11-15');
+const root=path.resolve(__dirname,'..'),evidence=process.env.MOONLIGHT_TEST_OUTPUT||path.join(root,'../local-data/evidence/ui-file-2026-11-15');
 (async()=>{
   fs.mkdirSync(evidence,{recursive:true});
   const profile=fs.mkdtempSync(path.join(evidence,'chromium-file-'));

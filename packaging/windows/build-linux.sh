@@ -13,7 +13,7 @@ for tool in x86_64-w64-mingw32-g++ x86_64-w64-mingw32-gcc x86_64-w64-mingw32-win
   command -v "$tool" >/dev/null || { echo "Missing $tool (apt install mingw-w64 cmake ninja-build)"; exit 1; }
 done
 workspace="${VIBELIGHT_WORKSPACE:-$(dirname "$root")}"
-build="${VIBELIGHT_BUILD_DIR:-$workspace/build/mingw-gateway}"
+build="${VIBELIGHT_BUILD_DIR:-$workspace/local-data/build/mingw-gateway}"
 out="${VIBELIGHT_ARTIFACT_DIR:-$workspace}"
 cmake -S "$root" -B "$build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
@@ -32,6 +32,8 @@ fi
 cmake --build "$build" --target vibelight_gateway
 mkdir -p "$out"
 cp "$build/bin/vibelight_gateway.exe" "$out/VibeLight-WebRTC-gateway.exe"
-cp "$root/gateway/THIRD_PARTY_NOTICES.md" "$root/gateway/LICENSE" "$out/"
-( cd "$out" && sha256sum VibeLight-WebRTC-gateway.exe THIRD_PARTY_NOTICES.md LICENSE > SHA256SUMS )
+support="$workspace/local-data/install-support/windows"
+mkdir -p "$support"
+cp "$root/gateway/THIRD_PARTY_NOTICES.md" "$root/gateway/LICENSE" "$support/"
+( cd "$out" && sha256sum VibeLight-WebRTC-gateway.exe > SHA256SUMS )
 echo "Built unsigned EXE in $out (MinGW static runtime). Test on Windows."

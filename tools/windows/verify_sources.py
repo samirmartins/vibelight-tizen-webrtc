@@ -38,7 +38,7 @@ def source_manifest(base, includes, excludes):
 
 
 def verify(sources=None):
-    sources=Path(sources or Path(os.environ.get("VIBELIGHT_WORKSPACE",ROOT.parent))/"dependencies/windows-cache/windows-sources").resolve()
+    sources=Path(sources or Path(os.environ.get("VIBELIGHT_WORKSPACE",ROOT.parent))/"local-data/dependencies/windows-cache/windows-sources").resolve()
     lock=json.loads((ROOT/'tools/windows/sources.lock.json').read_text())
     for item in lock['components']:
         base=sources/safe_relative(item.get('parent',item['name']))

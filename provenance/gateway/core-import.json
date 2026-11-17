@@ -1790,7 +1790,7 @@
     },
     {
       "destination": "tools/run_gateway_checks.py",
-      "sha256": "22950ca779b5b1f68032205d40137bfe5f53e9c04c2aacaa97ff031505eb491d",
+      "sha256": "5fc526ea810b466decdea2bcccc828b30818adbe874cb83c862790a970c80dbc",
       "note": "Source-verified native-unit/JS check orchestrator including batch-one and batch-two regressions; JS-only uses a verified unchanged protocol probe, never builds the product.",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
@@ -2020,25 +2020,25 @@
     },
     {
       "destination": "packaging/windows/build-linux.sh",
-      "sha256": "2fbe6342109d053baab650af9c6f4d5dc862579ef0a71d077ae84d2ccde3e88d",
+      "sha256": "ca40c69db405ea49fec02f7fad7a47d4b6bfddc567d676d9fc3dbed59fa96a03",
       "note": "Kubuntu MinGW invocation of the real root and explicit gateway vcpkg manifest; configure-only, errors/argument guards and bin runtime path; never run for product generation in this session.",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
       "destination": "packaging/windows/build.ps1",
-      "sha256": "fa26ad6542034d607af3561fc46501e8f819fd32e18f966e68f952e06b2236d5",
+      "sha256": "d5e5eb65ce0d1fac42081f69d191de888c480b13d6350e0cfa497adde6da9135",
       "note": "MSVC invocation of the real root, explicit gateway manifest, host target ON, tests OFF and configure-only; copy app-local DLLs beside the EXE. Execution pending on Windows.",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
       "destination": "packaging/windows/README.md",
-      "sha256": "6c956e6631400f31955ceef3a49be7b6e28dac2a0dc987feb04cb3c475a62025",
+      "sha256": "937801743ad4823be6c272bba105ed4f678e8faa77c3faf38b3809e8e9553fe6",
       "note": "Windows build prerequisites, source/manifest/runtime paths, configure-only semantics, MSVC DLL deployment and exact configure-test limitations.",
       "layout_note": "English developer documentation or external workspace build/test paths only"
     },
     {
       "destination": "test/windows-build.test.py",
-      "sha256": "c3829979f5964d46f6b78cdecce09a540af230004e968a62800b906d73e6e976",
+      "sha256": "9130bfe8d1b2ddf122ec16407b36555ebf2288ee6f1e73c17951735b5caf5446",
       "note": "Eight configure-only consumers: actual CMake File API with sentinel compilers/synthetic packages, target/standard/static libs/output paths/host OFF, Bash arguments/error propagation and static PowerShell contract."
     },
     {
@@ -2154,24 +2154,24 @@
     {
       "destination": "tools/bundle_ui.mjs",
       "note": "Preserve the explicit module registry/classic-script entry graph; transform syntax with pinned esbuild for chrome69, no minification, then validate classic syntax in Node. Node 18+ file URL handling.",
-      "sha256": "9580c0f845c52621856eda5c4e244f77f701994a4b3cbf5c69ce376e5477193e"
+      "sha256": "2ab429f025dec76cab7978434294b7a9701c53e1841622b474ace4cea919a035"
     },
     {
       "destination": "tools/package_wgt.py",
       "note": "Hash-verified canonical wake glue wrapped in a private factory; preserve canonical WASM and worker files, validate lazy helper assets without generating a product during checks.",
-      "sha256": "e5d4c592c7225841788907257edb158bb3e44166d73821da1f003ccbe9eb0838",
+      "sha256": "15e472b0cde1af172d7d483386b17c28355f0caed7e8b1722d580855d65b36f6",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
       "destination": "test/app-shell-browser.cjs",
       "note": "Reusable canonical Chromium fixture runner; optional legacy mode removes newer Object/Array/global APIs before the delivered bundle boots. Synthetic localhost only.",
-      "sha256": "4baf95be224df2818381a1d84a6868c887cb48f6c2542e26ebea210e4654c8d4",
+      "sha256": "ebc1b8d693b1347f3a2c60f6d7fd36479197209efa35b9e8552a1310a01aae23",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
       "destination": "test/ui-file-browser.cjs",
       "note": "Isolated packaged file:// boot with metadata/lazy-WoL checks, optional removed-API mode and configurable evidence directory; never generates a WGT.",
-      "sha256": "56832d5ca62b1c121602120e81356e1efe1d6ff5c61ce8672e7bd37fbdeadd42",
+      "sha256": "9f737321f1dd27c06bc8a94701eb209160697ff5100c727d2e171ca652941e1b",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
@@ -2182,7 +2182,7 @@
     {
       "destination": "test/tizen-compatibility.test.cjs",
       "note": "Five independent delivery regressions: ES2018 parsing of bundle/staged assets/lazy helper, removed runtime APIs, profile/error behavior, unchanged surround SDP and isolated Blob worker/frame identity.",
-      "sha256": "4b870c8f25d5f65a9c2e8e36415839be8c53849322b88d5146e6823b4d918569"
+      "sha256": "3420a3ac43374ddcd748afac789749e95660dc5082adb397ba9311b959c5abe5"
     },
     {
       "destination": "test/tizen-compatibility.fixture.html",

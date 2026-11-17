@@ -1,10 +1,13 @@
 """Stage the actual static-build licenses and hashes outside the source checkout."""
 from pathlib import Path
-import argparse,json,hashlib,shutil
+import argparse,json,hashlib,shutil,os
 ROOT=Path(__file__).resolve().parents[2]
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('output',type=Path);parser.add_argument('--sources',required=True,type=Path);args=parser.parse_args()
-    output=args.output.resolve();support=output/'install-support/windows';licenses=support/'licenses';licenses.mkdir(parents=True,exist_ok=True)
+    workspace=Path(os.environ.get('VIBELIGHT_WORKSPACE',ROOT.parent)).resolve()
+    output=args.output.resolve()
+    support=(workspace/'local-data' if output==workspace else output)/'install-support/windows'
+    licenses=support/'licenses';licenses.mkdir(parents=True,exist_ok=True)
     lock=json.loads((ROOT/'tools/windows/sources.lock.json').read_text());rows=[]
     for item in lock['components']:
         base=args.sources/item.get('parent',item['name'])
@@ -20,8 +23,7 @@ def main():
         base=ROOT/'gateway/third_party/moonlight-common-c'/name
         for file in base.iterdir():
             if file.is_file() and file.name.upper().startswith(('LICENSE','COPYING')):shutil.copyfile(file,licenses/(name+'-'+file.name))
-    workspace=Path(__import__('os').environ.get('VIBELIGHT_WORKSPACE',ROOT.parent))
-    shutil.copyfile(workspace/'dependencies/windows-build-tools/dav1d-1.5.1/COPYING',licenses/'dav1d-COPYING')
+    shutil.copyfile(workspace/'local-data/dependencies/windows-build-tools/dav1d-1.5.1/COPYING',licenses/'dav1d-COPYING')
     shutil.copyfile(ROOT/'LICENSE',support/'LICENSE');shutil.copyfile(ROOT/'gateway/THIRD_PARTY_NOTICES.md',licenses/'UPSTREAM_NOTICES.md')
     for source in [Path('/usr/share/doc/gcc-13-mingw-w64-x86-64-posix/copyright'),Path('/usr/share/doc/mingw-w64-common/copyright')]:
         if source.exists():shutil.copyfile(source,licenses/(source.parent.name+'-copyright'))

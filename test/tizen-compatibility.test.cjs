@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),cp=require('node:child_process'),os=require('node:os');
-const test=require('node:test'),assert=require('node:assert/strict'),acorn=require('acorn');
+const test=require('node:test'),assert=require('node:assert/strict'),acorn=require('../tools/local-tools.cjs').requireTool('acorn');
 const root=path.resolve(__dirname,'..'),bundle=()=>fs.readFileSync(path.join(root,'client/gateway/ui/app.bundle.js'),'utf8');
 function modules(){
   const source=bundle(),entry='__require("client/gateway/ui/boot.mjs");';

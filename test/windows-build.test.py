@@ -116,7 +116,7 @@ class WindowsBuild(unittest.TestCase):
         self.assertEqual(args[args.index('-S')+1],str(project))
         self.assertIn('-DVCPKG_MANIFEST_DIR='+str(project/'gateway'),args)
         self.assertIn('-DVIBELIGHT_BUILD_WINDOWS_HOST=ON',args);self.assertIn('-DBUILD_TESTING=OFF',args)
-        self.assertFalse((project/'artefatos').exists());self.assertNotIn('--build',args)
+        self.assertFalse((project/'artifacts').exists());self.assertNotIn('--build',args)
 
     def test_bash_rejects_unknown_arguments_before_invoking_cmake(self):
         result,calls,_=self.bash('--not-an-option');self.assertNotEqual(result.returncode,0);self.assertEqual(calls,[])

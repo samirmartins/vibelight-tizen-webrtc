@@ -1,9 +1,10 @@
-// Minimal classic-script bundler for the UI entry graph. No external deps: named
+// Classic-script UI bundler with pinned esbuild syntax conversion. Handles named
 // imports/exports only, which is the shape used by this project.
 import {readFileSync,writeFileSync} from 'node:fs';
 import {dirname,resolve,relative} from 'node:path';
 import {Script} from 'node:vm';
-import {transformSync} from 'esbuild';
+import localTools from './local-tools.cjs';
+const {transformSync}=localTools.requireTool('esbuild');
 import {fileURLToPath} from 'node:url';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');

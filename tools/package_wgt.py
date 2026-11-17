@@ -7,7 +7,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = Path(os.environ.get('VIBELIGHT_WORKSPACE', ROOT.parent)).resolve()
-STAGE = WORKSPACE / 'build/wgt-stage'
+STAGE = WORKSPACE / 'local-data/build/wgt-stage'
 OUT_DIR = Path(os.environ.get('VIBELIGHT_ARTIFACT_DIR', WORKSPACE)).resolve()
 if OUT_DIR == ROOT or ROOT in OUT_DIR.parents:
     raise ValueError('Installer output must stay outside the source checkout')
@@ -124,7 +124,9 @@ def main():
     output=OUT_DIR/('VibeLight-WebRTC-'+info['version']+'-unsigned.wgt')
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         for path in files: archive.write(path, path.relative_to(STAGE))
-    (OUT_DIR / 'wgt-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    metadata_dir = WORKSPACE / 'local-data/install-support' if OUT_DIR == WORKSPACE else OUT_DIR
+    metadata_dir.mkdir(parents=True, exist_ok=True)
+    (metadata_dir / 'wgt-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(f'{output} ({output.stat().st_size} bytes, {len(files)} files, unsigned)')
 
 if __name__ == '__main__': main()

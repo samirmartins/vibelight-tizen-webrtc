@@ -4,7 +4,6 @@ build
 .cache
 .local
 evidence
-evidence
 *.wgt
 *.exe
 *.p12
@@ -13,3 +12,4 @@ evidence
 *.key
 .env
 .env.*
+local-data

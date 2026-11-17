@@ -5,16 +5,19 @@ Use a parent workspace for every local or generated input/output:
 ```text
 workspace/
   vibelight-tizen-webrtc/   source checkout
-  node_modules/            pinned JavaScript build tools
-  dependencies/            downloaded, verified native build inputs
-  build/                   regenerable compilation output
-  evidence/                local test/build reports
+  local-data/
+    dependencies/          verified native build inputs
+    node_modules/          pinned JavaScript build tools
+    install-support/       current artifact notices and metadata
+    build/                 created on demand, regenerable
+    cache/                 created on demand, regenerable
+    evidence/              created only for an actual check run
   VibeLight-WebRTC-0.1.0-unsigned.wgt
   VibeLight-WebRTC-gateway.exe
   SHA256SUMS
 ```
 
-Local plans, private history, installation support and quarantine do not belong in
+Local plans, private history and installation support do not belong in
 the source checkout. Neither the original WASM checkout nor the old prototype is
 required to package this client. `resources/wake/` contains the publicly released,
 hash-verified helper assets; it contains no package signatures or private identities.
@@ -35,10 +38,11 @@ python3 tools/package_wgt.py
 ```
 
 `setup-js.mjs` installs the pinned lockfile outside the checkout. Existing matching
-tools are reused; mismatched tools are not deleted automatically. The widget and
-its private manifest are written to the parent directory. `VIBELIGHT_WORKSPACE`
+tools are reused; mismatched tools are not deleted automatically. The widget is written to the parent directory; its private manifest goes to
+`local-data/install-support/`. `VIBELIGHT_WORKSPACE`
 selects another parent workspace; `VIBELIGHT_ARTIFACT_DIR` selects an external output
-folder. Installer output inside this checkout is rejected.
+folder. Installer output inside this checkout is rejected. Build/test scratch files
+and dependency installs stay under `local-data/`, never at the workspace root.
 
 The WGT is unsigned. Use the appropriate Tizen installation/signing profile;
 packaging does not install, sign, or modify another app's identity.
@@ -61,17 +65,16 @@ bash packaging/windows/build-docker-local.sh
 
 Sources are pinned and verified by content manifest; build-tool archives have
 locked SHA-256 values. Downloads and compilation remain outside this checkout.
-The container has no network access, mounts dependency sources read-only and hides
-the `quarantine/` directory. OpenSSL is built from the pinned source when its
+The container has no network access and mounts dependency sources read-only. OpenSSL is built from the pinned source when its
 private static prefix is absent. The gateway is linked statically against its
 non-system dependencies. No gateway executable or service is launched by the build.
 
-The EXE is written to the parent workspace, with licenses under `install-support/`
+The EXE is written to the parent workspace, with licenses under `local-data/install-support/`
 and hashes in `SHA256SUMS`. A detached validation build can set external paths:
 
 ```sh
-VIBELIGHT_BUILD_DIR=/path/to/workspace/build/validation \
-VIBELIGHT_ARTIFACT_DIR=/path/to/workspace/evidence/validation \
+VIBELIGHT_BUILD_DIR=/path/to/workspace/local-data/build/validation \
+VIBELIGHT_ARTIFACT_DIR=/path/to/workspace/local-data/evidence/validation \
 bash packaging/windows/build-docker-local.sh
 ```
 
@@ -82,7 +85,7 @@ MSVC's dynamic triplet also requires its deployed DLLs beside the executable.
 
 ```sh
 python3 tools/build_protocol_probe.py
-VIBELIGHT_PROTOCOL_PROBE="$(realpath ../build/native-protocol-probe/ProtocolBridgeProbe)" \
+VIBELIGHT_PROTOCOL_PROBE="$(realpath ../local-data/build/native-protocol-probe/ProtocolBridgeProbe)" \
   node --test client/gateway/tests/*.test.mjs test/*.test.cjs
 ```
 
