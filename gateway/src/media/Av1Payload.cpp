@@ -3,7 +3,7 @@
 #include <stdexcept>
 
 namespace gateway {
-std::vector<std::vector<std::uint8_t>> av1RtpPayloads(
+std::vector<std::vector<std::byte>> av1RtpPayloads(
     std::span<const std::uint8_t> data, std::size_t maxPayload) {
     if (data.empty() || data.size() > 16 * 1024 * 1024 || maxPayload < 4 || maxPayload > 1400)
         throw std::invalid_argument("Invalid AV1 temporal unit or RTP payload limit");
@@ -39,13 +39,13 @@ std::vector<std::vector<std::uint8_t>> av1RtpPayloads(
     }
     if (obus.empty()) throw std::invalid_argument("AV1 access unit contains no transferable OBU");
     const bool newSequence = std::any_of(obus.begin(), obus.end(), [](const auto& obu) { return obu.type == 1; });
-    std::vector<std::vector<std::uint8_t>> result;
+    std::vector<std::vector<std::byte>> result;
     auto lebBytes = [](std::size_t count) { unsigned n = 1; while (count >= 128) { ++n; count >>= 7; } return n; };
     std::size_t indexObu = 0, offset = 0;
     while (indexObu < obus.size()) {
-        std::vector<std::uint8_t> payload;
+        std::vector<std::byte> payload;
         payload.reserve(maxPayload);
-        payload.push_back((offset ? 0x80 : 0) | (result.empty() && newSequence ? 0x08 : 0));
+        payload.push_back(static_cast<std::byte>((offset ? 0x80 : 0) | (result.empty() && newSequence ? 0x08 : 0)));
         while (indexObu < obus.size()) {
             const auto& obu = obus[indexObu];
             const auto remaining = obu.header + obu.size - offset;
@@ -59,16 +59,16 @@ std::vector<std::vector<std::uint8_t>> av1RtpPayloads(
             if (obu.type == 1 && indexObu + 1 < obus.size() && count == remaining
                 && count > 1 && space - count - lebBytes(count) < 2) --count;
             for (auto value = count;; value >>= 7) {
-                payload.push_back((value & 127) | (value >= 128 ? 128 : 0));
+                payload.push_back(static_cast<std::byte>((value & 127) | (value >= 128 ? 128 : 0)));
                 if (value < 128) break;
             }
             for (std::size_t i = offset; i < offset + count; ++i) {
                 auto value = i < obu.header ? data[obu.start + i] : data[obu.payload + i - obu.header];
                 if (i == 0) value &= ~2;
-                payload.push_back(value);
+                payload.push_back(static_cast<std::byte>(value));
             }
             offset += count;
-            if (offset < obu.header + obu.size) { payload[0] |= 0x40; break; }
+            if (offset < obu.header + obu.size) { payload[0] |= std::byte{0x40}; break; }
             ++indexObu;offset = 0;
         }
         result.push_back(std::move(payload));

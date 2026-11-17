@@ -110,6 +110,12 @@ For actual NACK retention/recovery tests on the portable build, also configure w
 This reuses four unmodified libdatachannel source files from the verified offline
 source bundle (no download, host startup or network). Without this input the NACK
 suite is explicitly unavailable; the other portable suites remain usable.
+On Linux, add `-DVIBELIGHT_RTC_LOOPBACK_TEST=ON` with the same verified source root
+to build the production media sender against the frozen native libdatachannel.
+`WebRtcMediaSender` checks AV1 fragment allocations and RTP bytes.
+`WebRtcTransportSend` connects two loopback-only peers and injects socket send errors
+at the real UDP boundary. It verifies failure visibility, later delivery and SRTCP
+NACK repair. These synthetic packets do not exercise decoding, host capture or Wi-Fi.
 Windows host test builds use their existing libdatachannel target for the NACK
 suite and additionally register the maintained WebRTC media-sender suite;
 this does not provide Windows UI/service runtime coverage. The protocol probe uses

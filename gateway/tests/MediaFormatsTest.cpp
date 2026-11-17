@@ -5,6 +5,7 @@
 #include "webrtc/SamsungSdp.h"
 #include <algorithm>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 
 namespace {
@@ -23,19 +24,21 @@ void rejected(const std::vector<std::uint8_t>& input) {
 int main() {
     try {
         const auto small = gateway::av1RtpPayloads(std::vector<std::uint8_t>{0x12,0,0x0a,3,1,2,3,0x32,2,4,5});
-        require(small == std::vector<std::vector<std::uint8_t>>{{0x08,4,8,1,2,3,3,0x30,4,5}}, "AV1 OBU aggregation/bytes/N/W changed");
+        const auto toUint8 = [](std::byte value) { return std::to_integer<std::uint8_t>(value); };
+        const std::vector<std::uint8_t> expectedSmall{0x08,4,8,1,2,3,3,0x30,4,5};
+        require(small.size() == 1 && std::ranges::equal(small[0], expectedSmall, {}, toUint8), "AV1 OBU aggregation/bytes/N/W changed");
         std::vector<std::uint8_t> large{0x0e,0x20,0xc8,1}; // Extended sequence header, length 200.
         for (int i = 0; i < 200; ++i) large.push_back(static_cast<std::uint8_t>(i));
         const auto fragmented = gateway::av1RtpPayloads(large, 33);
         std::vector<std::uint8_t> joined;
         for (std::size_t i = 0; i < fragmented.size(); ++i) {
             const auto& part = fragmented[i];
-            require(part.size() <= 33 && ((part[0] & 0x80) != 0) == (i != 0)
-                && ((part[0] & 0x40) != 0) == (i + 1 != fragmented.size()), "AV1 fragment boundaries wrong");
+            require(part.size() <= 33 && ((toUint8(part[0]) & 0x80) != 0) == (i != 0)
+                && ((toUint8(part[0]) & 0x40) != 0) == (i + 1 != fragmented.size()), "AV1 fragment boundaries wrong");
             std::size_t cursor=1,count=0;unsigned shift=0;
-            for(;;){const auto byte=part[cursor++];count|=std::size_t(byte&127)<<shift;shift+=7;if(!(byte&128))break;}
+            for(;;){const auto byte=toUint8(part[cursor++]);count|=std::size_t(byte&127)<<shift;shift+=7;if(!(byte&128))break;}
             require(count==part.size()-cursor,"AV1 fragment length invalid");
-            joined.insert(joined.end(), part.begin() + cursor, part.end());
+            std::transform(part.begin() + cursor, part.end(), std::back_inserter(joined), toUint8);
         }
         std::vector<std::uint8_t> expected{0x0c,0x20};expected.insert(expected.end(), large.begin() + 4, large.end());
         require(joined == expected, "AV1 extension/large OBU payload corrupted");

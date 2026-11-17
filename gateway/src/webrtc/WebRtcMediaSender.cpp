@@ -14,14 +14,7 @@ public:
     using rtc::RtpPacketizer::RtpPacketizer;
 private:
     std::vector<rtc::binary> fragment(rtc::binary data) override {
-        const auto payloads = av1RtpPayloads({reinterpret_cast<const std::uint8_t*>(data.data()), data.size()});
-        std::vector<rtc::binary> result;
-        result.reserve(payloads.size());
-        for (const auto& payload : payloads) {
-            const auto* begin = reinterpret_cast<const std::byte*>(payload.data());
-            result.emplace_back(begin, begin + payload.size());
-        }
-        return result;
+        return av1RtpPayloads({reinterpret_cast<const std::uint8_t*>(data.data()), data.size()});
     }
 };
 }

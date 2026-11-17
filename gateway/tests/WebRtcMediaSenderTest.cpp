@@ -2,12 +2,28 @@
 #include "media/OpusLayout.h"
 #include "webrtc/SamsungSdp.h"
 
+#include <algorithm>
+#include <cstdlib>
 #include <iostream>
+#include <new>
 #include <memory>
 #include <stdexcept>
 #include <string>
 
 #include <rtc/rtc.hpp>
+
+namespace {
+thread_local bool countFragments = false;
+thread_local std::size_t fragmentAllocations = 0;
+}
+void* operator new(std::size_t size)
+{
+    if (countFragments && size == 1200) ++fragmentAllocations;
+    if (auto* result = std::malloc(size == 0 ? 1 : size)) return result;
+    throw std::bad_alloc();
+}
+void operator delete(void* data) noexcept { std::free(data); }
+void operator delete(void* data, std::size_t) noexcept { std::free(data); }
 
 namespace {
 
@@ -81,6 +97,35 @@ int main()
             require(bytes[4]==0&&bytes[5]==0&&bytes[6]==0x23&&bytes[7]==0x28,"AV1 RTP timestamp changed");
         }
         require(std::uint8_t((*packets[0])[12])==0x08,"AV1 aggregation header wrong");
+        // 3591 OBU bytes produce three 1200-byte payloads, including RTP AV1 framing.
+        rtc::binary large(3593, std::byte{0x37});
+        large[0] = std::byte{0x32};
+        large[1] = std::byte{0x86};
+        large[2] = std::byte{0x1c};
+        rtc::message_vector fragments{
+            rtc::make_message(std::move(large), std::make_shared<rtc::FrameInfo>(std::uint32_t{9060}))};
+        countFragments = true;
+        av1->outgoing(fragments, [](rtc::message_ptr){});
+        countFragments = false;
+        require(fragments.size() == 3, "Expected three full AV1 RTP payloads");
+        require(fragmentAllocations == fragments.size(),
+                "Expected one 1200-byte allocation per fragment, got " + std::to_string(fragmentAllocations));
+        for (std::size_t i = 0; i < fragments.size(); ++i) {
+            const auto& packet = *fragments[i];
+            require(packet.size() == 1212, "RTP payload size changed");
+            require((std::to_integer<unsigned>(packet[1]) & 128) == (i == 2 ? 128 : 0),
+                    "Only final fragment must be marked");
+            constexpr std::byte headers[]{std::byte{0x40}, std::byte{0xc0}, std::byte{0x80}};
+            require(packet[12] == headers[i] && packet[13] == std::byte{0xad}
+                        && packet[14] == std::byte{0x09}, "AV1 fragment header or length changed");
+            require(packet[15] == (i == 0 ? std::byte{0x30} : std::byte{0x37})
+                        && std::all_of(packet.begin() + 16, packet.end(),
+                                       [](std::byte value) { return value == std::byte{0x37}; }),
+                    "AV1 fragment bytes changed");
+            require(packet[4] == std::byte{0} && packet[5] == std::byte{0}
+                        && packet[6] == std::byte{0x23} && packet[7] == std::byte{0x64},
+                    "Fragmented AV1 RTP timestamp changed");
+        }
         rtc::Description::Video av1Description("video",rtc::Description::Direction::SendOnly);
         av1Description.addAV1Codec(96,"profile=0;level-idx=13;tier=0");
         require(gateway::hasExpectedVideoCodec(av1Description.generateSdp(),gateway::VideoCodec::AV1),"Generated AV1 SDP rejected");

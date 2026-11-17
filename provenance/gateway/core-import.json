@@ -1654,8 +1654,8 @@
     },
     {
       "destination": "gateway/tests/MediaFormatsTest.cpp",
-      "sha256": "cb6028885d6be42932f75ab81a753b806cdf85e985b6b521abc017bb240d70da",
-      "reason": "Assert supported AV1 Main10/Rec.2020 HDR rather than the superseded AV1 HDR rejection. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+      "sha256": "976c75aec4446e897bf710bec1217abfdef13c51710387d7075ceee2803fac68",
+      "reason": "Assert supported AV1 Main10/Rec.2020 HDR rather than the superseded AV1 HDR rejection. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Preserve byte-level RTP and OBU verification for owned AV1 fragments."
     },
     {
       "destination": "gateway/src/media/MediaSender.h",
@@ -1669,8 +1669,8 @@
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.cpp",
-      "sha256": "c9d678b784a07cc0b4b80f16ed15b39734c67f4d065bd5d05098f4e4be13d2c5",
-      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+      "sha256": "d36b0a2bf915553614e89d5601059396ccb6dee9cb80b44e14cc751edafbff34",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Return owned AV1 fragments directly, preserving RTP framing."
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
@@ -1686,6 +1686,21 @@
       "destination": "gateway/third_party/moonlight-common-c/src/AudioStream.c",
       "reason": "Preserve ordered audio sample intervals across LBQ overflow using producer delivery indices and decoder-thread loss callbacks; report decryption failures as one lost interval. Queue bounds, direct submission and encoded payloads stay unchanged.",
       "sha256": "103c6d6b85c12d7888c28d035ad1136ee1bebc6c2f8293d93dcf12d8bc101716"
+    },
+    {
+      "destination": "gateway/tests/WebRtcMediaSenderTest.cpp",
+      "reason": "Check actual RTP output and allocations for full AV1 fragments.",
+      "sha256": "714696ed01272e93e7c5bb66ccefbc5edf4998b966032e3236ade65ed05121c8"
+    },
+    {
+      "destination": "gateway/src/media/Av1Payload.cpp",
+      "reason": "Emit owned RTC-compatible byte buffers directly without a second fragment allocation.",
+      "sha256": "07062c84dac1b896436ad067403dad3ebf31373db6f842c2bffe561f6a2f868e"
+    },
+    {
+      "destination": "gateway/src/media/Av1Payload.h",
+      "reason": "Expose owned RTP fragment bytes for direct return to the WebRTC packetizer.",
+      "sha256": "dedc4d3428717f87fc8f4e077dad33be69c6ea78d4b6b01dd7649a210987b01b"
     }
   ],
   "local_files": [
@@ -2252,8 +2267,8 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "bf041a76bb230583c50f1d638ccf1ec9f2b6ad860d79e3911df779990a8fb1da",
-      "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references"
+      "sha256": "db8b823d1797dc80fb313cd42c8ae1ca124019f9264e4b1156c64ed0ddf36fc3",
+      "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references Register opt-in native tests using the actual pinned RTC transports."
     },
     {
       "destination": "gateway/tests/GatewayServicesTest.cpp",
@@ -2319,6 +2334,11 @@
       "destination": "test/menu-background.fixture.html",
       "sha256": "b3b28a9e387f009850653e189261b8b5060a9ef7a940ac2822421360453049b4",
       "note": "Actual shell/session lifecycle consumer from pre-candidate batch one."
+    },
+    {
+      "destination": "gateway/tests/WebRtcTransportSendTest.cpp",
+      "note": "Exercise actual loopback SRTP/ICE UDP sends with a test-only sendto failure injector.",
+      "sha256": "dc8892028f8dfcdb946279544dbf7725468ededfc3631a155f764df4702f24a9"
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"
