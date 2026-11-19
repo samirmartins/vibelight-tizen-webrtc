@@ -7221,7 +7221,7 @@ Fingerprint: ${entry.fingerprint}`;
             ["PC", `processing mean/max --/-- ms · gateway RTP interval ${fmt(value("HostRtp", "mean"))} ms`],
             ["TV work", `decode ${fmt(live.decodeMs, 2)} ms · video buffer ${fmt(live.videoBufferMs)} ms`],
             ["Decoder", decoderDetail],
-            ["Audio", `buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent, 2)}%`],
+            ["Audio", `buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent, 2)}% · sync est. ${fmt(live.estimatedPlayoutOffsetMs)} ms`],
             ["Events", `freezes ${fmt(value("Video", "freezes"), 0)} · missed compositor callbacks ${fmt(value("Composition", "missedCallbacks"), 0)}`]
           ];
           const text = rows.map(([label, detail]) => tr(label) + ": " + tr(detail)).join("\n") + "\n" + tr("Only on this TV · Settings → Last diagnosis");
@@ -7549,6 +7549,7 @@ Fingerprint: ${entry.fingerprint}`;
             var _a2;
             return (row == null ? void 0 : row.type) === "inbound-rtp" && ((_a2 = row.kind) != null ? _a2 : row.mediaType) === "audio" && !row.isRemote;
           });
+          const estimatedPlayoutOffsetMs = finite(videoStats == null ? void 0 : videoStats.estimatedPlayoutTimestamp) && finite(audioStats == null ? void 0 : audioStats.estimatedPlayoutTimestamp) ? audioStats.estimatedPlayoutTimestamp - videoStats.estimatedPlayoutTimestamp : null;
           const transport = reports.find((row) => (row == null ? void 0 : row.type) === "transport" && row.selectedCandidatePairId);
           const pair = transport ? reports.find((row) => row.id === transport.selectedCandidatePairId) : reports.find((row) => (row == null ? void 0 : row.type) === "candidate-pair" && row.nominated && row.state === "succeeded");
           const beforeVideo = videoStats ? this.previous.get(videoStats.id) : null;
@@ -7634,7 +7635,8 @@ Fingerprint: ${entry.fingerprint}`;
             decodeMs: ratio(decodeSeconds === null ? null : 1e3 * decodeSeconds, decoded),
             videoBufferMs: ratio(videoDelay === null ? null : 1e3 * videoDelay, videoEmitted),
             audioBufferMs: ratio(audioDelay === null ? null : 1e3 * audioDelay, audioEmitted),
-            concealPercent: ratio(concealed === null ? null : 100 * concealed, audioSamples)
+            concealPercent: ratio(concealed === null ? null : 100 * concealed, audioSamples),
+            estimatedPlayoutOffsetMs
           };
           if (elapsed !== null) this.trend.add(elapsed, {
             decodedFps: this.live.decodedFps,
@@ -7698,7 +7700,7 @@ Fingerprint: ${entry.fingerprint}`;
           }
         }
         groups() {
-          var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+          var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
           const totals = this.totals, has = (name) => this.present.has(name), seconds = (_a = totals == null ? void 0 : totals.duration) != null ? _a : 0;
           return {
             Video: {
@@ -7726,6 +7728,7 @@ Fingerprint: ${entry.fingerprint}`;
               bufferMs: field(totals && totals.audioEmitted > 0 ? 1e3 * totals.audioDelay / totals.audioEmitted : null, "ms", "session"),
               jitterMs: field(totals && totals.jitterN > 0 ? 1e3 * totals.jitterSum / totals.jitterN : null, "ms", "sample"),
               concealPercent: field(has("concealed") && has("audioSamples") && totals.audioSamples > 0 ? 100 * totals.concealed / totals.audioSamples : null, "%", "session"),
+              estimatedPlayoutOffsetMs: field(finite((_b = this.live) == null ? void 0 : _b.estimatedPlayoutOffsetMs) ? this.live.estimatedPlayoutOffsetMs : null, "ms", "engine NTP playout estimate"),
               packetsLost: field(has("audioLost") ? totals.audioLost : null, "packets", "session"),
               samplesReceived: field(has("audioSamples") ? totals.audioSamples : null, "samples", "session"),
               concealedSamples: field(has("concealed") ? totals.concealed : null, "samples", "session")
@@ -7743,10 +7746,10 @@ Fingerprint: ${entry.fingerprint}`;
             Composition: this.presentation.groups(),
             CompositionRtp: this.presentation.rtp.fields("ms"),
             ...this.decoderSettings ? { Decoder: {
-              status: field((_c = (_b = this.decoder) == null ? void 0 : _b.status) != null ? _c : null, "state", "opt-in MediaCapabilities query"),
-              smooth: field((_e = (_d = this.decoder) == null ? void 0 : _d.smooth) != null ? _e : null, "boolean", "opt-in MediaCapabilities query"),
-              powerEfficient: field((_g = (_f = this.decoder) == null ? void 0 : _f.powerEfficient) != null ? _g : null, "boolean", "opt-in MediaCapabilities query"),
-              reason: field((_i = (_h = this.decoder) == null ? void 0 : _h.reason) != null ? _i : null, "text", "opt-in MediaCapabilities query")
+              status: field((_d = (_c = this.decoder) == null ? void 0 : _c.status) != null ? _d : null, "state", "opt-in MediaCapabilities query"),
+              smooth: field((_f = (_e = this.decoder) == null ? void 0 : _e.smooth) != null ? _f : null, "boolean", "opt-in MediaCapabilities query"),
+              powerEfficient: field((_h = (_g = this.decoder) == null ? void 0 : _g.powerEfficient) != null ? _h : null, "boolean", "opt-in MediaCapabilities query"),
+              reason: field((_j = (_i = this.decoder) == null ? void 0 : _i.reason) != null ? _j : null, "text", "opt-in MediaCapabilities query")
             } } : {},
             ...this.encoded.groups(),
             Trend: this.trend.fields(),
@@ -7783,7 +7786,8 @@ Fingerprint: ${entry.fingerprint}`;
             "CompositionRtp: RTP intervals only for adjacent compositor callbacks, not all received/captured frames.",
             "EncodedFrames: depacketized encoded access units, not network bytes or packets/frame. Last worker window may be incomplete.",
             "JavaScript heap is a nonstandard estimate, not TV RAM, decoder memory or CPU. Timer delay is main-thread scheduling.",
-            "Trend: first/last 10 measured seconds; coverage excludes gaps, recovery downtime and invalid counter intervals."
+            "Trend: first/last 10 measured seconds; coverage excludes gaps, recovery downtime and invalid counter intervals.",
+            "Audio estimated playout offset is engine NTP audio minus video, not physical A/V sync."
           );
           if (!this.presentation.available) notes.push("Composition callbacks unavailable on this browser.");
           if (!this.encoded.host.n) notes.push("Encoded frame source unavailable or no complete observation window.");

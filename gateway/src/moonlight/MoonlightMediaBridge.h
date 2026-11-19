@@ -45,12 +45,14 @@ public:
     using Logger = std::function<void(const std::string&)>;
     using ValidationFailureHandler = std::function<void(const std::string&)>;
     using PendingFramesProvider = std::function<int()>;
+    using PendingAudioProvider = std::function<int()>;
 
     MoonlightMediaBridge(MediaSender& sender,
                          StreamSettings settings,
                          Logger logger,
                          ValidationFailureHandler validationFailureHandler = {},
-                         PendingFramesProvider pendingFramesProvider = {});
+                         PendingFramesProvider pendingFramesProvider = {},
+                         PendingAudioProvider pendingAudioProvider = {});
     ~MoonlightMediaBridge();
 
     MoonlightMediaBridge(const MoonlightMediaBridge&) = delete;
@@ -100,6 +102,7 @@ private:
     Logger logger_;
     ValidationFailureHandler validationFailureHandler_;
     PendingFramesProvider pendingFramesProvider_;
+    PendingAudioProvider pendingAudioProvider_;
     DECODER_RENDERER_CALLBACKS videoCallbacks_{};
     AUDIO_RENDERER_CALLBACKS audioCallbacks_{};
 

@@ -44,7 +44,7 @@ export class StatisticsView {
       ['PC',`processing mean/max --/-- ms · gateway RTP interval ${fmt(value('HostRtp','mean'))} ms`],
       ['TV work',`decode ${fmt(live.decodeMs,2)} ms · video buffer ${fmt(live.videoBufferMs)} ms`],
       ['Decoder',decoderDetail],
-      ['Audio',`buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent,2)}%`],
+      ['Audio',`buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent,2)}% · sync est. ${fmt(live.estimatedPlayoutOffsetMs)} ms`],
       ['Events',`freezes ${fmt(value('Video','freezes'),0)} · missed compositor callbacks ${fmt(value('Composition','missedCallbacks'),0)}`],
     ];
     const text=rows.map(([label,detail])=>tr(label)+': '+tr(detail)).join('\n')+

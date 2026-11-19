@@ -160,6 +160,23 @@ test('a decoder query that settles after diagnostics stop cannot change the summ
   assert.equal(sampler.decoder,null);
 });
 
+test('engine playout timestamps expose an audio-minus-video sync estimate without inventing one',async()=>{
+  const clock=new FakeClock();let t=0;
+  const sampler=new WebRtcDiagnosticsSampler({clock,getStats:()=>report({
+    video:videoReport({timestamp:++t*1000,estimatedPlayoutTimestamp:1_000_000}),
+    audio:audioReport({estimatedPlayoutTimestamp:1_000_040})})});
+  sampler.start();await clock.advance(1000);
+  assert.equal(sampler.live.estimatedPlayoutOffsetMs,40);
+  assert.equal(count(sampler.groups(),'Audio','estimatedPlayoutOffsetMs'),40);
+  sampler.stop();
+  const missing=new WebRtcDiagnosticsSampler({clock,getStats:()=>report({
+    video:videoReport({timestamp:2000}),audio:audioReport({})})});
+  missing.start();await clock.advance(1000);
+  assert.equal(missing.live.estimatedPlayoutOffsetMs,null);
+  assert.equal(count(missing.groups(),'Audio','estimatedPlayoutOffsetMs'),null);
+  missing.stop();
+});
+
 test('missing counters do not dilute rate denominators or invent trends and heap',async()=>{
   const clock=new FakeClock();const rows=[videoReport({timestamp:1000}),
     videoReport({timestamp:2000,framesDecoded:60,bytesReceived:1000}),

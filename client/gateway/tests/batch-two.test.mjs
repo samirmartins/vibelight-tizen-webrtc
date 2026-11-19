@@ -126,6 +126,10 @@ test('the statistics view reports decoder capability as advisory state',()=>{
     Composition:{worstWindowP95:{value:18},max:{value:25},latePercent:{value:2.5}}}},
     {width:1920,height:1080,fps:60,codec:'h264',hdr:false,bitrateKbps:30000});
   assert.match(root.textContent,/Smoothness: source 16.7 ms · browser p95\/max 18.0\/25.0 ms · late 2.5%/);
+  root.textContent='';
+  view.show({live:{estimatedPlayoutOffsetMs:12},groups:{}},
+    {width:1920,height:1080,fps:60,codec:'h264',hdr:false,bitrateKbps:30000});
+  assert.match(root.textContent,/sync est. 12.0 ms/);
 });
 
 test('history deletion keeps selection/confirmation on failure and clears them only after confirmed persistence',()=>{

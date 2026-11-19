@@ -1509,8 +1509,8 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
-      "reason": "Capture opt-in host processing, assembly, forwarding, arrival and pending-decode-unit observations; no provider call when diagnostics are off.",
-      "sha256": "9b3d4c745e6fbfe06cff4abde8de6c74b11cdcce55c64fbfc18012efd5cce20d"
+      "reason": "Capture opt-in video timing/fila and audio pending-duration observations; provider calls are skipped when diagnostics are off.",
+      "sha256": "4b4601ccb89c525a77fd67e54522ca201f02a910223d0da7a331844d7f21078b"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1524,8 +1524,8 @@
     },
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.cpp",
-      "reason": "Provide the opt-in pending-video-frame count from Moonlight to the bridge diagnostics only.",
-      "sha256": "6d0e0643964c5523292bd01e8940cc0ee1f3c475d2fd73e9cbefd5594b113632"
+      "reason": "Provide opt-in Moonlight video decode-unit and audio pending-duration counts to bridge diagnostics only.",
+      "sha256": "f9edbdb91dd8e075cf4ce664c5a568ed58487983ee0cefca41d1e548a0d4fc07"
     },
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.h",
@@ -1674,13 +1674,13 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
-      "sha256": "cf24478cf6ef1eea1127897d97e23d10bf3e0a744a61f7151a3fb20c80775d03",
-      "reason": "Expose optional opt-in host processing, assembly, forwarding, arrival-interval and pending-decode-unit observations in video diagnostics."
+      "sha256": "9e302cb1d3daa4cdf8ff1c0b8ccb4003823ed01a3fb8b18f8a807932148564c4",
+      "reason": "Expose optional opt-in host processing, assembly, forwarding, arrival, pending-decode-unit and pending-audio observations."
     },
     {
       "destination": "gateway/tests/DiagnosticsOffTest.cpp",
-      "sha256": "eb4e3bd1bc9f3634835c4d996d3ecb6dc2939715e4fb214c5c2dd62d22767d12",
-      "reason": "Verify diagnostics OFF performs no per-frame collection, including the pending-frame provider."
+      "sha256": "995212add49f4def36355747ce19ffc47d540f3abf1037382ee004fa4596f61a",
+      "reason": "Verify diagnostics OFF performs no per-frame collection, including pending video/audio providers."
     },
     {
       "destination": "gateway/third_party/moonlight-common-c/src/AudioStream.c",
@@ -1861,8 +1861,8 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-sampler.mjs",
-      "sha256": "510c6c8192570f5ae169127edff71bb4879149b2698616a56d1b7d53ca5513b3",
-      "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines, conditional encoded source and a cancellable MediaCapabilities decoder audit. No raw stats/payload/addresses stored; not input-to-photon latency.",
+      "sha256": "5d0e82027ff2387287816e005a01607ed8500ed08c2eb74c6dcda7faba2b2bf4",
+      "note": "Opt-in allowlisted WebRTC sampler with video pacing, audio pending/sync estimates, recovery baselines and cancellable decoder audit; no raw stats/payload/addresses stored.",
       "reference_source": "client/src/diagnostics.mjs",
       "derived_from": [
         {
@@ -1999,13 +1999,13 @@
     },
     {
       "destination": "client/gateway/tests/diagnostics-sampler.test.mjs",
-      "sha256": "2864aec9bc27a9cd72612c36e582e03cb24a3ae9e4b1e95a59d5efdbb55abf99",
-      "note": "Diagnostic source consumers: OFF, known windows, RTP wrap, passthrough identity, plus opt-in decoder audit timing/cancellation."
+      "sha256": "3f211e5cdab8186127e8d743f8b93b5b863086a9c08dc220c4117e79381a54bb",
+      "note": "Diagnostic source consumers: OFF, windows, RTP wrap, passthrough identity, decoder audit and engine playout sync estimate."
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "84ff1a3f78c389d313230d70c21fde10511582faabe875ee29c0d399ebda1a81",
-      "note": "Compact opt-in live summary including source/presentation cadence, advisory decoder audit, complete local records and recovery observer lifecycle."
+      "sha256": "476ddf2d4ab2473f6755a504b6a4fba7ad152bb00b5af180327359949fbc93c1",
+      "note": "Compact opt-in live summary including source/presentation cadence, decoder audit and engine audio sync estimate."
     },
     {
       "destination": "client/gateway/ui/statistics-history.mjs",
@@ -2163,8 +2163,8 @@
     },
     {
       "destination": "client/gateway/tests/batch-two.test.mjs",
-      "sha256": "b3d4f1b56745cf612ad22ac7cd91a974c30c35623d1c9efd3a724ae8f5b984ea",
-      "note": "Behavioral consumers for independent stale stores, real opt-in sessions, last diagnosis, cadence and advisory decoder rows."
+      "sha256": "6bd913bb68e4a96bf72d8830eb51866e69cfe020457803e2164c1dc945b97d4e",
+      "note": "Behavioral consumers for independent stores, opt-in sessions, last diagnosis, cadence, decoder and audio sync rows."
     },
     {
       "destination": "test/batch-two.fixture.html",

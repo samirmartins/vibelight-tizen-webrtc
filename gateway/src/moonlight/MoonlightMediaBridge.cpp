@@ -47,12 +47,14 @@ MoonlightMediaBridge::MoonlightMediaBridge(MediaSender& sender,
                                            StreamSettings settings,
                                            Logger logger,
                                            ValidationFailureHandler validationFailureHandler,
-                                           PendingFramesProvider pendingFramesProvider)
+                                           PendingFramesProvider pendingFramesProvider,
+                                           PendingAudioProvider pendingAudioProvider)
     : sender_(sender)
     , settings_(settings)
     , logger_(std::move(logger))
     , validationFailureHandler_(std::move(validationFailureHandler))
     , pendingFramesProvider_(std::move(pendingFramesProvider))
+    , pendingAudioProvider_(std::move(pendingAudioProvider))
 {
     if (const auto error = validateStreamSettings(settings_)) {
         throw std::invalid_argument(*error);
@@ -554,6 +556,10 @@ void MoonlightMediaBridge::submitAudio(char* sampleData, int sampleLength)
     if (report) {
         std::ostringstream message;
         message << "Moonlight audio: " << packets << " packets, " << bytes << " bytes";
+        if (pendingAudioProvider_) {
+            const int pendingMs = pendingAudioProvider_();
+            if (pendingMs >= 0) message << ", pending audio=" << pendingMs << " ms";
+        }
         log(message.str());
     }
 }

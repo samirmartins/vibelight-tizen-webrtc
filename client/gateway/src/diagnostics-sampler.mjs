@@ -113,6 +113,9 @@ export class WebRtcDiagnosticsSampler {
     const reports=this.reports(stats);
     const videoStats=reports.find(row=>row?.type==='inbound-rtp'&&(row.kind??row.mediaType)==='video'&&!row.isRemote);
     const audioStats=reports.find(row=>row?.type==='inbound-rtp'&&(row.kind??row.mediaType)==='audio'&&!row.isRemote);
+    const estimatedPlayoutOffsetMs=finite(videoStats?.estimatedPlayoutTimestamp)
+      &&finite(audioStats?.estimatedPlayoutTimestamp)
+      ?audioStats.estimatedPlayoutTimestamp-videoStats.estimatedPlayoutTimestamp:null;
     const transport=reports.find(row=>row?.type==='transport'&&row.selectedCandidatePairId);
     const pair=transport?reports.find(row=>row.id===transport.selectedCandidatePairId):
       reports.find(row=>row?.type==='candidate-pair'&&row.nominated&&row.state==='succeeded');
@@ -184,6 +187,7 @@ export class WebRtcDiagnosticsSampler {
       videoBufferMs:ratio(videoDelay===null?null:1000*videoDelay,videoEmitted),
       audioBufferMs:ratio(audioDelay===null?null:1000*audioDelay,audioEmitted),
       concealPercent:ratio(concealed===null?null:100*concealed,audioSamples),
+      estimatedPlayoutOffsetMs,
     };
     if(elapsed!==null)this.trend.add(elapsed,{
       decodedFps:this.live.decodedFps,bitrateMbps:this.live.bitrateMbps,presentedFps,
@@ -254,6 +258,8 @@ export class WebRtcDiagnosticsSampler {
         jitterMs:field(totals&&totals.jitterN>0?1000*totals.jitterSum/totals.jitterN:null,'ms','sample'),
         concealPercent:field(has('concealed')&&has('audioSamples')&&totals.audioSamples>0
           ?100*totals.concealed/totals.audioSamples:null,'%','session'),
+        estimatedPlayoutOffsetMs:field(finite(this.live?.estimatedPlayoutOffsetMs)
+          ?this.live.estimatedPlayoutOffsetMs:null,'ms','engine NTP playout estimate'),
         packetsLost:field(has('audioLost')?totals.audioLost:null,'packets','session'),
         samplesReceived:field(has('audioSamples')?totals.audioSamples:null,'samples','session'),
         concealedSamples:field(has('concealed')?totals.concealed:null,'samples','session'),
@@ -296,7 +302,8 @@ export class WebRtcDiagnosticsSampler {
       'CompositionRtp: RTP intervals only for adjacent compositor callbacks, not all received/captured frames.',
       'EncodedFrames: depacketized encoded access units, not network bytes or packets/frame. Last worker window may be incomplete.',
       'JavaScript heap is a nonstandard estimate, not TV RAM, decoder memory or CPU. Timer delay is main-thread scheduling.',
-      'Trend: first/last 10 measured seconds; coverage excludes gaps, recovery downtime and invalid counter intervals.');
+      'Trend: first/last 10 measured seconds; coverage excludes gaps, recovery downtime and invalid counter intervals.',
+      'Audio estimated playout offset is engine NTP audio minus video, not physical A/V sync.');
     if(!this.presentation.available)notes.push('Composition callbacks unavailable on this browser.');
     if(!this.encoded.host.n)notes.push('Encoded frame source unavailable or no complete observation window.');
     if(this.encoded.failed)notes.push('Encoded observation failed; browser passthrough restored.');
