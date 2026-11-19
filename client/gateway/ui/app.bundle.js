@@ -5181,6 +5181,35 @@ Fingerprint: ${entry.fingerprint}`;
     __defs.set("client/gateway/src/webrtc-media.mjs", function(__exports, __require2) {
       const { defaults } = __require2("client/gateway/src/preferences.mjs");
       const { verifyMediaSdp, requestSurroundAnswer } = __require2("client/gateway/src/media-negotiation.mjs");
+      const LOW_LATENCY_PLAYOUT_HINT = 0;
+      function applyLowLatencyPlayout(receiver) {
+        if (!receiver) return false;
+        let applied = false;
+        try {
+          if ("jitterBufferTarget" in receiver) {
+            receiver.jitterBufferTarget = LOW_LATENCY_PLAYOUT_HINT;
+            applied = true;
+          }
+        } catch (_) {
+        }
+        try {
+          if ("playoutDelayHint" in receiver) {
+            receiver.playoutDelayHint = LOW_LATENCY_PLAYOUT_HINT / 1e3;
+            applied = true;
+          }
+        } catch (_) {
+        }
+        return applied;
+      }
+      function configureReceivers(peer) {
+        var _a, _b;
+        let applied = false;
+        try {
+          for (const receiver of (_b = (_a = peer == null ? void 0 : peer.getReceivers) == null ? void 0 : _a.call(peer)) != null ? _b : []) if (applyLowLatencyPlayout(receiver)) applied = true;
+        } catch (_) {
+        }
+        return applied;
+      }
       class WebRtcMedia {
         constructor(video, send, onChannels, Peer = globalThis.RTCPeerConnection, Stream = globalThis.MediaStream) {
           this.video = video;
@@ -5230,6 +5259,7 @@ Fingerprint: ${entry.fingerprint}`;
               event.track.stop();
               return;
             }
+            applyLowLatencyPlayout(event.receiver);
             if (!["video", "audio"].includes(event.track.kind) || stream.getTracks().some((t) => t.kind === event.track.kind)) {
               this.onFailure("Unexpected media track");
               this.close();
@@ -5274,6 +5304,7 @@ Fingerprint: ${entry.fingerprint}`;
           await peer.setLocalDescription(answer);
           if (current()) {
             verifyMediaSdp(peer.localDescription.sdp, this.settings);
+            configureReceivers(peer);
             await this.send({ version: 1, type: "answer", sessionId, sdp: peer.localDescription.sdp });
           }
         }
@@ -5314,6 +5345,8 @@ Fingerprint: ${entry.fingerprint}`;
           return section.replace(expression, (_, prefix, params) => prefix + params.split(";").filter((p) => !/^stereo=/.test(p.trim())).concat("stereo=1").join(";"));
         });
       }
+      __exports.LOW_LATENCY_PLAYOUT_HINT = LOW_LATENCY_PLAYOUT_HINT;
+      __exports.applyLowLatencyPlayout = applyLowLatencyPlayout;
       __exports.WebRtcMedia = WebRtcMedia;
     });
     __defs.set("client/gateway/src/media-negotiation.mjs", function(__exports, __require2) {
@@ -5469,6 +5502,21 @@ Fingerprint: ${entry.fingerprint}`;
           if ((channel == null ? void 0 : channel.readyState) !== "open" || channel.bufferedAmount > 65536) throw new Error("Controller channel is not ready");
           channel.send(JSON.stringify({ v: 2, ...message }));
         }
+        sendButtons(message) {
+          if (this.suppressed) return;
+          const text = JSON.stringify({ v: 2, ...message });
+          let sent = false;
+          for (const label of ["gamepad", "control"]) {
+            const channel = this.channels.get(label);
+            if ((channel == null ? void 0 : channel.readyState) !== "open" || channel.bufferedAmount > 65536) continue;
+            try {
+              channel.send(text);
+              sent = true;
+            } catch (_) {
+            }
+          }
+          if (!sent) throw new Error("Controller channel is not ready");
+        }
         releaseHeld() {
           var _a, _b;
           try {
@@ -5478,7 +5526,7 @@ Fingerprint: ${entry.fingerprint}`;
           for (const state of this.pads.values()) {
             if (!state.ready) continue;
             try {
-              this.send({ type: "gamepad-buttons", controllerId: state.id, seq: ++state.buttonSeq, buttons: 0, startHeld: false });
+              this.sendButtons({ type: "gamepad-buttons", controllerId: state.id, seq: ++state.buttonSeq, buttons: 0, startHeld: false });
               this.send({
                 type: "gamepad-state",
                 controllerId: state.id,
@@ -5548,7 +5596,7 @@ Fingerprint: ${entry.fingerprint}`;
             if (pad.ready) return;
             pad.ready = true;
             try {
-              for (const event of pad.edges) this.send(event);
+              for (const event of pad.edges) this.sendButtons(event);
               pad.edges.length = 0;
             } catch (error) {
               this.onFailure(error.message);
@@ -5670,7 +5718,7 @@ Fingerprint: ${entry.fingerprint}`;
               const value = controllerState(pad, shortcut ? null : state.map, state.suppressed, shortcut ? null : state.sources);
               if (!state.last || digitalKeys.some((key) => value[key] !== state.last[key])) {
                 const event = { type: "gamepad-buttons", controllerId: state.id, seq: ++state.buttonSeq, buttons: value.buttons, startHeld: value.startHeld };
-                if (state.ready) this.send(event);
+                if (state.ready) this.sendButtons(event);
                 else {
                   if (state.edges.length >= 128) throw new Error("Controller initialization queue is full");
                   state.edges.push(event);

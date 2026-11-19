@@ -33,12 +33,25 @@ export class GameplayInput {
   send(message){if(this.suppressed)return;const channel=this.channels.get('control');
     if(channel?.readyState!=='open'||channel.bufferedAmount>65536)throw new Error('Controller channel is not ready');
     channel.send(JSON.stringify({v:2,...message}));}
+  sendButtons(message){
+    if(this.suppressed)return;
+    const text=JSON.stringify({v:2,...message});
+    // Send the low-latency copy first, then the reliable fallback. Both carry
+    // the same sequence; the gateway drops the duplicate.
+    let sent=false;
+    for(const label of ['gamepad','control']){
+      const channel=this.channels.get(label);
+      if(channel?.readyState!=='open'||channel.bufferedAmount>65536)continue;
+      try{channel.send(text);sent=true;}catch(_){/* Try the other path. */}
+    }
+    if(!sent)throw new Error('Controller channel is not ready');
+  }
   releaseHeld(){
     try{this.pointer?.release?.();}catch(_){/* Teardown releases the rest. */}
     for(const state of this.pads.values()){
       if(!state.ready)continue;
       try{
-        this.send({type:'gamepad-buttons',controllerId:state.id,seq:++state.buttonSeq,buttons:0,startHeld:false});
+        this.sendButtons({type:'gamepad-buttons',controllerId:state.id,seq:++state.buttonSeq,buttons:0,startHeld:false});
         this.send({type:'gamepad-state',controllerId:state.id,seq:++state.seq,timestampMs:this.now(),buttons:0,startHeld:false,
           leftTrigger:0,rightTrigger:0,leftStickX:0,leftStickY:0,rightStickX:0,rightStickY:0});
       }catch(_){/* The gateway also neutralises a closed transport. */}
@@ -62,7 +75,7 @@ export class GameplayInput {
       if(message.reliableButtons!==true||!Number.isInteger(message.controllerSlot)||message.controllerSlot<0||message.controllerSlot>=16){
         this.onFailure('Controller protocol is not supported');return;}
       if(pad.ready)return;pad.ready=true;
-      try{for(const event of pad.edges)this.send(event);pad.edges.length=0;}catch(error){this.onFailure(error.message);}
+      try{for(const event of pad.edges)this.sendButtons(event);pad.edges.length=0;}catch(error){this.onFailure(error.message);}
     }else if(message.type==='rumble')this.rumble?.update(pad.id,message);
     else if(message.type==='mouse-mode'&&typeof message.active==='boolean')this.onStatus(message.active?'Controller mouse ON':'Controller mouse OFF');
   }
@@ -122,7 +135,7 @@ export class GameplayInput {
         const value=controllerState(pad,shortcut?null:state.map,state.suppressed,shortcut?null:state.sources);
         if(!state.last||digitalKeys.some(key=>value[key]!==state.last[key])){
           const event={type:'gamepad-buttons',controllerId:state.id,seq:++state.buttonSeq,buttons:value.buttons,startHeld:value.startHeld};
-          if(state.ready)this.send(event);else{if(state.edges.length>=128)throw new Error('Controller initialization queue is full');state.edges.push(event);}
+          if(state.ready)this.sendButtons(event);else{if(state.edges.length>=128)throw new Error('Controller initialization queue is full');state.edges.push(event);}
         }
         if(state.ready&&(now-state.lastSent>=50||!state.last||analogKeys.some(key=>value[key]!==state.last[key]))){
           // Only analog snapshots are replaceable. A heartbeat repairs the final sample after packet loss.

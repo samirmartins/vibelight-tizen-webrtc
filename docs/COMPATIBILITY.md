@@ -15,7 +15,9 @@ The following WASM-specific features have no equivalent implementation here:
 
 These exceptions do not permit dropping another feature. Missing diagnostic values
 remain unavailable instead of being fabricated. Callback-based display refresh and
-estimated playout are not physical panel or input-to-photon measurements.
+estimated playout are not physical panel or input-to-photon measurements. The client
+sets feature-detected receiver playout hints to zero for the lowest requested delay;
+that is a best-effort browser hint, not the WASM adaptive-jitter ceiling.
 
 The declared client target is Tizen 5.5 / Chromium 69, with a classic ES2018 bundle.
 Syntax transformation and local browser tests do not establish Samsung codec,

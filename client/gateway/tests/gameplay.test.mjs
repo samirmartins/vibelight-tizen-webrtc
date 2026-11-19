@@ -66,12 +66,21 @@ test('corrupt mapping fails to original controls and shortcuts stay physical',()
   assert.equal(physicalShortcut((1<<8)|(1<<2)|(1<<4)|(1<<5)),'diagnostics');
   assert.equal(physicalShortcut((1<<8)|(1<<9)|(1<<4)|(1<<5)|1),null);
 });
-test('button edges wait for controller acknowledgment and use only the reliable channel',()=>{
+test('button edges wait for acknowledgment and are mirrored on the low-latency channel',()=>{
   const f=setup();assert.equal(f.control.sent[0].type,'gamepad-connected');assert.equal(f.analog.sent.length,0);
   const p=f.pads[0];p.buttons[0].pressed=true;f.clock.frame();p.buttons[0].pressed=false;f.clock.frame();
   const state=f.ack(p);const edges=f.control.sent.filter(m=>m.type==='gamepad-buttons');
+  const mirrored=f.analog.sent.filter(m=>m.type==='gamepad-buttons');
   assert.deepEqual(edges.map(m=>m.buttons),[0,1,0]);assert.deepEqual(edges.map(m=>m.seq),[1,2,3]);
-  f.clock.frame();assert.equal(f.analog.sent[0].controllerId,state.id);f.input.stop();
+  assert.deepEqual(mirrored,edges,'the unordered copy must preserve the reliable sequence');
+  f.clock.frame();assert.equal(f.analog.sent.at(-1).controllerId,state.id);
+  assert.equal(f.analog.sent.at(-1).type,'gamepad-state');f.input.stop();
+});
+test('a congested reliable channel does not block a fresh button edge',()=>{
+  const f=setup();f.ack(f.pads[0]);f.control.bufferedAmount=65537;
+  f.pads[0].buttons[0].pressed=true;f.clock.frame();
+  assert.ok(f.analog.sent.some(m=>m.type==='gamepad-buttons'&&m.buttons===1));
+  f.control.bufferedAmount=0;f.input.stop();
 });
 test('held launch controls are suppressed until release',()=>{
   const p=pad();p.buttons[0].pressed=true;const f=setup(undefined,[p]);f.ack(p);f.clock.frame();
@@ -80,11 +89,11 @@ test('held launch controls are suppressed until release',()=>{
   assert.equal(f.control.sent.filter(m=>m.type==='gamepad-buttons').at(-1).buttons,1);f.input.stop();
 });
 test('analog snapshots are sequenced, preserve axes and heartbeat repairs a lost final sample',()=>{
-  const f=setup();f.ack(f.pads[0]);f.clock.frame();const initial=f.analog.sent.length;
-  f.pads[0].axes[1]=-.53;f.clock.frame();assert.equal(f.analog.sent.at(-1).leftStickY,-.53);
+  const f=setup();f.ack(f.pads[0]);f.clock.frame();const snapshots=()=>f.analog.sent.filter(m=>m.type==='gamepad-state'),initial=snapshots().length;
+  f.pads[0].axes[1]=-.53;f.clock.frame();assert.equal(snapshots().at(-1).leftStickY,-.53);
   f.pads[0].axes[1]=0;f.clock.frame();f.clock.frame(51);
-  assert.equal(f.analog.sent.at(-1).leftStickY,0);assert.equal(f.analog.sent.length,initial+3);
-  assert.deepEqual(f.analog.sent.map(m=>m.seq),[1,2,3,4]);f.input.stop();
+  assert.equal(snapshots().at(-1).leftStickY,0);assert.equal(snapshots().length,initial+3);
+  assert.deepEqual(snapshots().map(m=>m.seq),[1,2,3,4]);f.input.stop();
 });
 test('same-slot controller replacement gets a new identity and old messages cannot rumble it',()=>{
   const f=setup({rumble:true,mouseByStart:false});const first=f.ack(f.pads[0]);f.clock.frame();
@@ -97,12 +106,13 @@ test('same-slot controller replacement gets a new identity and old messages cann
 });
 test('sparse browser slots support sixteen independent controllers',()=>{
   const pads=Array.from({length:16},(_,i)=>pad(i*2));const f=setup(undefined,pads);
-  for(const p of pads)f.ack(p);f.clock.frame();assert.equal(f.analog.sent.length,16);
-  assert.equal(new Set(f.analog.sent.map(m=>m.controllerId)).size,16);f.input.stop();
+  for(const p of pads)f.ack(p);f.clock.frame();const states=f.analog.sent.filter(m=>m.type==='gamepad-state');
+  assert.equal(states.length,16);
+  assert.equal(new Set(states.map(m=>m.controllerId)).size,16);f.input.stop();
 });
 test('missing acknowledgment, invalid channel and congestion fail bounded instead of losing edges',()=>{
   const f=setup();f.clock.frame(3001);assert.match(f.failures[0],/accept/);assert.equal(f.input.running,false);
-  const g=setup();g.ack(g.pads[0]);g.control.bufferedAmount=65537;g.pads[0].buttons[1].pressed=true;g.clock.frame();
+  const g=setup();g.ack(g.pads[0]);g.control.bufferedAmount=65537;g.analog.bufferedAmount=65537;g.pads[0].buttons[1].pressed=true;g.clock.frame();
   assert.match(g.failures[0],/ready/);assert.equal(g.input.running,false);
   const h=setup();const invalid=new Channel('control');h.input.channel(invalid);assert.equal(invalid.closed,true);assert.match(h.failures[0],/Invalid/);h.input.stop();
 });
@@ -190,8 +200,8 @@ test('Guide opens the stream menu, masks host input and closing waits for every 
   assert.deepEqual(failures,[]);
   assert.ok(!control.sent.some(message=>message.type==='gamepad-buttons'&&(message.buttons&(1<<16))),
     'the guide press that opened the menu must not reach the host');
-  assert.equal(analog.sent.length,0);
-  control.sent.length=0;
+  assert.equal(analog.sent.filter(message=>message.type==='gamepad-buttons'&&(message.buttons&(1<<16))).length,0);
+  control.sent.length=0;analog.sent.length=0;
   pads[0].buttons[16].pressed=false;
   clock.frame();
   pads[0].axes=[0.7,-0.4,0,0];

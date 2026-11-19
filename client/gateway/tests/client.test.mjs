@@ -4,6 +4,7 @@ import {Preferences,defaults,streamRequest} from '../src/preferences.mjs';
 import {NetworkWorker} from '../src/network-worker.mjs';
 import {GatewayClient} from '../src/gateway-client.mjs';
 import {WebRtcMedia} from '../src/webrtc-media.mjs';
+import {applyLowLatencyPlayout} from '../src/webrtc-media.mjs';
 import {SessionController} from '../src/session-controller.mjs';
 import {WakeService} from '../src/wake-service.mjs';
 
@@ -159,7 +160,8 @@ class Stream {
 }
 class Peer {
   static instances=[];
-  constructor(config){this.config=config;this.remoteGate=null;this.ice=[];Peer.instances.push(this);}
+  constructor(config){this.config=config;this.remoteGate=null;this.ice=[];this.receivers=[];Peer.instances.push(this);}
+  getReceivers(){return this.receivers;}
   async setRemoteDescription(value){this.description=value;if(this.remoteGate)await this.remoteGate;}
   async createAnswer(){return {type:'answer',sdp:offer.sdp};}
   async setLocalDescription(value){this.localDescription=value;}
@@ -169,13 +171,27 @@ const offer={type:'offer',sessionId:1,sdp:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96
 function media(){const video={pause(){},play(){this.played=true;return Promise.resolve();}},sent=[];
   const result=new WebRtcMedia(video,message=>{sent.push(message);return Promise.resolve();},()=>{},Peer,Stream);
   return {result,video,sent};}
+test('receiver playout hints request the lowest delay when the engine exposes them',()=>{
+  const receiver={jitterBufferTarget:180,playoutDelayHint:.25};
+  assert.equal(applyLowLatencyPlayout(receiver),true);
+  assert.equal(receiver.jitterBufferTarget,0);
+  assert.equal(receiver.playoutDelayHint,0);
+  const readOnly={get jitterBufferTarget(){return 120;},set jitterBufferTarget(_){throw new Error('read-only');},
+    get playoutDelayHint(){return .1;},set playoutDelayHint(_){throw new Error('read-only');}};
+  assert.doesNotThrow(()=>applyLowLatencyPlayout(readOnly));
+  assert.equal(applyLowLatencyPlayout(null),false);
+  assert.doesNotThrow(()=>applyLowLatencyPlayout({}));
+});
 for(const first of ['video','audio']) test(`media keeps native A/V grouping when ${first} arrives first`,async()=>{
   const {result,video,sent}=media();await result.offer(offer);
   const peer=result.peer;const track=kind=>({kind,enabled:true,stop(){this.stopped=true;}});
   const audio=track('audio'),image=track('video');
-  peer.ontrack({track:first==='video'?image:audio});
+  const videoReceiver={jitterBufferTarget:100,playoutDelayHint:.2},audioReceiver={jitterBufferTarget:100,playoutDelayHint:.2};
+  peer.ontrack({track:first==='video'?image:audio,receiver:first==='video'?videoReceiver:audioReceiver});
   assert.equal(video.srcObject,null);
-  peer.ontrack({track:first==='video'?audio:image});
+  peer.ontrack({track:first==='video'?audio:image,receiver:first==='video'?audioReceiver:videoReceiver});
+  assert.equal(videoReceiver.jitterBufferTarget,0);
+  assert.equal(audioReceiver.jitterBufferTarget,0);
   assert.equal(video.srcObject,result.stream);
   assert.deepEqual(video.srcObject.getVideoTracks(),[image]);
   assert.deepEqual(video.srcObject.getAudioTracks(),[audio]);

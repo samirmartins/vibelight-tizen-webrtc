@@ -359,6 +359,12 @@ bool MoonlightInputBridge::handleGamepadMessage(std::string_view text,
 
     try {
         const Json message = Json::parse(text.begin(), text.end());
+        // Reliable button edges are also mirrored on the unordered gamepad
+        // channel for lowest latency; the shared sequence makes the duplicate
+        // idempotent. Control-channel setup and fallback remain authoritative.
+        if (hasProtocolEnvelope(message, "gamepad-buttons")) {
+            return handleControlMessage(text);
+        }
         if (!hasProtocolEnvelope(message, "gamepad-state")
             || !readControllerId(message, clientControllerId)
             || !message.contains("seq") || !message["seq"].is_number_unsigned()

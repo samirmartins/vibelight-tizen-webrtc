@@ -1424,8 +1424,8 @@
     },
     {
       "destination": "client/gateway/src/gameplay-input.mjs",
-      "reason": "Wire explicit keyboard/controller diagnosis shortcuts to the opt-in overlay; keep the existing menu RAF usable after input channels close during host-stop confirmation; healthy polling/heartbeat unchanged.",
-      "sha256": "2e332c6aba153af06a331f1f8c283a277c132af08f99c1f883c5a7707b953aa7"
+      "reason": "Mirror reliable button edges onto the unordered gamepad channel; keep the control-channel copy as fallback and share the sequence.",
+      "sha256": "5f8c26bd82602f30d867b3fb0a57b9601607a6d5e2bb2fc8271befce2050367f"
     },
     {
       "destination": "client/gateway/src/gateway-client.mjs",
@@ -1469,18 +1469,18 @@
     },
     {
       "destination": "client/gateway/src/webrtc-media.mjs",
-      "reason": "Report ICE/peer transport loss separately from fatal media validation; close invalidates all peer callbacks, allowing a fresh native peer.",
-      "sha256": "9432ca24192652f33307ff57d76df6540d78b8bbf8cf4f2f2e80a3c3d7572b0c"
+      "reason": "Set feature-detected receiver playout hints to zero for the lowest requested delay; best-effort hint, not an adaptive ceiling.",
+      "sha256": "44258797fa621df5f9f5b68390d4a31b2f75cbe1596621c7040d9647c3f024e2"
     },
     {
       "destination": "client/gateway/tests/client.test.mjs",
-      "reason": "Actual terminal host-stop acknowledgement consumer; socket send alone no longer fulfills the fake contract. Verify one native A/V stream regardless of audio/video track delivery order. Verify that injected menu refresh samplers are not restarted by session cleanup.",
-      "sha256": "831f33a28d57d086a366defdd3be2bffb15182bf8bb7798c2be7cbe7ebaaf460"
+      "reason": "Cover receiver playout hint application and integration with track events.",
+      "sha256": "1a0502c6f93c1804c27561eefadd95c6f0675e881429a8e397cd3792e55a9814"
     },
     {
       "destination": "client/gateway/tests/gameplay.test.mjs",
-      "reason": "Regression consumers for opt-in keyboard/gamepad diagnosis gestures and Back on a busy host-stop menu after closed channels; existing mouse/IME/cadence tests retained.",
-      "sha256": "dcbd75b3147dd6071c1403c3e8f53a72970c1ac3748902c34c4a9aa92f6fe541"
+      "reason": "Cover mirrored button edges, sequence equality and congested-control fallback.",
+      "sha256": "bb4791fbafe40053c873bd8a8ddb8c0a083c9adf9fff09867a7e4a2cff582e72"
     },
     {
       "destination": "client/gateway/tests/native-websocket.test.mjs",
@@ -1549,8 +1549,8 @@
     },
     {
       "destination": "gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp",
-      "reason": "Forward UTF-8 text and high-resolution scroll, parse bounded tuning configuration, apply shaping/inversion/swap and detect families by vendor id.",
-      "sha256": "5e9dac0c46965e4b37d08418f475cfccede87044b5fcbfab49ea27e8b388adbb"
+      "reason": "Accept idempotent reliable button edges on the unordered gamepad channel for lowest input latency.",
+      "sha256": "f5bd51b9cf5b4352254c956474a9004b0ef0f46e896f3dd86cfac763615cab27"
     },
     {
       "destination": "gateway/src/session/StreamSettings.cpp",
@@ -1579,8 +1579,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightInputBridgeV2Test.cpp",
-      "reason": "Cover tuning acceptance/shaping, UTF-8 text and high-resolution scroll forwarding.",
-      "sha256": "bae269c4158812541f9349810311eb516568bdee632b80b3217e8a4d7a6c243a"
+      "reason": "Verify unordered reliable button edges and duplicate suppression.",
+      "sha256": "eff89bc1f99b233aacc8cfb5451af4d61b6bdd132f250cb1e0c2d80a1392acc1"
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
@@ -1792,7 +1792,7 @@
           "sha256": "312c33c31afff2c6e19624bce9feecbd0019ad91f87cd158e734e6a9fe9bada0"
         }
       ],
-      "note": "Use the measured clientRefreshRateX100 when present, otherwise FPS \u00d7 100."
+      "note": "Use the measured clientRefreshRateX100 when present, otherwise FPS × 100."
     },
     {
       "destination": "gateway/src/moonlight/control/SunshineLaunchQuery.cpp",
@@ -2337,7 +2337,7 @@
     },
     {
       "destination": "client/gateway/tests/menu-background.test.mjs",
-      "sha256": "e3674ba79a0e8100d13582e7938bb8fe9892cfd6daef5b0ab73ca525d3153732",
+      "sha256": "aeea6953713e4c78e39ce400a9727ac5f20edd50ed4ebea789264cc6c88c72a3",
       "note": "Menu-owned refresh and cover lifecycle tests added by pre-candidate batch one."
     },
     {

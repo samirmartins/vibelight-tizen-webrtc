@@ -85,7 +85,7 @@ function gameFixture({hidden=false,raf=true}={}){
   const scope={setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:key=>timers.delete(key),
     navigator:{},dispatchEvent(){},performance:{now:()=>time}};
   if(raf){scope.requestAnimationFrame=fn=>{frames.set(++id,fn);return id;};scope.cancelAnimationFrame=key=>frames.delete(key);}
-  const document={hidden,getElementById:key=>{if(!nodes.has(key))nodes.set(key,{style:{},hidden:true});return nodes.get(key);}};
+  const document={hidden,getElementById:key=>{if(!nodes.has(key))nodes.set(key,{style:{},hidden:true,remove(){}});return nodes.get(key);}};
   const gateway={ready:true,subscribe:()=>()=>{},start:async(appId,settings)=>starts.push({appId,settings}),disconnectStream:async()=>{}};
   const media={prepare(){},close(){}},input={prepare(){},start(){},stop(){}};
   const game=new GameScreen({document,scope,storage:storage(),preferences:{load:()=>({...defaults})},gateway,onExit:()=>exits++,

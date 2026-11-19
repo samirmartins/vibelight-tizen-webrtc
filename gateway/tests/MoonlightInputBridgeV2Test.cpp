@@ -578,6 +578,9 @@ void testReliableButtonsAndOptionalMouse()
         require(recorder.states.back().buttons==A_FLAG,"Unordered analog reverted reliable press");
     }
     require(bridge.handleControlMessage(edge(2,0).dump()),"Reliable release rejected");
+    require(bridge.handleGamepadMessage(edge(3,1).dump()),"Unordered reliable press rejected");
+    require(!bridge.handleControlMessage(edge(3,1).dump()),"Duplicate reliable press accepted");
+    require(bridge.handleGamepadMessage(edge(4,0).dump()),"Unordered reliable release rejected");
     require(!bridge.handleControlMessage(edge(1,1).dump()),"Old reliable edge accepted");
     auto bad=edge(3,0);bad["startHeld"]="true";
     require(!bridge.handleControlMessage(bad.dump()),"Invalid physical Start accepted");
