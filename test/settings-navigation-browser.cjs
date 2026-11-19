@@ -18,6 +18,7 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs
     const url=decodeURIComponent(req.url.split('?')[0]);
     let file=null;
     if(url.startsWith('/ui/'))file=path.join(root,url.slice(1));
+    else if(url.startsWith('/client/'))file=path.join(root,url.slice(1));
     else if(url.startsWith('/files/'))file=path.join(root,url.slice('/files/'.length));
     if(!file){res.writeHead(404);res.end();return;}
     const allowed=[path.join(root,'ui'),path.join(root,'client')].some(base=>file===base||file.startsWith(base+path.sep));

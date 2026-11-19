@@ -53,16 +53,24 @@ function check(name,value){checks.push({name,value});}
     assert(cards()[0].textContent.includes('Alpha')&&cards()[1].textContent.includes('Beta'),'titles rendered');
     assert(cards()[1].querySelector('.console-card-badge').textContent==='Resume','running game shows Resume');
     assert(byId('libraryStatus').textContent==='2 games','status counts games');
+    for(const id of ['libraryWake','libraryPlay','libraryFavorite','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'])
+      assert(byId(id).getClientRects().length>0,id+' is visible in the connected library');
+    assert(byId('header-title').textContent==='Library','the connected header identifies the library');
     await wait(200);
     assert(cards()[0].querySelector('img').src.startsWith('blob:'),'cached cover is rendered as a blob URL');
     assert(cacheMap.size===1,'downloaded cover is cached');
     const firstArt=artCalls[1];
     assert(byId('libraryPlay').disabled===false,'Play is wired to the session');
     let launchArgs=null;shell.library.onLaunch=(app,current)=>{launchArgs={app,current};};
-    shell.library.select('2');byId('libraryPlay').click();await wait(10);
+    const firstCard=cards()[0];
+    shell.library.select('2');
+    assert(cards()[0]===firstCard,'moving focus preserves the card DOM and image');
+    assert(byId('libraryTitle').textContent==='Beta'&&byId('libraryPlay').textContent==='Resume','selected running game updates title and Resume action');
+    byId('libraryPlay').click();await wait(10);
     assert(launchArgs.app.id==='2'&&launchArgs.current===null,'resuming the running app has no switch target');
     shell.library.select('1');byId('libraryPlay').click();await wait(10);
     assert(launchArgs.app.id==='1'&&launchArgs.current?.id==='2','starting another app carries the running app');
+    assert(byId('libraryTitle').textContent==='Alpha'&&byId('libraryPlay').textContent==='Play','selected stopped game shows Play');
     check('play-resume','same app resumes; different app carries switch');
     check('open','2 games');
 
@@ -93,11 +101,15 @@ function check(name,value){checks.push({name,value});}
     check('refresh',lists);
 
     d.getElementById('settings-list').classList.remove('hide-container');
-    for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+    for(const [width,height] of [[800,600],[1280,720],[1920,1080],[3840,2160]]){
       frame.style.width=width+'px';frame.style.height=height+'px';
       await wait(120);
       const card=cards()[0].getBoundingClientRect();
       assert(card.width>0&&card.height>0,`card collapsed at ${width}x${height}`);
+      for(const id of ['console-panel','libraryRefresh','libraryWake','libraryPlay','libraryFavorite','settingsBtn','languageBtn']){
+        const rect=byId(id).getBoundingClientRect();
+        assert(rect.width>0&&rect.left>=0&&rect.right<=w.innerWidth+1,id+' remains inside the horizontal viewport at '+width);
+      }
       check('layout',`${width}x${height}`);
     }
     let launched=null;shell.library.onLaunch=app=>{launched=app;};
@@ -110,8 +122,7 @@ function check(name,value){checks.push({name,value});}
     shell.onKey({key:'ArrowDown'});await wait(20);
     assert(shell.library.focusId==='2','navigation clamps at the last card');
     launched=null;shell.onKey({key:'ArrowUp'});await wait(20);
-    assert(shell.library.zone==='actions'&&byId('libraryAll').classList.contains('hovered'),'ArrowUp reaches the filter/action bar');
-    for(let step=0;step<5;step++){shell.onKey({key:'ArrowRight'});await wait(5);}
+    assert(shell.library.zone==='actions'&&byId('libraryPlay').classList.contains('hovered'),'ArrowUp reaches Play in the library toolbar');
     assert(byId('libraryPlay').classList.contains('hovered'),'right moves to Play');
     shell.onKey({key:'Enter'});await wait(20);
     assert(launched?.id===shell.library.selected,'Enter activates the focused action');
@@ -119,7 +130,10 @@ function check(name,value){checks.push({name,value});}
     assert(shell.library.zone==='cards','ArrowDown returns to the cards');
     check('dpad-actions','filters/actions');
     shell.onKey({key:'Escape'});await wait(60);
-    assert(byId('host-grid').style.display!=='none'&&byId('console-panel').style.display==='none','Back returns to the PC list');
+    assert(byId('exitAppDialog').open,'Back opens the canonical exit confirmation');
+    byId('cancelExitApp').click();
+    byId('libraryPCsBtn').click();
+    assert(byId('host-grid').style.display!=='none'&&byId('console-panel').style.display==='none','PCs returns to the PC list');
     check('dpad','move/launch/back');
     d.querySelector('#host-grid .host-container').click();await wait(200);
     assert(artCalls[1]===firstArt,'cached cover is not downloaded again');

@@ -88,7 +88,7 @@ export class GameplayInput {
       const present=new Set(),pads=[];
       for(const pad of this.navigator.getGamepads?.()??[])if(pad?.connected){pads.push(pad);present.add(pad.index);}
       if(this.overlay?.isOpen()){
-        for(const pad of pads)this.overlay.handlePad(pad,now);
+        this.overlay.handlePads(pads,now);
         this.rumble?.tick();this.schedule();return;
       }
       if(this.overlay?.isClosing()){
@@ -108,7 +108,11 @@ export class GameplayInput {
         if(!state.ready&&now-state.announced>3000)throw new Error('PC did not accept the controller');
         const raw=physicalButtons(pad);state.suppressed&=raw;
         const guide=!!(raw&(1<<16));
-        if(guide&&!state.guide){if(this.overlay?.open()){state.guide=true;continue;}}
+        if(guide&&!state.guide&&this.overlay?.open()){
+          state.guide=true;
+          this.overlay.handlePads(pads,now);
+          break;
+        }
         state.guide=guide;
         const shortcut=physicalShortcut(raw&~state.suppressed);
         if(shortcut&&shortcut!==state.shortcut){state.shortcut=shortcut;

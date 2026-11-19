@@ -25,7 +25,11 @@ function check(name,value){checks.push({name,value});}
     const volume={level:50,muted:false,getVolume(){return this.level;},setVolume(value){this.level=Number(value);},
       getMute(){return this.muted;},setMute(value){this.muted=!!value;}};
     const session={disconnects:0,ends:0,disconnect(){this.disconnects++;return true;},endHostGame(){this.ends++;return Promise.resolve();}};
-    const overlay=new StreamOverlay({clock:w,now:()=>Date.now(),input,volume,session});
+    const surface=d.getElementById('wasm_module');
+    surface.style.display='block';
+    let resumed=0;
+    const overlay=new StreamOverlay({clock:w,now:()=>Date.now(),input,volume,session,
+      onResume:()=>{resumed++;surface.focus();}});
     const view=new StreamMenu({document:d,overlay,i18n:w.MenuI18n,volume});
     view.mount();
     const byId=id=>d.getElementById(id);
@@ -42,6 +46,11 @@ function check(name,value){checks.push({name,value});}
     assert(byId('streamOverlay-resume').classList.contains('streamOverlayPrimary'),'resume is primary');
     assert(byId('streamOverlay-resume').classList.contains('hovered'),'resume focused first');
     assert(byId('streamOverlay-resume-label').textContent==='Resume','english label');
+    overlay.accept();
+    assert(byId('streamOverlay').hidden&&input.suppressed,'Resume hides the menu immediately while input is still masked');
+    overlay.tick(0,true);
+    assert(resumed===1&&d.activeElement===surface&&!input.suppressed,'the neutral gesture restores video focus and host input');
+    assert(overlay.open(),'menu reopens after Resume');
 
     overlay.move('down');
     assert(byId('streamOverlay-volume').classList.contains('hovered'),'focus moves to volume');
@@ -56,6 +65,10 @@ function check(name,value){checks.push({name,value});}
     assert(byId('streamOverlayConfirm').hidden===false,'confirmation shown');
     assert(byId('streamOverlayActions').hidden===true,'actions hidden during confirmation');
     assert(byId('streamOverlayConfirmNo').classList.contains('hovered'),'No focused by default');
+    overlay.navigate('right');
+    assert(d.activeElement.id==='streamOverlayConfirmYes','Right cycles between the two confirmation choices');
+    overlay.navigate('left');
+    assert(d.activeElement.id==='streamOverlayConfirmNo','Left returns to No');
     overlay.accept();
     assert(byId('streamOverlayConfirm').hidden===true,'No cancels confirmation');
     assert(session.ends===0,'No does not end the game');

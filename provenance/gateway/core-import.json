@@ -1425,7 +1425,7 @@
     {
       "destination": "client/gateway/src/gameplay-input.mjs",
       "reason": "Wire explicit keyboard/controller diagnosis shortcuts to the opt-in overlay; keep the existing menu RAF usable after input channels close during host-stop confirmation; healthy polling/heartbeat unchanged.",
-      "sha256": "3acfec9f443732d3482b417cf0d215fd5515d87b82c5c74b2101d89c3977a8e8"
+      "sha256": "2e332c6aba153af06a331f1f8c283a277c132af08f99c1f883c5a7707b953aa7"
     },
     {
       "destination": "client/gateway/src/gateway-client.mjs",
@@ -1594,8 +1594,8 @@
     },
     {
       "destination": "client/gateway/src/lan-discovery.mjs",
-      "sha256": "e598a0b762720a27974fc008594115b78a005952fa2b0b349f546c0aba400d4f",
-      "reason": "Document the canonical subnet-scan discovery; Tizen WRT cannot receive mDNS replies."
+      "sha256": "3b402e751d60d457002310dda7d59e0cc84e5e438d378e20a35138054d5f69d3",
+      "reason": "Prioritize the local /24 within the known subnet, bound concurrency, and publish deduplicated candidates incrementally."
     },
     {
       "destination": "shared/discovery.hpp",
@@ -1701,6 +1701,11 @@
       "destination": "gateway/src/media/Av1Payload.h",
       "reason": "Expose owned RTP fragment bytes for direct return to the WebRTC packetizer.",
       "sha256": "dedc4d3428717f87fc8f4e077dad33be69c6ea78d4b6b01dd7649a210987b01b"
+    },
+    {
+      "destination": "client/gateway/src/tv-platform.mjs",
+      "sha256": "74ad3195239b34150392935fbf6cdb53b4f927c3005bf090dabd5cdf768f97f0",
+      "note": "Read the actual LAN interface through Samsung Network or the matching Tizen SystemInfo interface."
     }
   ],
   "local_files": [
@@ -1724,7 +1729,7 @@
     },
     {
       "destination": "client/gateway/src/stream-overlay.mjs",
-      "sha256": "2e6bcce90bf79850a0a821805eda12e295e1ceaa6d9538a0bfbc08716d8a5054",
+      "sha256": "68e9a6776335fc08a4913dcb83f46013a6c77c48e551513abac57203f0f4f2f3",
       "note": "Headless canonical stream menu with existing host-stop confirmation/input guards, plus an inert accessor for the already-integrated diagnostics recording state; no new sampler or polling.",
       "reference_source": "wasm/platform/stream-overlay.js"
     },
@@ -1912,7 +1917,7 @@
     },
     {
       "destination": "client/gateway/tests/gateway-address.test.mjs",
-      "sha256": "264ba9daebee2e5a30e1fdf8bf9aa15bfa5db71e2e6c9c3f3ad415cbd4dfbcd4",
+      "sha256": "13dcc62babbd58d2c20a05d8d3674e4e1d38f152e58d4537e4805fa5ccce9c4c",
       "note": "IPv6/custom-port parsing, private trust storage and bounded port-aware discovery consumers."
     },
     {
@@ -2004,7 +2009,7 @@
     },
     {
       "destination": "client/gateway/ui/game-screen.mjs",
-      "sha256": "0c2e43e221e9e9f75a0e97fc4cd44472fd288716497390696d87aa86f3308b7e",
+      "sha256": "1496d0f6b9f08637d959aa1f0cf2cf4a36ee3560ca58a6d272747711830b14a4",
       "note": "Record successful play once per logical session, preserve PC client identity, and reuse the localized cancellable panel after a failed host stop with media lost."
     },
     {
@@ -2024,17 +2029,17 @@
     },
     {
       "destination": "client/gateway/ui/library-screen.mjs",
-      "sha256": "5f6e61e81dced0f3eddd12bb9491f5c3f373ad460930389ea8b502d3a2b8a35a",
+      "sha256": "01b784d2b98b012f3da3e5b87125f50aa1ec3fa2e0937bf6c95cd92d52ae5454",
       "note": "Canonical library UI consuming GatewayClient protocol envelopes through response.apps; retain validated store, cache, favorites, focus and Play/Resume behavior."
     },
     {
       "destination": "client/gateway/tests/library-catalog.test.mjs",
-      "sha256": "7d856c871d757125efbfec837de1aaceb51fef65cb17a718535aa381b8a6a755",
+      "sha256": "f976b73688d7ac2c8d13064c6c625e667b9a621f64f45f3fccd24cea1592b97f",
       "note": "Real GatewayClient, LibraryScreen and LibraryStore contract regression: nonempty/empty/malformed catalogs, refresh, favorite/focus, running app, errors and retry."
     },
     {
       "destination": "test/library-screen.fixture.html",
-      "sha256": "25d987d6cbac6fe8923e31e8e1c34c440b3f0e3dd1df93af76dd32a38d96a202",
+      "sha256": "6a1acb335982dc92b9adf7d7d198621ae66ea86d333d45158a9b9a905e0abe84",
       "note": "Canonical DOM with the actual GatewayClient and synthetic signaling transport; authentication, catalog envelopes, covers, favorite/filter/focus, Play/Resume and 720p/1080p/4K."
     },
     {
@@ -2054,7 +2059,7 @@
     },
     {
       "destination": "test/menu-gamepad.fixture.html",
-      "sha256": "73d57841db3ee6a0bfc8837c229230ce5cc1c3eb3a0b49a6fb4bab116b37c0a3",
+      "sha256": "eb56a14d30c4943bd9574d7240bb937dafcb7e32b6fd2beae2fdb8567ea1ef05",
       "note": "Physical menu input fixture with protocol-shaped catalog envelope; existing focus, paging and mapping scenarios retained."
     },
     {
@@ -2094,7 +2099,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "15e0605bb03481e60ecdef860ebe40681fb31f202869524c009fcb9540e9cb72"
+      "sha256": "3c2d32ed6c93069fc560dea3faefce2cd8e8adc495eb071934dcffec8b14b256"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",
@@ -2139,7 +2144,7 @@
     {
       "destination": "test/stream-menu.fixture.html",
       "note": "Canonical stream menu at 720p/1080p/4K, localization/actions and an enabled Disconnect click while waiting for host-stop confirmation.",
-      "sha256": "7aba961dbcb0dd0e77ed1224fb6b590848283faa48593387eda2cc79fec48f14"
+      "sha256": "25ddf82c8c713c6637cb746ace8c61ec4e843f3b066966ea512937e1bdd9866f"
     },
     {
       "destination": "test/batch-one.fixture.html",
@@ -2148,7 +2153,7 @@
     },
     {
       "destination": "client/gateway/ui/stream-menu.mjs",
-      "sha256": "7d7156e0312bea7d8bf4710bce7f9a923da20f6065638d902fd81f7da577739d",
+      "sha256": "b2a4712240194754a26b2c58ee40c2f3065b0e5ada3a0f324829c629f2babe51",
       "note": "Canonical stream-menu DOM with existing actions/focus/localization; label distinguishes visible, hidden-recording and OFF using the actual diagnostic session state."
     },
     {

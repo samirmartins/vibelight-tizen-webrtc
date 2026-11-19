@@ -22,6 +22,51 @@ function check(name,value){checks.push({name,value});}
     assert(byId('host-grid').style.display!=='none','hosts screen visible at boot');
     assert(cards().length===0,'no saved PCs initially');
 
+    shell.hosts.cancelDiscovery();
+    let networkReads=0,completeSearch=null,started=0,closed=0;
+    shell.hosts.networkInfo=async()=>{
+      if(++networkReads===1)throw Error('Network API is still starting');
+      return {ip:'192.168.50.2',mask:'255.255.255.0'};
+    };
+    shell.hosts.discoveryFactory=()=>({
+      request(_,args,timeout,onFound){
+        started++;
+        onFound({host:'192.168.50.31',port:8000,name:'Available PC'});
+        return new Promise(resolve=>{completeSearch=resolve;});
+      },close(){closed++;}
+    });
+    const scan=shell.hosts.discover();
+    for(let attempt=0;attempt<28&&!started;attempt++)await wait(50);
+    assert(networkReads===2&&started===1,'startup network lookup retries once after a transient error');
+    assert(byId('host-container-discovered-192.168.50.31'),'PC is listed before the scan completes');
+    byId('addHostContainer').click();
+    assert(closed===1,'manual pairing cancels discovery');
+    completeSearch({hosts:[{host:'192.168.50.32',port:8000,name:'Late PC'}]});
+    await scan;
+    assert(!byId('host-container-discovered-192.168.50.32'),'late discovery cannot change the pairing view');
+    byId('cancelAddHost').click();
+    shell.hosts.discovered=[];shell.hosts.render();
+    check('startup-discovery','retry, early result and cancellation');
+
+    const replies=[];
+    shell.hosts.pairingFactory=({onState})=>({
+      probe:()=>new Promise(resolve=>replies.push({resolve,onState})),cancel(){}
+    });
+    shell.hosts.openAdd();
+    shell.hosts.probe({host:'192.168.50.6',port:8000});
+    shell.hosts.cancel();
+    shell.hosts.openAdd();
+    shell.hosts.probe({host:'192.168.50.7',port:8000});
+    replies[1].resolve({fingerprint:'b'.repeat(64)});
+    await wait(30);
+    replies[0].onState({state:'failed',code:'old candidate'});
+    replies[0].resolve({fingerprint:'a'.repeat(64)});
+    await wait(30);
+    assert(byId('pairingDialogText').textContent.includes('b'.repeat(64))&&
+      !byId('pairingDialogText').textContent.includes('a'.repeat(64)),'cancelled discovery pairing cannot overwrite the current fingerprint');
+    shell.hosts.cancel();
+    check('pairing-generation','late cancelled replies ignored');
+
     const first={host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)};
     shell.trust.save(first);shell.hosts.render();
     assert(cards().length===1&&cards()[0].textContent.includes('192.168.50.10'),'saved PC card rendered');

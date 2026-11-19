@@ -3,6 +3,7 @@ var MenuI18n = (function() {
   'use strict';
   var key = 'vibelight.language.v1', locale = 'en', running = false, opened = false;
   var observer = null, originals = new WeakMap(), selected = 0, returnFocus = 'languageBtn';
+  var standalone = false, observing = false;
   var codes = ['en', 'pt-BR', 'es'];
   var names = ['English', 'Português (Brasil)', 'Español'];
   var flags = ['us', 'br', 'es'];
@@ -103,7 +104,8 @@ var MenuI18n = (function() {
     document.removeEventListener('click', outside, true);
     document.getElementById('languageMenu').hidden = true;
     document.getElementById('languageBtn').setAttribute('aria-expanded', 'false');
-    Navigation.pop();
+    if (!standalone) Navigation.pop();
+    standalone = false;
     focusElement(returnFocus);
   }
   function choose(value) {
@@ -129,8 +131,9 @@ var MenuI18n = (function() {
     if (!running || isDialogOpen || isInGame) return;
     var fromSettings = opener === 'languageSettingsBtn';
     returnFocus = fromSettings ? 'languageSettingsBtn' : 'languageBtn';
-    var parent = ConsoleLibrary.visible() ? Views.AppsNav : document.getElementById('settings-list').getClientRects().length ? Views.SettingsNav : Views.HostsNav;
-    if (!fromSettings) {
+    standalone = !Navigation.isRunning();
+    if (!standalone && !fromSettings) {
+      var parent = ConsoleLibrary.visible() ? Views.AppsNav : document.getElementById('settings-list').getClientRects().length ? Views.SettingsNav : Views.HostsNav;
       Navigation.change(parent);
       if (parent === Views.AppsNav) ConsoleLibrary.focusNav(0, 'languageBtn');
       else parent.view.index = Array.prototype.indexOf.call(parent.view.func(), 'languageBtn');
@@ -139,13 +142,21 @@ var MenuI18n = (function() {
     opened = true; isDialogOpen = true; selected = codes.indexOf(locale);
     document.getElementById('languageMenu').hidden = false;
     document.getElementById('languageBtn').setAttribute('aria-expanded', 'true');
+    if (standalone) { focusChoice(0); return; }
     Navigation.push({enter: function() { focusChoice(0); }, leave: function() {},
       up: function() { focusChoice(-1); }, down: function() { focusChoice(1); },
       left: close, right: function() {}, back: close, press: function() {},
       accept: function() { choose(codes[selected]); }, switch: function() { focusChoice(0); }});
   }
+  function handleMenuAction(action) {
+    if (!opened || !standalone) return false;
+    if (action === 'up' || action === 'down') focusChoice(action === 'up' ? -1 : 1);
+    else if (action === 'accept') choose(codes[selected]);
+    else if (action === 'back' || action === 'left') close();
+    return true;
+  }
   function start() {
-    if (running || typeof isInGame !== 'undefined' && isInGame || document.hidden) return;
+    if (observing || typeof isInGame !== 'undefined' && isInGame || document.hidden) return;
     running = true;
     refresh();
     if (typeof ControllerIdentity !== 'undefined') ControllerIdentity.refreshPlayers();
@@ -160,6 +171,11 @@ var MenuI18n = (function() {
     });
     observer.observe(document.body, {subtree: true, childList: true, characterData: true,
       attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder', 'alt']});
+    observing = true;
+  }
+  function pause() {
+    if (observer && observing) { observer.disconnect(); observer.takeRecords(); }
+    observing = false;
   }
   function connectionDialog() {
     // One-shot connection UI only; never enable the menu observer here.
@@ -168,7 +184,7 @@ var MenuI18n = (function() {
   function stop() {
     // Flush the launch label before discarding queued menu mutations.
     if (running) translate(document.getElementById('loadingSpinnerMessage'));
-    if (observer) { observer.disconnect(); observer.takeRecords(); }
+    pause();
     running = false;
     close();
   }
@@ -177,5 +193,5 @@ var MenuI18n = (function() {
     codes.forEach(function(code) { document.getElementById('language-' + code).onclick = function() { choose(code); }; });
     updateButton(); start();
   });
-  return { start: start, stop: stop, choose: choose, openSettings: function() { open('languageSettingsBtn'); }, progressText: progressText, connectionDialog: connectionDialog, text: text, locale: function() { return locale; } };
+  return { start: start, pause: pause, stop: stop, choose: choose, openSettings: function() { open('languageSettingsBtn'); }, handleMenuAction: handleMenuAction, progressText: progressText, connectionDialog: connectionDialog, text: text, locale: function() { return locale; } };
 })();

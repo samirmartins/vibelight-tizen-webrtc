@@ -9,6 +9,7 @@ export class HostsScreen {
     discoveryFactory=null,networkInfo=null,crypto=globalThis.crypto,preferences=null,onDelete=()=>{},onWake=()=>{},onRefresh=()=>{}}={}){
     Object.assign(this,{document,trust,pairingFactory,onOpen,scope,discoveryFactory,networkInfo,crypto,preferences,onDelete,onWake,onRefresh});
     this.discovered=[];this.discoveryPending=false;this.openState=false;this.focusId=null;
+    this.discoveryRun=null;
     this.pairing=null;this.listeners=[];this.active=null;
   }
   bind(target,type,handler){
@@ -101,22 +102,48 @@ export class HostsScreen {
     return false;
   }
   async discover(){
-    if(!this.discoveryFactory||!this.networkInfo||this.discoveryPending)return [];
+    if(!this.openState||this.document.hidden||!this.discoveryFactory||!this.networkInfo||this.discoveryPending)return [];
+    const run={network:null,timer:null,resume:null};
+    this.discoveryRun=run;
     this.discoveryPending=true;
+    const active=()=>this.discoveryRun===run&&this.openState&&!this.document.hidden;
     try{
-      const info=await this.networkInfo();
-      if(!info?.ip||!info?.mask)return [];
+      let info;
+      for(let attempt=0;attempt<3&&active();attempt++){
+        try{info=await this.networkInfo();}catch(_){/* Network services can be unavailable during TV startup. */}
+        if(info?.ip&&info?.mask)break;
+        if(attempt<2&&active())await new Promise(resolve=>{
+          run.resume=resolve;run.timer=this.scope.setTimeout(resolve,1000);
+        });
+      }
+      if(!active()||!info?.ip||!info?.mask)return [];
       const bytes=new Uint8Array(16);this.crypto?.getRandomValues?.(bytes);
       const nonce=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
-      const discovery=this.discoveryFactory();
+      const discovery=run.network=this.discoveryFactory();
       let saved=[];try{saved=this.trust.read();}catch(_){}
       const ports=[...new Set([8000,...saved.map(entry=>entry.port)])];
-      const result=await discovery.request('discover',{ip:info.ip,mask:info.mask,nonce,ports},8000);
-      this.discovered=Array.isArray(result?.hosts)?result.hosts.filter(host=>host&&typeof host.host==='string'):[];
-      this.render();
+      const found=new Map();
+      const add=host=>{if(host&&typeof host.host==='string')found.set(formatEndpoint(host.host,host.port),host);};
+      const update=()=>{
+        if(!active())return;
+        this.discovered=[...found.values()];this.render();
+      };
+      const result=await discovery.request('discover',{ip:info.ip,mask:info.mask,nonce,ports},8000,host=>{
+        if(!active())return;
+        add(host);update();
+      });
+      if(!active())return [];
+      if(Array.isArray(result?.hosts)){found.clear();result.hosts.forEach(add);}
+      update();
       return this.discovered;
     }catch(_){return [];}
-    finally{this.discoveryPending=false;}
+    finally{if(this.discoveryRun===run){this.discoveryRun=null;this.discoveryPending=false;}}
+  }
+  cancelDiscovery(){
+    const run=this.discoveryRun;if(!run)return;
+    this.discoveryRun=null;this.discoveryPending=false;
+    if(run.timer!==null)this.scope.clearTimeout(run.timer);
+    run.resume?.();run.network?.close?.();
   }
   render(){
     for(const card of this.cards())if(card.id!=='addHostContainer')card.remove();
@@ -206,6 +233,7 @@ export class HostsScreen {
   }
   openAdd(){
     if(this.active)return false;
+    this.cancelDiscovery();
     this.active='add';
     this.el('addHostDialogOverlay').style.display='flex';
     this.el('addHostDialog').showModal();
@@ -246,29 +274,40 @@ export class HostsScreen {
     this.el('continueAddHost').disabled=true;
     this.dialogText('Checking the gateway certificate…');
     this.showPairing();this.el('confirmPairing').hidden=true;
-    this.pairing=this.pairingFactory({onState:state=>this.state(state)});
-    Promise.resolve(this.pairing.probe(target.host,target.port)).then(candidate=>{
+    const prior=this.pairing;
+    this.pairing=null;this.candidate=null;
+    prior?.cancel?.();
+    let pairing;
+    pairing=this.pairing=this.pairingFactory({onState:state=>{
+      if(pairing&&this.pairing===pairing)this.state(state);
+    }});
+    Promise.resolve(pairing.probe(target.host,target.port)).then(candidate=>{
+      if(this.pairing!==pairing)return;
       this.candidate=candidate;
       this.dialogText('Compare this fingerprint with the gateway on the PC:\n'+candidate.fingerprint+'\n\nIf it matches, confirm and approve this TV on the PC.');
       this.el('confirmPairing').hidden=false;
       this.el('confirmPairing').focus();
     }).catch(error=>{
+      if(this.pairing!==pairing)return;
       this.dialogText('Could not reach the gateway: '+(error?.message??'unknown error'));
       this.el('confirmPairing').hidden=true;
     });
     return true;
   }
   confirm(){
-    if(!this.pairing||!this.candidate)return false;
+    if(!this.pairing||!this.candidate||this.el('confirmPairing').disabled)return false;
+    const pairing=this.pairing;
     this.el('confirmPairing').disabled=true;
     this.dialogText('Approve this TV on the PC. Waiting for confirmation…');
-    Promise.resolve(this.pairing.confirm()).then(()=>{
+    Promise.resolve(pairing.confirm()).then(()=>{
+      if(this.pairing!==pairing)return;
       this.el('confirmPairing').disabled=false;
       this.candidate=null;this.pairing=null;
       this.closeDialogs();
       this.render();
       this.onOpen?.(null);
     }).catch(error=>{
+      if(this.pairing!==pairing)return;
       this.el('confirmPairing').disabled=false;
       this.dialogText('Pairing did not complete: '+(error?.message??'unknown error'));
     });
@@ -281,8 +320,9 @@ export class HostsScreen {
     else if(state?.state==='failed')this.dialogText('Pairing failed: '+(state.code??'unknown'));
   }
   cancel(){
-    try{this.pairing?.cancel?.();}catch(_){/* Closing the flow is local. */}
+    const pairing=this.pairing;
     this.pairing=null;this.candidate=null;this.active=null;
+    try{pairing?.cancel?.();}catch(_){/* Closing the flow is local. */}
     this.closeDialogs();
     return true;
   }
@@ -294,5 +334,5 @@ export class HostsScreen {
     }
     this.scope.isDialogOpen=false;this.active=null;
   }
-  destroy(){this.cancel();this.listeners.splice(0).forEach(remove=>remove());this.mounted=false;}
+  destroy(){this.cancelDiscovery();this.cancel();this.listeners.splice(0).forEach(remove=>remove());this.mounted=false;}
 }

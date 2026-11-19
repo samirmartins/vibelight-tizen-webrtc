@@ -14,25 +14,31 @@ const address=number=>[24,16,8,0].map(shift=>(number>>>shift)&255).join('.');
 // Adapted from the default's IPv4 subnet scanner, not its HTTP/Sunshine protocol.
 // The canonical mdns-browser is also a subnet scan: the Tizen WRT cannot receive
 // mDNS replies, so no literal mDNS browse exists on this platform.
-// Never guess /24, cross the actual subnet or scan an unbounded private range.
+// Prioritize the same local /24 as WASM, intersected with the actual subnet.
 export function lanDiscoveryTargets(ip,mask){
   const own=ipv4(ip),bits=ipv4(mask),hostBits=(~bits)>>>0;
   try{lanWebSocketUrl(ip);}catch(_){throw new ConnectionError('discovery-network-info');}
   if(ip.startsWith('127.')||hostBits<3||(hostBits&(hostBits+1))!==0)
     throw new ConnectionError('discovery-network-info');
-  if(hostBits>1023)throw new ConnectionError('discovery-range');
-  const network=(own&bits)>>>0,last=(network|hostBits)>>>0,result=[];
-  for(let n=network+1;n<last;n++)if(n!==own){
-    const host=address(n);try{lanWebSocketUrl(host);result.push(host);}catch(_){/* No public/reserved probes. */}
+  const network=(own&bits)>>>0,last=(network|hostBits)>>>0,near=[],rest=[];
+  const localBlock=(own&0xffffff00)>>>0;
+  const start=hostBits>1023?Math.max(network+1,localBlock+1):network+1;
+  const end=hostBits>1023?Math.min(last,localBlock+255):last;
+  for(let n=start;n<end;n++)if(n!==own){
+    const host=address(n);
+    try{
+      lanWebSocketUrl(host);
+      (((n&0xffffff00)>>>0)===localBlock?near:rest).push(host);
+    }catch(_){/* No public/reserved probes. */}
   }
-  return result;
+  return near.concat(rest);
 }
 
 export class NativeGatewayDiscovery {
   constructor(networkFactory=()=>new NativeWebSocketNetwork(),clock=globalThis){
     this.networkFactory=networkFactory;this.clock=clock;this.current=null;this.scope='';this.offset=0;
   }
-  request(type,payload={},timeout=10000){
+  request(type,payload={},timeout=10000,onFound=()=>{}){
     let targets,ports;
     try{
       if(type!=='discover'||!isHex(payload.nonce,32)||!Number.isInteger(timeout)||timeout<1||timeout>12000)
@@ -41,12 +47,12 @@ export class NativeGatewayDiscovery {
       ports=payload.ports??[payload.port??8000];
       if(!Array.isArray(ports)||!ports.length||ports.length>17||ports.some(port=>!Number.isInteger(port)||port<1||port>65535))
         throw new ConnectionError('invalid-network-request');
-      ports=[...new Set(ports)].sort((a,b)=>a-b);
+      ports=[...new Set(ports)];
     }catch(error){return Promise.reject(error);}
     this.close();
     const scope=payload.ip+'/'+payload.mask+'/'+ports.join(',');
     if(this.scope!==scope){this.scope=scope;this.offset=0;}
-    targets=targets.flatMap(host=>ports.map(port=>({host,port})));
+    targets=ports.flatMap(port=>targets.map(host=>({host,port})));
     const offset=targets.length?this.offset%targets.length:0;
     targets=targets.slice(offset).concat(targets.slice(0,offset));
     return new Promise((resolve,reject)=>{
@@ -64,8 +70,10 @@ export class NativeGatewayDiscovery {
           try{
             network=this.networkFactory();scan.active.add(network);
             const hello=await network.request('probe',{host,port},Math.min(timeout,400));
-            if(this.current===scan&&isHex(hello?.fingerprint,64))
-              scan.hosts.set(host+':'+port,{host,port,name:'PC '+host});
+            if(this.current===scan&&scan.hosts.size<16&&isHex(hello?.fingerprint,64)){
+              const entry={host,port,name:'PC '+host};
+              scan.hosts.set(host+':'+port,entry);onFound(entry);
+            }
           }catch(_){/* No response is not an offline-PC assertion; manual pairing stays available. */}
           finally{network?.close();scan.active.delete(network);}
         }

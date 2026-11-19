@@ -12,7 +12,10 @@ const metas={resume:'Back to the game',volume:'Left/Right adjusts',
 export class StreamMenu {
   constructor({document,overlay,i18n=null,volume=null,focus=null}={}){
     Object.assign(this,{document,overlay,i18n,volume});
-    this.focus=focus??new FocusList();
+    this.focus=focus??new FocusList({
+      focusElement:button=>button.focus(),
+      blurElement:button=>button.blur()
+    });
     this.buttons=[];this.labelNodes=[];this.metaNodes=[];this.confirmButtons=[];
     this.previousOnState=null;this.bound=false;
   }
@@ -101,7 +104,7 @@ export class StreamMenu {
   }
   sync(){
     if(!this.root)return;
-    const visible=this.overlay.isOpen()||this.overlay.isClosing();
+    const visible=this.overlay.isOpen();
     this.root.hidden=!visible;
     if(!visible){this.focus.close();return;}
     const confirming=this.overlay.isConfirming();

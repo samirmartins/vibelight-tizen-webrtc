@@ -18,10 +18,9 @@ function check(name,value){checks.push({name,value});}
     await wait(400);
     const w=frame.contentWindow,d=frame.contentDocument;
     const errors=[];w.addEventListener('error',event=>errors.push(String(event.message)));
-    w.__closeCalls=0;
     const script=d.createElement('script');
     script.type='module';
-    script.textContent="import {install} from '/files/client/gateway/ui/settings-navigation.mjs'; window.__settingsNav=install({onClose:()=>{window.__closeCalls++;}});";
+    script.textContent="import {viewName,handleSettingsView} from '/files/client/gateway/ui/settings-navigation.mjs'; const shell=window.__vibelightShell; window.__settingsNav={openSettings:shell.open,navigation:shell.navigation,viewName,handleSettingsView};";
     d.body.appendChild(script);
     for(let attempt=0;attempt<40&&!w.__settingsNav;attempt++)await wait(50);
     assert(w.__settingsNav,'settings navigation did not install');
@@ -71,7 +70,7 @@ function check(name,value){checks.push({name,value});}
     check('nav','SettingsNav');
 
     d.getElementById('goBackBtn').click();await wait(20);
-    assert(w.__closeCalls===1,'back closes settings');
+    assert(!nav.isRunning(),'back closes settings');
     assert(list.classList.contains('hide-container'),'settings hidden after close');
 
     api.openSettings();await wait(20);

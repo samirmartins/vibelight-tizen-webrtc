@@ -61,3 +61,21 @@ test('a gateway error keeps the previous catalog and a later refresh succeeds',a
   assert.equal(await load(f,[apps[0]]),true);assert.equal(f.library.record.apps.length,1);
   assert.equal(f.timers.size,0);f.client.close();
 });
+
+test('Refresh after a gateway outage reconnects once and preserves the prior catalog until a reply',async()=>{
+  const f=fixture();
+  await load(f);
+  const previous=f.library.record;
+  let connectAttempts=0;
+  f.client.ready=false;
+  f.client.connect=async()=>{connectAttempts++;f.client.ready=true;};
+  const pending=f.library.refresh();
+  assert.equal(f.library.refresh(),pending);
+  assert.equal(f.library.record,previous);
+  await Promise.resolve();
+  f.respond({type:'apps',apps:[apps[1]]});
+  assert.equal(await pending,true);
+  assert.equal(connectAttempts,1);
+  assert.deepEqual(f.library.record.apps,[apps[1]]);
+  f.client.close();
+});

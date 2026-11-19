@@ -107,7 +107,7 @@
       };
       const tvKeys = { 38: "up", 40: "down", 37: "left", 39: "right", 13: "accept", 10009: "back" };
       function createShell({ document: document2 = globalThis.document, storage = globalThis.localStorage, scope = globalThis } = {}) {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
         let updates = null;
         const preferences = new Preferences(storage);
         const panes = [
@@ -166,6 +166,7 @@
             library.pauseCovers();
           },
           onExit: () => {
+            if (library.isOpen()) library.show();
             library.resumeCovers();
             return library.refresh();
           },
@@ -191,7 +192,10 @@
             updates == null ? void 0 : updates.check();
           },
           onLeave: () => updates == null ? void 0 : updates.cancel(),
-          onBack: () => hosts.open(),
+          onBack: () => {
+            if (!nav.navigation.isRunning()) hosts.open();
+          },
+          onExit: () => appActions.open("exit"),
           onLaunch: (app, current) => {
             updates == null ? void 0 : updates.cancel();
             game.gateway = library.client;
@@ -207,21 +211,22 @@
           onRefresh: () => library.refresh(),
           clock: scope
         }).mount();
+        const discovery = new NativeGatewayDiscovery();
         const hosts = new HostsScreen({
           document: document2,
           trust,
           scope,
           preferences,
-          discoveryFactory: () => new NativeGatewayDiscovery(),
+          discoveryFactory: () => discovery,
           networkInfo: tvNetworkInfo,
           pairingFactory: ({ onState }) => new PairingController(new NativeWebSocketNetwork(), trust, () => true, { onState })
         }).mount();
         function preferredHost() {
           var _a2;
           const fingerprint = library.store.preferred;
-          if (!fingerprint) return null;
           try {
-            return (_a2 = trust.read().find((entry) => entry.fingerprint === fingerprint)) != null ? _a2 : null;
+            const entries = trust.read();
+            return (_a2 = entries.find((entry) => entry.fingerprint === fingerprint)) != null ? _a2 : entries.length === 1 ? entries[0] : null;
           } catch (_) {
             return null;
           }
@@ -231,12 +236,14 @@
           if (!home || !pcs) return;
           home.style.display = !library.isOpen() && preferredHost() ? "inline-flex" : "none";
           pcs.style.display = library.isOpen() ? "inline-flex" : "none";
+          document2.getElementById("goBackBtn").style.display = "none";
+          document2.getElementById("settingsBtn").style.display = "";
+          quit.sync();
         }
         (_c = document2.getElementById("libraryHomeBtn")) == null ? void 0 : _c.addEventListener("click", () => {
           const entry = preferredHost();
           if (!entry) return;
-          library.open(entry);
-          syncHeader();
+          hosts.onOpen(entry);
         });
         (_d = document2.getElementById("libraryPCsBtn")) == null ? void 0 : _d.addEventListener("click", () => {
           library.back();
@@ -292,36 +299,60 @@
         hosts.onOpen = (entry) => {
           if (entry) {
             hosts.openState = false;
+            hosts.cancelDiscovery();
             library.open(entry);
             syncHeader();
           }
         };
         hosts.onDelete = (entry) => maintenance.openHostDelete(entry);
         hosts.onWake = (entry) => wake.open(entry);
-        hosts.onRefresh = (entry) => {
-          library.open(entry);
+        hosts.onRefresh = hosts.onOpen;
+        const restoreMenu = () => {
+          var _a2, _b2;
+          if (library.isOpen()) {
+            library.show();
+            library.resumeCovers();
+            library.render();
+            library.loadCovers(library.epoch);
+            if (library.focusId) library.focusCard();
+            else {
+              library.zone = "actions";
+              library.paintActions();
+            }
+          } else hosts.open();
           syncHeader();
+          if (!library.isOpen()) paintHeader(document2.getElementById("settingsBtn"));
+          (_b2 = (_a2 = scope.MenuI18n) == null ? void 0 : _a2.start) == null ? void 0 : _b2.call(_a2);
         };
-        (_e = scope.addEventListener) == null ? void 0 : _e.call(scope, "vibelight-settings-closed", () => {
-          if (library.isOpen()) library.back();
-          else hosts.open();
-          syncHeader();
-        });
-        (_f = document2.getElementById("languageSettingsBtn")) == null ? void 0 : _f.addEventListener("click", () => {
+        (_e = document2.getElementById("languageSettingsBtn")) == null ? void 0 : _e.addEventListener("click", () => {
           var _a2;
           if (typeof ((_a2 = scope.MenuI18n) == null ? void 0 : _a2.openSettings) === "function" && !scope.isDialogOpen) scope.MenuI18n.openSettings();
         });
-        maintenance = new MaintenanceSettings({ document: document2, preferences, trust, scope, onRestored: () => {
-          reapplyAll();
-          warnings.sync();
-        }, onHostsCleared: () => {
+        maintenance = new MaintenanceSettings({
+          document: document2,
+          preferences,
+          trust,
+          scope,
+          onRestored: () => {
+            reapplyAll();
+            warnings.sync();
+          },
+          onHostsCleared: () => {
+            library.back();
+            hosts.render();
+          }
+        }).mount();
+        const nav = install({ scope, onOpen: () => {
           var _a2;
-          return (_a2 = scope.dispatchEvent) == null ? void 0 : _a2.call(scope, new Event("vibelight-hosts-cleared"));
-        } }).mount();
-        const nav = install({ scope, onClose: () => {
-          var _a2;
-          return (_a2 = scope.dispatchEvent) == null ? void 0 : _a2.call(scope, new Event("vibelight-settings-closed"));
-        } });
+          paintHeader(null);
+          if (library.isOpen()) {
+            library.pauseCovers();
+            library.suspend();
+          }
+          (_a2 = hosts.cancelDiscovery) == null ? void 0 : _a2.call(hosts);
+          for (const id of ["libraryHomeBtn", "libraryPCsBtn", "settingsBtn", "quitRunningAppBtn"])
+            document2.getElementById(id).style.display = "none";
+        }, onClose: restoreMenu });
         const canCheckUpdate = () => {
           var _a2;
           return library.isOpen() && ((_a2 = library.client) == null ? void 0 : _a2.ready) === true && !document2.hidden && !game.session && !game.inGame && !game.startup.active() && !nav.navigation.isRunning() && !scope.isDialogOpen && !quickHelp.isOpen() && !document2.querySelector("dialog[open]");
@@ -336,7 +367,7 @@
           onRelease: (release) => releaseNotice.show(release),
           onCancel: () => releaseNotice.close()
         });
-        (_g = document2.getElementById("settingsBtn")) == null ? void 0 : _g.addEventListener("click", () => updates.cancel(), true);
+        (_f = document2.getElementById("settingsBtn")) == null ? void 0 : _f.addEventListener("click", () => updates.cancel(), true);
         const navigation = nav.navigation;
         const reapply = () => {
           const value = preferences.load();
@@ -361,7 +392,7 @@
           }
         }
         const onKey = (event) => {
-          var _a2, _b2;
+          var _a2, _b2, _c2, _d2, _e2;
           if (event.defaultPrevented || quickHelp.isOpen() || scope.isInGame) return;
           if (document2.querySelector("dialog[open]")) {
             dialogKey(event, document2, scope);
@@ -370,10 +401,18 @@
           if (game.startup.activeState) return;
           const action = (_a2 = keys[event.key]) != null ? _a2 : tvKeys[event.keyCode];
           if (!action) return;
-          (_b2 = event.preventDefault) == null ? void 0 : _b2.call(event);
+          if ((_c2 = (_b2 = scope.MenuI18n) == null ? void 0 : _b2.handleMenuAction) == null ? void 0 : _c2.call(_b2, action)) {
+            (_d2 = event.preventDefault) == null ? void 0 : _d2.call(event);
+            return;
+          }
+          (_e2 = event.preventDefault) == null ? void 0 : _e2.call(event);
           if (navigation.isRunning()) {
             paintHeader(null);
             input(action);
+            return;
+          }
+          if (library.isOpen()) {
+            library.input(action);
             return;
           }
           if (headerFocus) {
@@ -386,10 +425,7 @@
             }
             if (action === "down" || action === "back") {
               paintHeader(null);
-              if (library.isOpen()) {
-                library.zone = "actions";
-                library.paintActions();
-              } else hosts.paint();
+              hosts.paint();
               return;
             }
             if (["left", "right", "up"].includes(action)) {
@@ -398,12 +434,8 @@
               return;
             }
           }
-          if (action === "up" && (library.isOpen() && library.zone === "actions" || !library.isOpen() && hosts.isOpen() && !hosts.menu() && hosts.cardIds().indexOf(hosts.focusId) < 5)) {
+          if (action === "up" && hosts.isOpen() && !hosts.menu() && hosts.cardIds().indexOf(hosts.focusId) < 5) {
             paintHeader(headerItems()[0]);
-            return;
-          }
-          if (library.isOpen()) {
-            library.input(action);
             return;
           }
           if (hosts.isOpen()) {
@@ -416,31 +448,42 @@
         };
         document2.addEventListener("keydown", onKey);
         for (const id of ["language-en", "language-pt-BR", "language-es"])
-          (_h = document2.getElementById(id)) == null ? void 0 : _h.addEventListener("click", () => setTimeout(reapply, 0));
+          (_g = document2.getElementById(id)) == null ? void 0 : _g.addEventListener("click", () => setTimeout(reapply, 0));
         const preferred = preferredHost();
         if (preferred) library.open(preferred);
         else hosts.open();
         syncHeader();
-        (_i = scope.addEventListener) == null ? void 0 : _i.call(scope, "vibelight-game-state", (event) => {
-          var _a2;
+        (_h = scope.addEventListener) == null ? void 0 : _h.call(scope, "vibelight-game-state", (event) => {
+          var _a2, _b2, _c2, _d2, _e2;
           if ((_a2 = event == null ? void 0 : event.detail) == null ? void 0 : _a2.inGame) {
             updates.cancel();
             quickHelp.close();
             menuGamepad.stop();
-          } else if (!document2.hidden) menuGamepad.start();
+            (_c2 = (_b2 = scope.MenuI18n) == null ? void 0 : _b2.pause) == null ? void 0 : _c2.call(_b2);
+          } else if (!document2.hidden) {
+            (_e2 = (_d2 = scope.MenuI18n) == null ? void 0 : _d2.start) == null ? void 0 : _e2.call(_d2);
+            menuGamepad.start();
+          }
         });
-        (_j = scope.addEventListener) == null ? void 0 : _j.call(scope, "vibelight-recovery-state", (event) => {
+        (_i = scope.addEventListener) == null ? void 0 : _i.call(scope, "vibelight-recovery-state", (event) => {
           var _a2;
           if (((_a2 = event == null ? void 0 : event.detail) == null ? void 0 : _a2.active) && !document2.hidden) menuGamepad.start();
           else if (game.inGame) menuGamepad.stop();
         });
-        (_k = document2.addEventListener) == null ? void 0 : _k.call(document2, "visibilitychange", () => {
+        (_j = document2.addEventListener) == null ? void 0 : _j.call(document2, "visibilitychange", () => {
+          var _a2, _b2, _c2, _d2;
           game.visibility(document2.hidden);
           if (document2.hidden) {
+            hosts.cancelDiscovery();
             updates.cancel();
             quickHelp.close();
             menuGamepad.stop();
-          } else if (!game.inGame || game.recoveryUi) menuGamepad.start();
+            (_b2 = (_a2 = scope.MenuI18n) == null ? void 0 : _a2.pause) == null ? void 0 : _b2.call(_a2);
+          } else if (!game.inGame || game.recoveryUi) {
+            (_d2 = (_c2 = scope.MenuI18n) == null ? void 0 : _c2.start) == null ? void 0 : _d2.call(_c2);
+            menuGamepad.start();
+            if (hosts.isOpen() && !nav.navigation.isRunning() && !modalOpen()) hosts.discover();
+          }
         });
         menuGamepad.start();
         maintenance.onHostDeleted = () => hosts.render();
@@ -472,7 +515,7 @@
           releaseNotice,
           open: () => {
             updates.cancel();
-            nav.openSettings();
+            return nav.openSettings();
           },
           close: nav.closeSettings,
           onKey
@@ -588,9 +631,8 @@
         document.querySelectorAll(".settings-category").forEach((category) => category.classList.remove("selected"));
       }
       function navigateSettingsView(view) {
-        navigation.pop();
-        navigation.push(view);
-        setTimeout(() => navigation.switch(), 250);
+        navigation.change(view);
+        navigation.switch();
       }
       function handleSettingsView(category) {
         var _a;
@@ -639,20 +681,27 @@
         for (const [name, view] of Object.entries(views)) if (view === current) return name;
         return null;
       }
-      function install({ scope = globalThis, onClose = null } = {}) {
+      function install({ scope = globalThis, onOpen = () => {
+      }, onClose = () => {
+      } } = {}) {
+        var _a, _b;
         scope.handleSettingsView = handleSettingsView;
         scope.resetSettingsView = resetSettingsView;
         scope.navigateSettingsView = navigateSettingsView;
-        const settings = document.getElementById("settingsBtn");
-        if (settings) settings.addEventListener("click", openSettings);
-        if (onClose) {
-          const back = document.getElementById("goBackBtn");
-          if (back) back.addEventListener("click", () => {
-            closeSettings();
-            onClose();
-          });
-        }
-        return { openSettings, closeSettings, handleSettingsView, viewName, navigation, views };
+        const open = () => {
+          if (navigation.isRunning()) return false;
+          onOpen();
+          return openSettings();
+        };
+        const close = () => {
+          if (!navigation.isRunning()) return false;
+          closeSettings();
+          onClose();
+          return true;
+        };
+        (_a = document.getElementById("settingsBtn")) == null ? void 0 : _a.addEventListener("click", open);
+        (_b = document.getElementById("goBackBtn")) == null ? void 0 : _b.addEventListener("click", close);
+        return { openSettings: open, closeSettings: close, handleSettingsView, viewName, navigation, views };
       }
       __exports.resetSettingsView = resetSettingsView;
       __exports.navigateSettingsView = navigateSettingsView;
@@ -1617,6 +1666,7 @@
       __exports.AppActions = AppActions;
     });
     __defs.set("client/gateway/src/tv-platform.mjs", function(__exports, __require2) {
+      const { privateIpv4 } = __require2("client/gateway/src/gateway-address.mjs");
       let platformApi = null;
       function isBackKey(event) {
         return event.key === "Escape" || event.key === "GoBack" || event.key === "BrowserBack" || event.key === "10009" || event.keyCode === 10009;
@@ -1631,7 +1681,7 @@
         beforeExit();
         app.exit();
       }
-      async function tvNetworkInfo(scope = globalThis) {
+      async function loadNetworkApi(scope) {
         var _a, _b;
         if (!((_a = scope.webapis) == null ? void 0 : _a.network)) {
           if (!scope.tizen || !scope.document) throw new Error("TV network API is unavailable");
@@ -1660,9 +1710,40 @@
             throw error;
           }
         }
-        const api = (_b = scope.webapis) == null ? void 0 : _b.network;
-        if (!api) throw new Error("TV network API is unavailable");
-        return { ip: api.getIp(), mask: api.getSubnetMask() };
+        return (_b = scope.webapis) == null ? void 0 : _b.network;
+      }
+      function usableNetwork(ip, mask) {
+        return typeof ip === "string" && privateIpv4(ip) && !ip.startsWith("127.") && typeof mask === "string" && /^\d{1,3}(\.\d{1,3}){3}$/.test(mask) && mask !== "0.0.0.0";
+      }
+      async function tvNetworkInfo(scope = globalThis) {
+        var _a, _b;
+        let ip, mask;
+        try {
+          const api = await loadNetworkApi(scope);
+          ip = api == null ? void 0 : api.getIp();
+          mask = api == null ? void 0 : api.getSubnetMask();
+          if (usableNetwork(ip, mask)) return { ip, mask };
+        } catch (_) {
+        }
+        const system = (_a = scope.tizen) == null ? void 0 : _a.systeminfo;
+        if (typeof (system == null ? void 0 : system.getPropertyValue) !== "function") throw new Error("TV network API is unavailable");
+        const lookup = (kind) => new Promise((resolve) => {
+          const done = (value) => {
+            scope.clearTimeout(timer);
+            resolve(value);
+          };
+          const timer = scope.setTimeout(() => done(null), 1e3);
+          try {
+            system.getPropertyValue(kind, done, () => done(null));
+          } catch (_) {
+            done(null);
+          }
+        });
+        const links = (await Promise.all([lookup("ETHERNET_NETWORK"), lookup("WIFI_NETWORK")])).filter((link) => usableNetwork(link == null ? void 0 : link.ipAddress, link == null ? void 0 : link.subnetMask));
+        const knownIp = typeof ip === "string" && privateIpv4(ip) && !ip.startsWith("127.");
+        const chosen = (_b = links.find((link) => link.ipAddress === ip)) != null ? _b : !knownIp && links.length === 1 ? links[0] : null;
+        if (!chosen) throw new Error("TV network information is unavailable");
+        return { ip: chosen.ipAddress, mask: chosen.subnetMask };
       }
       __exports.isBackKey = isBackKey;
       __exports.exitCurrentApplication = exitCurrentApplication;
@@ -3065,6 +3146,7 @@
           this.discoveryPending = false;
           this.openState = false;
           this.focusId = null;
+          this.discoveryRun = null;
           this.pairing = null;
           this.listeners = [];
           this.active = null;
@@ -3237,30 +3319,74 @@ Fingerprint: ${entry.fingerprint}`;
         }
         async discover() {
           var _a, _b;
-          if (!this.discoveryFactory || !this.networkInfo || this.discoveryPending) return [];
+          if (!this.openState || this.document.hidden || !this.discoveryFactory || !this.networkInfo || this.discoveryPending) return [];
+          const run = { network: null, timer: null, resume: null };
+          this.discoveryRun = run;
           this.discoveryPending = true;
+          const active = () => this.discoveryRun === run && this.openState && !this.document.hidden;
           try {
-            const info = await this.networkInfo();
-            if (!(info == null ? void 0 : info.ip) || !(info == null ? void 0 : info.mask)) return [];
+            let info;
+            for (let attempt = 0; attempt < 3 && active(); attempt++) {
+              try {
+                info = await this.networkInfo();
+              } catch (_) {
+              }
+              if ((info == null ? void 0 : info.ip) && (info == null ? void 0 : info.mask)) break;
+              if (attempt < 2 && active()) await new Promise((resolve) => {
+                run.resume = resolve;
+                run.timer = this.scope.setTimeout(resolve, 1e3);
+              });
+            }
+            if (!active() || !(info == null ? void 0 : info.ip) || !(info == null ? void 0 : info.mask)) return [];
             const bytes = new Uint8Array(16);
             (_b = (_a = this.crypto) == null ? void 0 : _a.getRandomValues) == null ? void 0 : _b.call(_a, bytes);
             const nonce = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-            const discovery = this.discoveryFactory();
+            const discovery = run.network = this.discoveryFactory();
             let saved = [];
             try {
               saved = this.trust.read();
             } catch (_) {
             }
             const ports = [.../* @__PURE__ */ new Set([8e3, ...saved.map((entry) => entry.port)])];
-            const result = await discovery.request("discover", { ip: info.ip, mask: info.mask, nonce, ports }, 8e3);
-            this.discovered = Array.isArray(result == null ? void 0 : result.hosts) ? result.hosts.filter((host) => host && typeof host.host === "string") : [];
-            this.render();
+            const found = /* @__PURE__ */ new Map();
+            const add = (host) => {
+              if (host && typeof host.host === "string") found.set(formatEndpoint(host.host, host.port), host);
+            };
+            const update = () => {
+              if (!active()) return;
+              this.discovered = [...found.values()];
+              this.render();
+            };
+            const result = await discovery.request("discover", { ip: info.ip, mask: info.mask, nonce, ports }, 8e3, (host) => {
+              if (!active()) return;
+              add(host);
+              update();
+            });
+            if (!active()) return [];
+            if (Array.isArray(result == null ? void 0 : result.hosts)) {
+              found.clear();
+              result.hosts.forEach(add);
+            }
+            update();
             return this.discovered;
           } catch (_) {
             return [];
           } finally {
-            this.discoveryPending = false;
+            if (this.discoveryRun === run) {
+              this.discoveryRun = null;
+              this.discoveryPending = false;
+            }
           }
+        }
+        cancelDiscovery() {
+          var _a, _b, _c;
+          const run = this.discoveryRun;
+          if (!run) return;
+          this.discoveryRun = null;
+          this.discoveryPending = false;
+          if (run.timer !== null) this.scope.clearTimeout(run.timer);
+          (_a = run.resume) == null ? void 0 : _a.call(run);
+          (_c = (_b = run.network) == null ? void 0 : _b.close) == null ? void 0 : _c.call(_b);
         }
         render() {
           var _a;
@@ -3406,6 +3532,7 @@ Fingerprint: ${entry.fingerprint}`;
         }
         openAdd() {
           if (this.active) return false;
+          this.cancelDiscovery();
           this.active = "add";
           this.el("addHostDialogOverlay").style.display = "flex";
           this.el("addHostDialog").showModal();
@@ -3439,6 +3566,7 @@ Fingerprint: ${entry.fingerprint}`;
           }
         }
         probe(target = null) {
+          var _a;
           target = target != null ? target : this.parseAddress(this.el("ipAddressTextInput").value);
           if (!target) {
             this.dialogText("Enter the PC name, IPv4 or [IPv6]:port shown by the gateway.");
@@ -3450,25 +3578,36 @@ Fingerprint: ${entry.fingerprint}`;
           this.dialogText("Checking the gateway certificate…");
           this.showPairing();
           this.el("confirmPairing").hidden = true;
-          this.pairing = this.pairingFactory({ onState: (state) => this.state(state) });
-          Promise.resolve(this.pairing.probe(target.host, target.port)).then((candidate) => {
+          const prior = this.pairing;
+          this.pairing = null;
+          this.candidate = null;
+          (_a = prior == null ? void 0 : prior.cancel) == null ? void 0 : _a.call(prior);
+          let pairing;
+          pairing = this.pairing = this.pairingFactory({ onState: (state) => {
+            if (pairing && this.pairing === pairing) this.state(state);
+          } });
+          Promise.resolve(pairing.probe(target.host, target.port)).then((candidate) => {
+            if (this.pairing !== pairing) return;
             this.candidate = candidate;
             this.dialogText("Compare this fingerprint with the gateway on the PC:\n" + candidate.fingerprint + "\n\nIf it matches, confirm and approve this TV on the PC.");
             this.el("confirmPairing").hidden = false;
             this.el("confirmPairing").focus();
           }).catch((error) => {
-            var _a;
-            this.dialogText("Could not reach the gateway: " + ((_a = error == null ? void 0 : error.message) != null ? _a : "unknown error"));
+            var _a2;
+            if (this.pairing !== pairing) return;
+            this.dialogText("Could not reach the gateway: " + ((_a2 = error == null ? void 0 : error.message) != null ? _a2 : "unknown error"));
             this.el("confirmPairing").hidden = true;
           });
           return true;
         }
         confirm() {
-          if (!this.pairing || !this.candidate) return false;
+          if (!this.pairing || !this.candidate || this.el("confirmPairing").disabled) return false;
+          const pairing = this.pairing;
           this.el("confirmPairing").disabled = true;
           this.dialogText("Approve this TV on the PC. Waiting for confirmation…");
-          Promise.resolve(this.pairing.confirm()).then(() => {
+          Promise.resolve(pairing.confirm()).then(() => {
             var _a;
+            if (this.pairing !== pairing) return;
             this.el("confirmPairing").disabled = false;
             this.candidate = null;
             this.pairing = null;
@@ -3477,6 +3616,7 @@ Fingerprint: ${entry.fingerprint}`;
             (_a = this.onOpen) == null ? void 0 : _a.call(this, null);
           }).catch((error) => {
             var _a;
+            if (this.pairing !== pairing) return;
             this.el("confirmPairing").disabled = false;
             this.dialogText("Pairing did not complete: " + ((_a = error == null ? void 0 : error.message) != null ? _a : "unknown error"));
           });
@@ -3490,14 +3630,15 @@ Fingerprint: ${entry.fingerprint}`;
           else if ((state == null ? void 0 : state.state) === "failed") this.dialogText("Pairing failed: " + ((_a = state.code) != null ? _a : "unknown"));
         }
         cancel() {
-          var _a, _b;
-          try {
-            (_b = (_a = this.pairing) == null ? void 0 : _a.cancel) == null ? void 0 : _b.call(_a);
-          } catch (_) {
-          }
+          var _a;
+          const pairing = this.pairing;
           this.pairing = null;
           this.candidate = null;
           this.active = null;
+          try {
+            (_a = pairing == null ? void 0 : pairing.cancel) == null ? void 0 : _a.call(pairing);
+          } catch (_) {
+          }
           this.closeDialogs();
           return true;
         }
@@ -3511,6 +3652,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.active = null;
         }
         destroy() {
+          this.cancelDiscovery();
           this.cancel();
           this.listeners.splice(0).forEach((remove) => remove());
           this.mounted = false;
@@ -3525,14 +3667,27 @@ Fingerprint: ${entry.fingerprint}`;
         constructor({ document: document2 = globalThis.document, storage = globalThis.localStorage, trust, clientFactory, onStatus = () => {
         }, onLaunch = null, preferences = null, onRender = () => {
         }, onBack = () => {
+        }, onExit = () => {
         }, onLeave = () => {
         }, cache = null } = {}) {
-          Object.assign(this, { document: document2, storage, trust, clientFactory, onStatus, onLaunch, preferences, onRender, onBack, onLeave, cache: cache != null ? cache : new CoverCache() });
+          Object.assign(this, { document: document2, storage, trust, clientFactory, onStatus, onLaunch, preferences, onRender, onBack, onExit, onLeave, cache: cache != null ? cache : new CoverCache() });
           this.openState = false;
           this.focusId = null;
           this.zone = "cards";
           this.actionIndex = 0;
-          this.actionIds = ["libraryAll", "libraryFavorites", "libraryRecent", "libraryRefresh", "libraryWake", "libraryPlay", "libraryFavorite"];
+          this.actionIds = [
+            "libraryPCsBtn",
+            "languageBtn",
+            "settingsBtn",
+            "quitRunningAppBtn",
+            "libraryWake",
+            "libraryPlay",
+            "libraryFavorite",
+            "libraryAll",
+            "libraryFavorites",
+            "libraryRecent",
+            "libraryRefresh"
+          ];
           this.store = new LibraryStore(storage);
           this.filter = "all";
           this.record = null;
@@ -3576,37 +3731,63 @@ Fingerprint: ${entry.fingerprint}`;
           this.zone = "cards";
           this.actionIndex = 0;
           this.openState = true;
-          this.el("host-grid").style.display = "none";
-          this.el("console-panel").style.display = "";
-          this.el("game-grid").style.display = "grid";
-          this.document.body.classList.add("console-library");
+          this.record = this.store.latest(entry.fingerprint);
+          this.focusId = (_b = (_a = this.record) == null ? void 0 : _a.focus) != null ? _b : null;
+          this.selected = this.focusId;
+          this.show();
           this.el("libraryHost").textContent = entry.host;
-          this.el("libraryTitle").textContent = "Your library";
+          this.render();
           this.status("Loading library…");
           this.client = this.clientFactory(entry);
-          const epoch = ++this.epoch;
-          Promise.resolve((_b = (_a = this.client).connect) == null ? void 0 : _b.call(_a, entry)).then(() => this.refresh(epoch)).catch(() => {
-            if (epoch === this.epoch) this.status("The PC library could not be loaded.");
-          });
+          ++this.epoch;
+          this.refresh();
           return true;
         }
+        show() {
+          this.el("host-grid").style.display = "none";
+          this.el("console-panel").style.display = "block";
+          this.el("game-grid").style.display = "grid";
+          this.el("header-title").textContent = "Library";
+          this.document.body.classList.add("console-library");
+        }
+        suspend() {
+          this.el("console-panel").style.display = "none";
+          this.el("game-grid").style.display = "none";
+          this.document.body.classList.remove("console-library");
+        }
         refresh(epoch = this.epoch) {
+          var _a;
           if (!this.client || this.coversPaused) return Promise.resolve(false);
+          if (((_a = this.refreshing) == null ? void 0 : _a.epoch) === epoch) return this.refreshing.promise;
+          const client = this.client, entry = this.entry;
+          const active = () => epoch === this.epoch && client === this.client;
+          const operation = { epoch };
           this.status("Refreshing library…");
-          return Promise.resolve(this.client.listApps()).then((response) => {
-            var _a, _b, _c;
-            if (epoch !== this.epoch) return false;
-            this.record = this.store.update(this.entry.fingerprint, "gateway", response.apps);
+          operation.promise = (async () => {
+            var _a2, _b, _c, _d;
+            if (!active()) return false;
+            if (!client.ready) await ((_a2 = client.connect) == null ? void 0 : _a2.call(client, entry));
+            if (!active()) return false;
+            const response = await client.listApps();
+            if (!active()) return false;
+            this.record = this.store.update(entry.fingerprint, "gateway", response.apps);
             this.selected = this.record.focus;
-            this.focusId = (_c = (_b = this.selected) != null ? _b : (_a = this.record.apps[0]) == null ? void 0 : _a.id) != null ? _c : null;
+            this.focusId = (_d = (_c = this.selected) != null ? _c : (_b = this.record.apps[0]) == null ? void 0 : _b.id) != null ? _d : null;
             this.render();
             this.loadCovers(epoch);
             this.status(this.record.apps.length ? `${this.record.apps.length} games` : "No games on this PC.");
             return true;
-          }).catch(() => {
-            if (epoch === this.epoch) this.status("The PC library could not be loaded.");
+          })().catch(() => {
+            if (active()) {
+              this.status("The PC library could not be loaded.");
+              this.loadCovers(epoch, false);
+            }
             return false;
+          }).finally(() => {
+            if (this.refreshing === operation) this.refreshing = null;
           });
+          this.refreshing = operation;
+          return operation.promise;
         }
         status(text) {
           const node = this.el("libraryStatus");
@@ -3624,7 +3805,7 @@ Fingerprint: ${entry.fingerprint}`;
           return this.record ? this.store.list(this.record, this.filter, descending) : [];
         }
         render() {
-          var _a, _b, _c, _d, _e, _f, _g;
+          var _a, _b, _c, _d, _e, _f;
           const grid = this.el("game-grid");
           grid.textContent = "";
           for (const [id, name] of [["libraryAll", "all"], ["libraryFavorites", "favorites"], ["libraryRecent", "recent"]])
@@ -3655,9 +3836,9 @@ Fingerprint: ${entry.fingerprint}`;
             badge.className = "console-card-badge";
             badge.textContent = app.running ? "Resume" : this.record.favorites.includes(app.id) ? "★" : "";
             card.append(image, label, badge);
-            card.addEventListener("click", () => this.select(app.id));
+            card.addEventListener("click", () => this.focusCard(app.id));
             card.addEventListener("focus", () => {
-              if (this.selected !== app.id) this.select(app.id);
+              if (this.selected !== app.id) this.focusCard(app.id);
             });
             if (this.focusId === app.id) card.classList.add("hovered");
             if (this.selected === app.id) card.classList.add("console-card-selected");
@@ -3665,55 +3846,92 @@ Fingerprint: ${entry.fingerprint}`;
           }
           this.el("libraryEmpty").hidden = items.length !== 0;
           this.el("libraryEmpty").textContent = ((_f = this.record) == null ? void 0 : _f.apps.length) ? "No games in this section. Choose All games." : "Start the gateway and pair this TV.";
-          const favorite = this.el("libraryFavorite");
-          if (favorite) favorite.setAttribute("aria-pressed", String(Boolean(this.selected && ((_g = this.record) == null ? void 0 : _g.favorites.includes(this.selected)))));
-          this.el("libraryPlay").disabled = !this.onLaunch || !items.some((app) => app.id === this.selected);
+          this.updateSelection();
           this.onRender();
           return items.length;
         }
         select(id) {
           var _a, _b;
           if (!this.record || !this.record.apps.some((app) => app.id === id)) return false;
-          this.selected = id;
-          this.focusId = id;
-          this.store.select(this.record, id);
-          this.render();
+          if (this.selected !== id) {
+            const previous = this.el("game-container-" + this.selected);
+            previous == null ? void 0 : previous.classList.remove("hovered", "console-card-selected");
+            if (previous) previous.tabIndex = -1;
+            this.selected = id;
+            this.focusId = id;
+            this.store.select(this.record, id);
+          }
+          this.updateSelection();
           const card = this.el("game-container-" + id);
           (_a = card == null ? void 0 : card.scrollIntoView) == null ? void 0 : _a.call(card, { block: "nearest" });
           (_b = card == null ? void 0 : card.focus) == null ? void 0 : _b.call(card);
           return true;
         }
+        updateSelection() {
+          var _a, _b;
+          const app = (_a = this.record) == null ? void 0 : _a.apps.find((item) => item.id === this.selected);
+          const marked = Boolean(app && this.record.favorites.includes(app.id));
+          const title = this.el("libraryTitle"), play = this.el("libraryPlay"), favorite = this.el("libraryFavorite");
+          title.setAttribute("data-i18n-skip", String(!!app));
+          title.textContent = (_b = app == null ? void 0 : app.title) != null ? _b : "Your library";
+          play.textContent = (app == null ? void 0 : app.running) ? "Resume" : "Play";
+          play.disabled = !this.onLaunch || !app;
+          favorite.textContent = marked ? "★ Favorite" : "☆ Favorite";
+          favorite.disabled = !app;
+          favorite.setAttribute("aria-pressed", String(marked));
+          const card = app && this.el("game-container-" + app.id);
+          if (card) {
+            card.classList.add("hovered", "console-card-selected");
+            card.tabIndex = 0;
+          }
+        }
         isOpen() {
           return this.openState;
         }
-        paintActions() {
-          var _a, _b, _c;
-          for (const [index, id] of this.actionIds.entries()) (_a = this.el(id)) == null ? void 0 : _a.classList.toggle("hovered", this.zone === "actions" && index === this.actionIndex);
-          if (this.zone === "actions") (_b = this.el(this.actionIds[this.actionIndex])) == null ? void 0 : _b.focus();
-          if (this.zone === "cards") for (const id of this.actionIds) (_c = this.el(id)) == null ? void 0 : _c.classList.remove("hovered");
+        visibleActions() {
+          return this.actionIds.map((id) => this.el(id)).filter((node) => node && !node.disabled && !node.hidden && node.getClientRects().length);
+        }
+        paintActions(control) {
+          this.actionIds.forEach((id) => {
+            var _a;
+            return (_a = this.el(id)) == null ? void 0 : _a.classList.remove("hovered");
+          });
+          if (this.zone !== "actions") return;
+          const items = this.visibleActions();
+          if (control && items.includes(this.el(control))) this.actionIndex = items.indexOf(this.el(control));
+          this.actionIndex = Math.max(0, Math.min(items.length - 1, this.actionIndex));
+          const target = items[this.actionIndex];
+          if (target) {
+            target.classList.add("hovered");
+            target.focus();
+          }
+        }
+        focusCard(id = this.focusId) {
+          this.zone = "cards";
+          this.paintActions();
+          return this.select(id);
         }
         moveActions(direction) {
           const step = direction === "up" || direction === "left" ? -1 : 1;
-          this.actionIndex = (this.actionIndex + step + this.actionIds.length) % this.actionIds.length;
+          this.actionIndex += step;
           this.paintActions();
           return true;
         }
         move(direction) {
           if (this.zone === "actions") {
-            if (direction === "down") {
-              this.zone = "cards";
-              this.paintActions();
-              this.select(this.focusId);
-              return true;
-            }
+            if (direction === "down") return this.focusId ? this.focusCard() : false;
             return this.moveActions(direction);
           }
           const items = this.items();
-          if (!items.length) return false;
+          if (!items.length) {
+            this.zone = "actions";
+            this.paintActions();
+            return true;
+          }
           const current = Math.max(0, items.findIndex((app) => app.id === this.focusId)), columns = this.columns();
           if (direction === "up" && current < columns) {
             this.zone = "actions";
-            this.paintActions();
+            this.paintActions("libraryPlay");
             return true;
           }
           const step = direction === "up" ? -columns : direction === "down" ? columns : direction === "left" ? -1 : 1;
@@ -3754,7 +3972,7 @@ Fingerprint: ${entry.fingerprint}`;
         accept() {
           var _a;
           if (this.zone === "actions") {
-            (_a = this.el(this.actionIds[this.actionIndex])) == null ? void 0 : _a.click();
+            (_a = this.visibleActions()[this.actionIndex]) == null ? void 0 : _a.click();
             return true;
           }
           return this.launchSelected();
@@ -3763,15 +3981,16 @@ Fingerprint: ${entry.fingerprint}`;
           if (!this.openState) return false;
           this.openState = false;
           this.closeClient();
-          this.document.body.classList.remove("console-library");
-          this.el("console-panel").style.display = "none";
-          this.el("game-grid").style.display = "none";
+          this.suspend();
           this.onBack();
           return true;
         }
         input(action) {
           if (!this.openState) return false;
-          if (action === "back") return this.back();
+          if (action === "back") {
+            this.onExit();
+            return true;
+          }
           if (action === "accept") return this.accept();
           if (["up", "down", "left", "right"].includes(action)) return this.move(action);
           return false;
@@ -3808,7 +4027,7 @@ Fingerprint: ${entry.fingerprint}`;
         resumeCovers() {
           this.coversPaused = false;
         }
-        loadCovers(epoch) {
+        loadCovers(epoch, allowNetwork = true) {
           var _a, _b;
           if (this.coversPaused || epoch !== this.epoch || !((_a = this.client) == null ? void 0 : _a.artwork) || !this.cache) return;
           const client = this.client, generation = ++this.coverEpoch;
@@ -3824,6 +4043,7 @@ Fingerprint: ${entry.fingerprint}`;
                 this.showCover(app.id, cached);
                 return null;
               }
+              if (!allowNetwork) return null;
               return Promise.resolve(client.artwork(app.id)).then((message) => {
                 if (!active()) return;
                 const blob = artworkBlob(message);
@@ -4210,18 +4430,24 @@ Fingerprint: ${entry.fingerprint}`;
           if (this.overlay) return false;
           const mapping = new ControllerMapping(this.storage);
           const tuning = new ControllerTuning(this.storage);
+          const surface = this.el("wasm_module");
+          const volume = this.volume();
           this.overlay = new StreamOverlay({
             input: null,
-            volume: this.volume(),
+            volume,
             session: null,
             clock: this.scope,
+            storage: this.storage,
             isInGame: () => this.inGame,
-            isHidden: () => this.document.hidden === true
+            isHidden: () => this.document.hidden === true,
+            isStartup: () => this.startup.active(),
+            onResume: () => surface.focus()
           });
           this.input = ((_a = this.factories.input) != null ? _a : (() => new GameplayInput(mapping, this.scope.navigator, this.scope, () => this.scope.performance.now(), tuning, this.overlay)))();
           this.overlay.input = this.input;
-          this.menu = new StreamMenu({ document: this.document, overlay: this.overlay, i18n: this.scope.MenuI18n, volume: this.volume() }).mount();
-          this.input.attach(this.document, this.el("wasm_module"));
+          this.menu = new StreamMenu({ document: this.document, overlay: this.overlay, i18n: this.scope.MenuI18n, volume });
+          this.menu.mount();
+          this.input.attach(this.document, surface);
           this.input.onDisconnect = () => this.overlay.disconnect();
           return true;
         }
@@ -5387,7 +5613,7 @@ Fingerprint: ${entry.fingerprint}`;
               present.add(pad.index);
             }
             if ((_d = this.overlay) == null ? void 0 : _d.isOpen()) {
-              for (const pad of pads) this.overlay.handlePad(pad, now);
+              this.overlay.handlePads(pads, now);
               (_e = this.rumble) == null ? void 0 : _e.tick();
               this.schedule();
               return;
@@ -5427,11 +5653,10 @@ Fingerprint: ${entry.fingerprint}`;
               const raw = physicalButtons(pad);
               state.suppressed &= raw;
               const guide = !!(raw & 1 << 16);
-              if (guide && !state.guide) {
-                if ((_j = this.overlay) == null ? void 0 : _j.open()) {
-                  state.guide = true;
-                  continue;
-                }
+              if (guide && !state.guide && ((_j = this.overlay) == null ? void 0 : _j.open())) {
+                state.guide = true;
+                this.overlay.handlePads(pads, now);
+                break;
               }
               state.guide = guide;
               const shortcut = physicalShortcut(raw & ~state.suppressed);
@@ -6124,9 +6349,11 @@ Fingerprint: ${entry.fingerprint}`;
           isHidden = () => false,
           isStartup = () => false,
           onState = () => {
+          },
+          onResume = () => {
           }
         } = {}) {
-          Object.assign(this, { input, volume, session, diagnostics, storage, clock, now, isInGame, isHidden, isStartup, onState });
+          Object.assign(this, { input, volume, session, diagnostics, storage, clock, now, isInGame, isHidden, isStartup, onState, onResume });
           this.openState = false;
           this.closing = false;
           this.confirm = false;
@@ -6254,9 +6481,14 @@ Fingerprint: ${entry.fingerprint}`;
           this.timer = null;
           this.suppress(false);
           this.onState("closed");
+          if (this.isInGame() && !this.isHidden() && !this.isStartup()) this.onResume();
           return true;
         }
         move(direction) {
+          if (this.confirm) {
+            this.selectConfirm(this.focus === 0 ? 1 : 0);
+            return;
+          }
           const enabled = this.actions().map((action, index) => action.enabled ? index : -1).filter((index) => index >= 0);
           if (!enabled.length) return;
           const step = direction === "up" || direction === "left" ? -1 : 1;
@@ -6275,6 +6507,10 @@ Fingerprint: ${entry.fingerprint}`;
         }
         navigate(direction) {
           var _a;
+          if (this.confirm) {
+            this.move(direction);
+            return;
+          }
           if (((_a = this.actions()[this.focus]) == null ? void 0 : _a.id) === "volume" && (direction === "left" || direction === "right")) {
             this.adjustVolume(direction === "right" ? 1 : -1);
             return;
@@ -6453,15 +6689,15 @@ Fingerprint: ${entry.fingerprint}`;
           return null;
         }
         handlePad(pad, now) {
-          var _a;
+          var _a, _b;
           if (!this.openState || !(pad == null ? void 0 : pad.connected)) return false;
           const buttons = Array.from({ length: 17 }, (_, index) => {
-            var _a2, _b;
-            return !!((_b = (_a2 = pad.buttons) == null ? void 0 : _a2[index]) == null ? void 0 : _b.pressed);
+            var _a2, _b2;
+            return !!((_b2 = (_a2 = pad.buttons) == null ? void 0 : _a2[index]) == null ? void 0 : _b2.pressed);
           });
           let state = this.pads.get(pad.index);
-          if (!state) {
-            this.pads.set(pad.index, { id: String((_a = pad.id) != null ? _a : ""), buttons, direction: this.directionOf(pad), nextRepeatAt: Infinity });
+          if (!state || state.id !== String((_a = pad.id) != null ? _a : "")) {
+            this.pads.set(pad.index, { id: String((_b = pad.id) != null ? _b : ""), buttons, direction: this.directionOf(pad), nextRepeatAt: Infinity });
             return false;
           }
           const previous = state.buttons;
@@ -6493,6 +6729,11 @@ Fingerprint: ${entry.fingerprint}`;
           }
           return false;
         }
+        handlePads(pads, now) {
+          const present = new Set(pads.map((pad) => pad.index));
+          for (const index of this.pads.keys()) if (!present.has(index)) this.pads.delete(index);
+          for (const pad of pads) if (this.handlePad(pad, now)) break;
+        }
       }
       __exports.RELEASE_TIMEOUT_MS = RELEASE_TIMEOUT_MS;
       __exports.normalizeOverlayConfig = normalizeOverlayConfig;
@@ -6514,7 +6755,10 @@ Fingerprint: ${entry.fingerprint}`;
       class StreamMenu {
         constructor({ document: document2, overlay, i18n = null, volume = null, focus = null } = {}) {
           Object.assign(this, { document: document2, overlay, i18n, volume });
-          this.focus = focus != null ? focus : new FocusList();
+          this.focus = focus != null ? focus : new FocusList({
+            focusElement: (button) => button.focus(),
+            blurElement: (button) => button.blur()
+          });
           this.buttons = [];
           this.labelNodes = [];
           this.metaNodes = [];
@@ -6638,7 +6882,7 @@ Fingerprint: ${entry.fingerprint}`;
         }
         sync() {
           if (!this.root) return;
-          const visible = this.overlay.isOpen() || this.overlay.isClosing();
+          const visible = this.overlay.isOpen();
           this.root.hidden = !visible;
           if (!visible) {
             this.focus.close();
@@ -8238,17 +8482,19 @@ Fingerprint: ${entry.fingerprint}`;
         }
         if (ip.startsWith("127.") || hostBits < 3 || (hostBits & hostBits + 1) !== 0)
           throw new ConnectionError("discovery-network-info");
-        if (hostBits > 1023) throw new ConnectionError("discovery-range");
-        const network = (own & bits) >>> 0, last = (network | hostBits) >>> 0, result = [];
-        for (let n = network + 1; n < last; n++) if (n !== own) {
+        const network = (own & bits) >>> 0, last = (network | hostBits) >>> 0, near = [], rest = [];
+        const localBlock = (own & 4294967040) >>> 0;
+        const start = hostBits > 1023 ? Math.max(network + 1, localBlock + 1) : network + 1;
+        const end = hostBits > 1023 ? Math.min(last, localBlock + 255) : last;
+        for (let n = start; n < end; n++) if (n !== own) {
           const host = address(n);
           try {
             lanWebSocketUrl(host);
-            result.push(host);
+            ((n & 4294967040) >>> 0 === localBlock ? near : rest).push(host);
           } catch (_) {
           }
         }
-        return result;
+        return near.concat(rest);
       }
       class NativeGatewayDiscovery {
         constructor(networkFactory = () => new NativeWebSocketNetwork(), clock = globalThis) {
@@ -8258,7 +8504,8 @@ Fingerprint: ${entry.fingerprint}`;
           this.scope = "";
           this.offset = 0;
         }
-        request(type, payload = {}, timeout = 1e4) {
+        request(type, payload = {}, timeout = 1e4, onFound = () => {
+        }) {
           var _a, _b;
           let targets, ports;
           try {
@@ -8268,7 +8515,7 @@ Fingerprint: ${entry.fingerprint}`;
             ports = (_b = payload.ports) != null ? _b : [(_a = payload.port) != null ? _a : 8e3];
             if (!Array.isArray(ports) || !ports.length || ports.length > 17 || ports.some((port) => !Number.isInteger(port) || port < 1 || port > 65535))
               throw new ConnectionError("invalid-network-request");
-            ports = [...new Set(ports)].sort((a, b) => a - b);
+            ports = [...new Set(ports)];
           } catch (error) {
             return Promise.reject(error);
           }
@@ -8278,7 +8525,7 @@ Fingerprint: ${entry.fingerprint}`;
             this.scope = scope;
             this.offset = 0;
           }
-          targets = targets.flatMap((host) => ports.map((port) => ({ host, port })));
+          targets = ports.flatMap((port) => targets.map((host) => ({ host, port })));
           const offset = targets.length ? this.offset % targets.length : 0;
           targets = targets.slice(offset).concat(targets.slice(0, offset));
           return new Promise((resolve, reject) => {
@@ -8302,8 +8549,11 @@ Fingerprint: ${entry.fingerprint}`;
                   network = this.networkFactory();
                   scan.active.add(network);
                   const hello = await network.request("probe", { host, port }, Math.min(timeout, 400));
-                  if (this.current === scan && isHex(hello == null ? void 0 : hello.fingerprint, 64))
-                    scan.hosts.set(host + ":" + port, { host, port, name: "PC " + host });
+                  if (this.current === scan && scan.hosts.size < 16 && isHex(hello == null ? void 0 : hello.fingerprint, 64)) {
+                    const entry = { host, port, name: "PC " + host };
+                    scan.hosts.set(host + ":" + port, entry);
+                    onFound(entry);
+                  }
                 } catch (_) {
                 } finally {
                   network == null ? void 0 : network.close();

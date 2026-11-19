@@ -4,10 +4,11 @@ import {LibraryStore} from '../src/library-store.mjs';
 import {CoverCache,artworkBlob} from '../src/cover-cache.mjs';
 
 export class LibraryScreen {
-  constructor({document=globalThis.document,storage=globalThis.localStorage,trust,clientFactory,onStatus=()=>{},onLaunch=null,preferences=null,onRender=()=>{},onBack=()=>{},onLeave=()=>{},cache=null}={}){
-    Object.assign(this,{document,storage,trust,clientFactory,onStatus,onLaunch,preferences,onRender,onBack,onLeave,cache:cache??new CoverCache()});
+  constructor({document=globalThis.document,storage=globalThis.localStorage,trust,clientFactory,onStatus=()=>{},onLaunch=null,preferences=null,onRender=()=>{},onBack=()=>{},onExit=()=>{},onLeave=()=>{},cache=null}={}){
+    Object.assign(this,{document,storage,trust,clientFactory,onStatus,onLaunch,preferences,onRender,onBack,onExit,onLeave,cache:cache??new CoverCache()});
     this.openState=false;this.focusId=null;this.zone='cards';this.actionIndex=0;
-    this.actionIds=['libraryAll','libraryFavorites','libraryRecent','libraryRefresh','libraryWake','libraryPlay','libraryFavorite'];
+    this.actionIds=['libraryPCsBtn','languageBtn','settingsBtn','quitRunningAppBtn',
+      'libraryWake','libraryPlay','libraryFavorite','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'];
     this.store=new LibraryStore(storage);this.filter='all';this.record=null;this.client=null;
     this.selected=null;this.urls=new Map();this.epoch=0;this.coverEpoch=0;this.coversPaused=false;this.listeners=[];
   }
@@ -34,32 +35,58 @@ export class LibraryScreen {
     this.closeClient();
     this.coversPaused=false;this.entry=entry;this.filter='all';this.selected=null;this.zone='cards';this.actionIndex=0;
     this.openState=true;
-    this.el('host-grid').style.display='none';
-    this.el('console-panel').style.display='';
-    this.el('game-grid').style.display='grid';
-    this.document.body.classList.add('console-library');
+    this.record=this.store.latest(entry.fingerprint);
+    this.focusId=this.record?.focus??null;
+    this.selected=this.focusId;
+    this.show();
     this.el('libraryHost').textContent=entry.host;
-    this.el('libraryTitle').textContent='Your library';
+    this.render();
     this.status('Loading library…');
     this.client=this.clientFactory(entry);
-    const epoch=++this.epoch;
-    Promise.resolve(this.client.connect?.(entry)).then(()=>this.refresh(epoch)).catch(()=>{
-      if(epoch===this.epoch)this.status('The PC library could not be loaded.');
-    });
+    ++this.epoch;
+    this.refresh();
     return true;
+  }
+  show(){
+    this.el('host-grid').style.display='none';
+    this.el('console-panel').style.display='block';
+    this.el('game-grid').style.display='grid';
+    this.el('header-title').textContent='Library';
+    this.document.body.classList.add('console-library');
+  }
+  suspend(){
+    this.el('console-panel').style.display='none';
+    this.el('game-grid').style.display='none';
+    this.document.body.classList.remove('console-library');
   }
   refresh(epoch=this.epoch){
     if(!this.client||this.coversPaused)return Promise.resolve(false);
+    if(this.refreshing?.epoch===epoch)return this.refreshing.promise;
+    const client=this.client,entry=this.entry;
+    const active=()=>epoch===this.epoch&&client===this.client;
+    const operation={epoch};
     this.status('Refreshing library…');
-    return Promise.resolve(this.client.listApps()).then(response=>{
-      if(epoch!==this.epoch)return false;
-      this.record=this.store.update(this.entry.fingerprint,'gateway',response.apps);
+    operation.promise=(async()=>{
+      if(!active())return false;
+      if(!client.ready)await client.connect?.(entry);
+      if(!active())return false;
+      const response=await client.listApps();
+      if(!active())return false;
+      this.record=this.store.update(entry.fingerprint,'gateway',response.apps);
       this.selected=this.record.focus;
       this.focusId=this.selected??this.record.apps[0]?.id??null;
       this.render();this.loadCovers(epoch);
       this.status(this.record.apps.length?`${this.record.apps.length} games`:'No games on this PC.');
       return true;
-    }).catch(()=>{if(epoch===this.epoch)this.status('The PC library could not be loaded.');return false;});
+    })().catch(()=>{
+      if(active()){
+        this.status('The PC library could not be loaded.');
+        this.loadCovers(epoch,false);
+      }
+      return false;
+    }).finally(()=>{if(this.refreshing===operation)this.refreshing=null;});
+    this.refreshing=operation;
+    return operation.promise;
   }
   status(text){const node=this.el('libraryStatus');if(node&&node.textContent!==text)node.textContent=text;}
   setFilter(filter){
@@ -88,8 +115,8 @@ export class LibraryScreen {
       const badge=this.document.createElement('span');badge.className='console-card-badge';
       badge.textContent=app.running?'Resume':this.record.favorites.includes(app.id)?'★':'';
       card.append(image,label,badge);
-      card.addEventListener('click',()=>this.select(app.id));
-      card.addEventListener('focus',()=>{if(this.selected!==app.id)this.select(app.id);});
+      card.addEventListener('click',()=>this.focusCard(app.id));
+      card.addEventListener('focus',()=>{if(this.selected!==app.id)this.focusCard(app.id);});
       if(this.focusId===app.id)card.classList.add('hovered');
       if(this.selected===app.id)card.classList.add('console-card-selected');
       grid.appendChild(card);
@@ -97,36 +124,65 @@ export class LibraryScreen {
     this.el('libraryEmpty').hidden=items.length!==0;
     this.el('libraryEmpty').textContent=this.record?.apps.length
       ?'No games in this section. Choose All games.':'Start the gateway and pair this TV.';
-    const favorite=this.el('libraryFavorite');
-    if(favorite)favorite.setAttribute('aria-pressed',String(Boolean(this.selected&&this.record?.favorites.includes(this.selected))));
-    this.el('libraryPlay').disabled=!this.onLaunch||!items.some(app=>app.id===this.selected);
+    this.updateSelection();
     this.onRender();
     return items.length;
   }
   select(id){
     if(!this.record||!this.record.apps.some(app=>app.id===id))return false;
-    this.selected=id;this.focusId=id;this.store.select(this.record,id);this.render();
+    if(this.selected!==id){
+      const previous=this.el('game-container-'+this.selected);
+      previous?.classList.remove('hovered','console-card-selected');
+      if(previous)previous.tabIndex=-1;
+      this.selected=id;this.focusId=id;this.store.select(this.record,id);
+    }
+    this.updateSelection();
     const card=this.el('game-container-'+id);card?.scrollIntoView?.({block:'nearest'});card?.focus?.();return true;
   }
+  updateSelection(){
+    const app=this.record?.apps.find(item=>item.id===this.selected);
+    const marked=Boolean(app&&this.record.favorites.includes(app.id));
+    const title=this.el('libraryTitle'),play=this.el('libraryPlay'),favorite=this.el('libraryFavorite');
+    title.setAttribute('data-i18n-skip',String(!!app));
+    title.textContent=app?.title??'Your library';
+    play.textContent=app?.running?'Resume':'Play';
+    play.disabled=!this.onLaunch||!app;
+    favorite.textContent=marked?'★ Favorite':'☆ Favorite';
+    favorite.disabled=!app;
+    favorite.setAttribute('aria-pressed',String(marked));
+    const card=app&&this.el('game-container-'+app.id);
+    if(card){card.classList.add('hovered','console-card-selected');card.tabIndex=0;}
+  }
   isOpen(){return this.openState;}
-  paintActions(){
-    for(const [index,id] of this.actionIds.entries())this.el(id)?.classList.toggle('hovered',this.zone==='actions'&&index===this.actionIndex);
-    if(this.zone==='actions')this.el(this.actionIds[this.actionIndex])?.focus();
-    if(this.zone==='cards')for(const id of this.actionIds)this.el(id)?.classList.remove('hovered');
+  visibleActions(){
+    return this.actionIds.map(id=>this.el(id)).filter(node=>node&&!node.disabled&&!node.hidden&&node.getClientRects().length);
+  }
+  paintActions(control){
+    this.actionIds.forEach(id=>this.el(id)?.classList.remove('hovered'));
+    if(this.zone!=='actions')return;
+    const items=this.visibleActions();
+    if(control&&items.includes(this.el(control)))this.actionIndex=items.indexOf(this.el(control));
+    this.actionIndex=Math.max(0,Math.min(items.length-1,this.actionIndex));
+    const target=items[this.actionIndex];
+    if(target){target.classList.add('hovered');target.focus();}
+  }
+  focusCard(id=this.focusId){
+    this.zone='cards';this.paintActions();return this.select(id);
   }
   moveActions(direction){
     const step=direction==='up'||direction==='left'?-1:1;
-    this.actionIndex=(this.actionIndex+step+this.actionIds.length)%this.actionIds.length;
+    this.actionIndex+=step;
     this.paintActions();return true;
   }
   move(direction){
     if(this.zone==='actions'){
-      if(direction==='down'){this.zone='cards';this.paintActions();this.select(this.focusId);return true;}
+      if(direction==='down')return this.focusId?this.focusCard():false;
       return this.moveActions(direction);
     }
-    const items=this.items();if(!items.length)return false;
+    const items=this.items();
+    if(!items.length){this.zone='actions';this.paintActions();return true;}
     const current=Math.max(0,items.findIndex(app=>app.id===this.focusId)),columns=this.columns();
-    if(direction==='up'&&current<columns){this.zone='actions';this.paintActions();return true;}
+    if(direction==='up'&&current<columns){this.zone='actions';this.paintActions('libraryPlay');return true;}
     const step=direction==='up'?-columns:direction==='down'?columns:direction==='left'?-1:1;
     const row=Math.floor(current/columns)*columns;
     const index=direction==='left'||direction==='right'
@@ -156,19 +212,18 @@ export class LibraryScreen {
     this.onLaunch(app,current);return true;
   }
   accept(){
-    if(this.zone==='actions'){this.el(this.actionIds[this.actionIndex])?.click();return true;}
+    if(this.zone==='actions'){this.visibleActions()[this.actionIndex]?.click();return true;}
     return this.launchSelected();
   }
   back(){
     if(!this.openState)return false;
     this.openState=false;this.closeClient();
-    this.document.body.classList.remove('console-library');
-    this.el('console-panel').style.display='none';this.el('game-grid').style.display='none';
+    this.suspend();
     this.onBack();return true;
   }
   input(action){
     if(!this.openState)return false;
-    if(action==='back')return this.back();
+    if(action==='back'){this.onExit();return true;}
     if(action==='accept')return this.accept();
     if(['up','down','left','right'].includes(action))return this.move(action);
     return false;
@@ -193,7 +248,7 @@ export class LibraryScreen {
     this.client?.cancelArtwork?.();
   }
   resumeCovers(){this.coversPaused=false;}
-  loadCovers(epoch){
+  loadCovers(epoch,allowNetwork=true){
     if(this.coversPaused||epoch!==this.epoch||!this.client?.artwork||!this.cache)return;
     const client=this.client,generation=++this.coverEpoch;
     client.cancelArtwork?.();
@@ -205,6 +260,7 @@ export class LibraryScreen {
       Promise.resolve(this.cache.get(key)).then(cached=>{
         if(!active())return false;
         if(cached instanceof Blob){this.showCover(app.id,cached);return null;}
+        if(!allowNetwork)return null;
         return Promise.resolve(client.artwork(app.id)).then(message=>{
           if(!active())return;
           const blob=artworkBlob(message);if(!blob)return;

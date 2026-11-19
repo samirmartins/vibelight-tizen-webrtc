@@ -84,7 +84,7 @@ function clickElement(target) {
     toggleSwitch.dispatchEvent(new MouseEvent('mousedown', eventOptions));
     toggleSwitch.dispatchEvent(new MouseEvent('mouseup', eventOptions));
     toggleSwitch.dispatchEvent(new MouseEvent('click', eventOptions));
-    setTimeout(() => focusElement(toggleSwitch), 250);
+    if (toggleSwitch.getClientRects().length) focusElement(toggleSwitch);
     return;
   }
   // Click the resolved element itself if it supports click event
@@ -156,6 +156,10 @@ function focusElement(target) {
     if (listener && typeof listener.focus === 'function') {
       listener.focus();
     }
+    return;
+  }
+  if (element.tagName === 'LABEL' && element.control) {
+    element.control.focus();
     return;
   }
   // If the element supports focus, add focus to it

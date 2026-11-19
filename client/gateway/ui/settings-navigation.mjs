@@ -19,9 +19,8 @@ export function resetSettingsView(){
 }
 
 export function navigateSettingsView(view){
-  navigation.pop();
-  navigation.push(view);
-  setTimeout(()=>navigation.switch(),250);
+  navigation.change(view);
+  navigation.switch();
 }
 
 export function handleSettingsView(category){
@@ -67,15 +66,22 @@ export function viewName(){
   return null;
 }
 
-export function install({scope=globalThis,onClose=null}={}){
+export function install({scope=globalThis,onOpen=()=>{},onClose=()=>{}}={}){
   scope.handleSettingsView=handleSettingsView;
   scope.resetSettingsView=resetSettingsView;
   scope.navigateSettingsView=navigateSettingsView;
-  const settings=document.getElementById('settingsBtn');
-  if(settings)settings.addEventListener('click',openSettings);
-  if(onClose){
-    const back=document.getElementById('goBackBtn');
-    if(back)back.addEventListener('click',()=>{closeSettings();onClose();});
-  }
-  return {openSettings,closeSettings,handleSettingsView,viewName,navigation,views};
+  const open=()=>{
+    if(navigation.isRunning())return false;
+    onOpen();
+    return openSettings();
+  };
+  const close=()=>{
+    if(!navigation.isRunning())return false;
+    closeSettings();
+    onClose();
+    return true;
+  };
+  document.getElementById('settingsBtn')?.addEventListener('click',open);
+  document.getElementById('goBackBtn')?.addEventListener('click',close);
+  return {openSettings:open,closeSettings:close,handleSettingsView,viewName,navigation,views};
 }

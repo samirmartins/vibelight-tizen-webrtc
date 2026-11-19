@@ -1,8 +1,9 @@
 /* Static, menu-only layout. No animations or continuous background effects. */
 #console-panel { display: none; margin: 24px 4vw 0; }
 #libraryHomeBtn, #libraryPCsBtn { display: none; }
-.console-library #main-header { background: #202633; box-shadow: none; }
-.console-library .mdl-layout__header-row { height: 76px; }
+.console-library #main-header { display: flex; background: #202633; box-shadow: none; }
+.console-library .mdl-layout__header-row { height: 76px; padding: 0 4vw; }
+.console-library #header-logo { margin: 2px 12px 2px 0; }
 .console-library #header-title { font-size: 26px; letter-spacing: 1px; text-shadow: none; }
 .console-toolbar-button { color: #fff; background: #363f51; border: 0; border-radius: 8px; padding: 12px 20px; margin: 0 8px; font: inherit; font-size: 20px; cursor: pointer; }
 .console-hero { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 24px 28px; border: 1px solid #465169; background: #252e3e; border-radius: 14px; }
@@ -14,7 +15,7 @@
 .console-button { color: #fff; background: #363f51; border: 1px solid #56617a; border-radius: 8px; padding: 14px 22px; font: inherit; font-size: 20px; cursor: pointer; }
 .console-button-primary { background: #006b83; border-color: #2cc4de; min-width: 160px; }
 .console-button:disabled { opacity: .45; cursor: default; }
-.console-filters { display: flex; gap: 12px; align-items: center; margin: 22px 0 16px; }
+.console-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 22px 0 16px; }
 .console-filters .console-button { padding: 10px 20px; }
 .console-filters [aria-pressed="true"] { background: #405571; border-color: #91b5e0; }
 #libraryRefresh { margin-left: auto; }
@@ -29,3 +30,9 @@
 .console-button:focus, .console-button.hovered, .console-toolbar-button:focus, .console-toolbar-button.hovered { outline: 3px solid #63e3f4; outline-offset: 3px; }
 .console-button[hidden], #libraryEmpty[hidden] { display: none; }
 @media (max-width: 1000px) { .console-library #game-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } .console-hero { padding: 18px; } .console-button { font-size: 17px; padding: 12px 16px; } .console-card-title { font-size: 16px; } .console-library .console-card img { height: 25vw; } }
+@media (max-width: 850px) {
+  .console-library .mdl-layout__header-row { flex-wrap: wrap; height: auto; min-height: 76px; padding-top: 6px; padding-bottom: 6px; }
+  .console-library .mdl-layout__header-row .mdl-navigation { margin-left: auto; }
+  .console-hero { gap: 14px; }
+  .console-actions { max-width: 55%; }
+}

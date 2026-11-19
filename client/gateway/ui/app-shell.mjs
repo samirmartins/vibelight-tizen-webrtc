@@ -72,7 +72,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     inGame:()=>game?.inGame===true}).mount();
   const game=new GameScreen({document,storage,preferences,scope,warnings,
     gateway:null,onStart:()=>{updates?.cancel();library.pauseCovers();},
-    onExit:()=>{library.resumeCovers();return library.refresh();},
+    onExit:()=>{if(library.isOpen())library.show();library.resumeCovers();return library.refresh();},
     onPlayed:(id,gateway)=>{if(library.client===gateway&&library.record)library.store.played(library.record,id);},reconnect:gateway=>{
       const entry=library.entry;if(!entry)return null;
       const saved=trust.load(entry.fingerprint);return saved?()=>gateway.connect(saved):null;
@@ -81,30 +81,36 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const library=new LibraryScreen({document,storage,trust,preferences,
     clientFactory:entry=>new GatewayClient(new NativeWebSocketNetwork(),scope),
     onRender:()=>{quit?.sync();updates?.check();},onLeave:()=>updates?.cancel(),
-    onBack:()=>hosts.open(),
+    onBack:()=>{if(!nav.navigation.isRunning())hosts.open();},onExit:()=>appActions.open('exit'),
     onLaunch:(app,current)=>{updates?.cancel();game.gateway=library.client;
       if(current)quit.openSwitch(app,current,()=>game.play(app,{switching:true}));
       else game.play(app);}}).mount();
   quit=new QuitRunningApp({document,scope,
     gateway:()=>library.client,record:()=>library.record,
     onRefresh:()=>library.refresh(),clock:scope}).mount();
+  const discovery=new NativeGatewayDiscovery();
   const hosts=new HostsScreen({document,trust,scope,preferences,
-    discoveryFactory:()=>new NativeGatewayDiscovery(),networkInfo:tvNetworkInfo,
+    discoveryFactory:()=>discovery,networkInfo:tvNetworkInfo,
     pairingFactory:({onState})=>new PairingController(new NativeWebSocketNetwork(),trust,()=>true,{onState})}).mount();
   function preferredHost(){
     const fingerprint=library.store.preferred;
-    if(!fingerprint)return null;
-    try{return trust.read().find(entry=>entry.fingerprint===fingerprint)??null;}catch(_){return null;}
+    try{
+      const entries=trust.read();
+      return entries.find(entry=>entry.fingerprint===fingerprint)??(entries.length===1?entries[0]:null);
+    }catch(_){return null;}
   }
   function syncHeader(){
     const home=document.getElementById('libraryHomeBtn'),pcs=document.getElementById('libraryPCsBtn');
     if(!home||!pcs)return;
     home.style.display=!library.isOpen()&&preferredHost()?'inline-flex':'none';
     pcs.style.display=library.isOpen()?'inline-flex':'none';
+    document.getElementById('goBackBtn').style.display='none';
+    document.getElementById('settingsBtn').style.display='';
+    quit.sync();
   }
   document.getElementById('libraryHomeBtn')?.addEventListener('click',()=>{
     const entry=preferredHost();if(!entry)return;
-    library.open(entry);syncHeader();
+    hosts.onOpen(entry);
   });
   document.getElementById('libraryPCsBtn')?.addEventListener('click',()=>{library.back();syncHeader();});
   const quickHelp=new QuickHelp({document,scope,i18n:scope.MenuI18n,
@@ -125,16 +131,34 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     onPress:()=>{if(modalOpen()||quickHelp.isOpen())return;
       if(libraryAvailable())library.toggleFavorite();else if(!nav.navigation.isRunning()&&hosts.isOpen())hosts.press();else input('press');},
     active:()=>(game.inGame!==true||game.recoveryUi)&&!mappingMenu.testing&&document.visibilityState!=='hidden'});
-  hosts.onOpen=entry=>{if(entry){hosts.openState=false;library.open(entry);syncHeader();}};
+  hosts.onOpen=entry=>{if(entry){hosts.openState=false;hosts.cancelDiscovery();library.open(entry);syncHeader();}};
   hosts.onDelete=entry=>maintenance.openHostDelete(entry);
   hosts.onWake=entry=>wake.open(entry);
-  hosts.onRefresh=entry=>{library.open(entry);syncHeader();};
-  scope.addEventListener?.('vibelight-settings-closed',()=>{if(library.isOpen())library.back();else hosts.open();syncHeader();});
+  hosts.onRefresh=hosts.onOpen;
+  const restoreMenu=()=>{
+    if(library.isOpen()){
+      library.show();library.resumeCovers();library.render();library.loadCovers(library.epoch);
+      if(library.focusId)library.focusCard();
+      else {library.zone='actions';library.paintActions();}
+    }else hosts.open();
+    syncHeader();
+    if(!library.isOpen())paintHeader(document.getElementById('settingsBtn'));
+    scope.MenuI18n?.start?.();
+  };
   document.getElementById('languageSettingsBtn')?.addEventListener('click',()=>{
     if(typeof scope.MenuI18n?.openSettings==='function'&&!scope.isDialogOpen)scope.MenuI18n.openSettings();
   });
-  maintenance=new MaintenanceSettings({document,preferences,trust,scope,onRestored:()=>{reapplyAll();warnings.sync();},onHostsCleared:()=>scope.dispatchEvent?.(new Event('vibelight-hosts-cleared'))}).mount();
-  const nav=install({scope,onClose:()=>scope.dispatchEvent?.(new Event('vibelight-settings-closed'))});
+  maintenance=new MaintenanceSettings({document,preferences,trust,scope,
+    onRestored:()=>{reapplyAll();warnings.sync();},
+    onHostsCleared:()=>{library.back();hosts.render();}
+  }).mount();
+  const nav=install({scope,onOpen:()=>{
+    paintHeader(null);
+    if(library.isOpen()){library.pauseCovers();library.suspend();}
+    hosts.cancelDiscovery?.();
+    for(const id of ['libraryHomeBtn','libraryPCsBtn','settingsBtn','quitRunningAppBtn'])
+      document.getElementById(id).style.display='none';
+  },onClose:restoreMenu});
   const canCheckUpdate=()=>library.isOpen()&&library.client?.ready===true&&!document.hidden&&!game.session&&!game.inGame&&
     !game.startup.active()&&!nav.navigation.isRunning()&&!scope.isDialogOpen&&!quickHelp.isOpen()&&!document.querySelector('dialog[open]');
   const releaseNotice=new ReleaseNotice({document,scope,canShow:canCheckUpdate}).mount();
@@ -161,18 +185,19 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     if(document.querySelector('dialog[open]')){dialogKey(event,document,scope);return;}
     if(game.startup.activeState)return;
     const action=keys[event.key]??tvKeys[event.keyCode];if(!action)return;
+    if(scope.MenuI18n?.handleMenuAction?.(action)) {event.preventDefault?.();return;}
     event.preventDefault?.();
     if(navigation.isRunning()){paintHeader(null);input(action);return;}
+    if(library.isOpen()){library.input(action);return;}
     if(headerFocus){
       const items=headerItems(),index=items.findIndex(item=>item.id===headerFocus);
       if(action==='accept'){const target=items[index];paintHeader(null);target?.click();return;}
-      if(action==='down'||action==='back'){paintHeader(null);if(library.isOpen()){library.zone='actions';library.paintActions();}else hosts.paint();return;}
+      if(action==='down'||action==='back'){paintHeader(null);hosts.paint();return;}
       if(['left','right','up'].includes(action)){const step=action==='right'?1:-1;paintHeader(items[(index+step+items.length)%items.length]);return;}
     }
-    if(action==='up'&&(library.isOpen()&&library.zone==='actions'||!library.isOpen()&&hosts.isOpen()&&!hosts.menu()&&hosts.cardIds().indexOf(hosts.focusId)<5)){
+    if(action==='up'&&hosts.isOpen()&&!hosts.menu()&&hosts.cardIds().indexOf(hosts.focusId)<5){
       paintHeader(headerItems()[0]);return;
     }
-    if(library.isOpen()){library.input(action);return;}
     if(hosts.isOpen()){if(action==='back'){if(!hosts.closeMenu())appActions.open('exit');}else hosts.input(action);return;}
     if(action==='back')appActions.open('exit');
   };
@@ -184,8 +209,8 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   if(preferred)library.open(preferred);else hosts.open();
   syncHeader();
   scope.addEventListener?.('vibelight-game-state',event=>{
-    if(event?.detail?.inGame){updates.cancel();quickHelp.close();menuGamepad.stop();}
-    else if(!document.hidden)menuGamepad.start();
+    if(event?.detail?.inGame){updates.cancel();quickHelp.close();menuGamepad.stop();scope.MenuI18n?.pause?.();}
+    else if(!document.hidden){scope.MenuI18n?.start?.();menuGamepad.start();}
   });
   scope.addEventListener?.('vibelight-recovery-state',event=>{
     if(event?.detail?.active&&!document.hidden)menuGamepad.start();
@@ -193,11 +218,15 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   });
   document.addEventListener?.('visibilitychange',()=>{
     game.visibility(document.hidden);
-    if(document.hidden){updates.cancel();quickHelp.close();menuGamepad.stop();}
-    else if(!game.inGame||game.recoveryUi)menuGamepad.start();
+    if(document.hidden){hosts.cancelDiscovery();updates.cancel();quickHelp.close();menuGamepad.stop();scope.MenuI18n?.pause?.();}
+    else if(!game.inGame||game.recoveryUi){
+      scope.MenuI18n?.start?.();
+      menuGamepad.start();
+      if(hosts.isOpen()&&!nav.navigation.isRunning()&&!modalOpen())hosts.discover();
+    }
   });
   menuGamepad.start();
   maintenance.onHostDeleted=()=>hosts.render();
   return {preferences,panes,mappingMenu,maintenance,trust,wakeStore,wake,guide,appActions,sounds,systemInfo,diagnosticsHistory,warnings,quit,hosts,library,game,navigation,input,reapply,syncHeader,quickHelp,menuGamepad,updates,releaseNotice,
-    open:()=>{updates.cancel();nav.openSettings();},close:nav.closeSettings,onKey};
+    open:()=>{updates.cancel();return nav.openSettings();},close:nav.closeSettings,onKey};
 }

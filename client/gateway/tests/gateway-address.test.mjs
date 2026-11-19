@@ -5,6 +5,27 @@ import {lanWebSocketUrl} from '../src/native-websocket.mjs';
 import {HostsScreen} from '../ui/hosts-screen.mjs';
 import {NativeGatewayDiscovery} from '../src/lan-discovery.mjs';
 import {discoveryHosts} from '../src/discovery-controller.mjs';
+import {tvNetworkInfo} from '../src/tv-platform.mjs';
+
+test('TV discovery reads a matching Tizen interface when the Samsung mask is unavailable',async()=>{
+  const scope={setTimeout,clearTimeout,webapis:{network:{
+    getIp:()=> '192.168.10.12',getSubnetMask:()=>{throw Error('not ready');}
+  }},tizen:{systeminfo:{getPropertyValue(kind,success){
+    success(kind==='WIFI_NETWORK'?{ipAddress:'192.168.10.12',subnetMask:'255.255.254.0'}:
+      {ipAddress:'192.168.50.20',subnetMask:'255.255.255.0'});
+  }}}};
+  assert.deepEqual(await tvNetworkInfo(scope),{ip:'192.168.10.12',mask:'255.255.254.0'});
+});
+
+test('a large private network starts with the same local /24 covered by the WASM discovery',async()=>{
+  const attempted=[];
+  const scanner=new NativeGatewayDiscovery(()=>({
+    request:async(_,target)=>{attempted.push(target.host);return {fingerprint:'a'.repeat(64)};},close(){}
+  }));
+  const result=await scanner.request('discover',{ip:'192.168.91.250',mask:'255.255.0.0',nonce:'a'.repeat(32)});
+  assert(result.hosts.length>0);
+  assert(attempted.every(host=>host.startsWith('192.168.91.')&&host!=='192.168.91.250'));
+});
 
 test('IPv6 authorities preserve their chosen port and store an unbracketed normalized host',()=>{
   const screen=new HostsScreen({preferences:{load:()=>({ipAddressFieldMode:false})}});

@@ -34,17 +34,39 @@ function assert(ok,message){if(!ok)throw Error(message);}
   shell.library.select('1');await press(13);assert(shell.library.focusId===String(columns+1),'D-pad down moves one actual row');
   pad.axes[0]=.8;tick();pad.axes[0]=0;tick(80);
   assert(shell.library.focusId===String(columns+2),'left stick uses the same grid');
-  await press(12);await press(12);assert(shell.library.zone==='actions','Up reaches library actions');
-  await press(12);assert(d.activeElement.closest('#main-header'),'Up reaches header');
-  for(let i=0;i<8&&d.activeElement.id!=='settingsBtn';i++)await press(15);
+  await press(12);await press(12);assert(shell.library.zone==='actions'&&d.activeElement.id==='libraryPlay','Up reaches the toolbar at Play');
+  for(let i=0;i<8&&d.activeElement.id!=='settingsBtn';i++)await press(14);
   assert(d.activeElement.id==='settingsBtn','header Settings is reachable');await press(0);await wait(80);
   assert(shell.navigation.isRunning(),'gamepad opens Settings');
+  const connectedClient=shell.library.client;
+  assert(!d.getElementById('console-panel').getClientRects().length&&!d.body.classList.contains('console-library'),'Settings owns the viewport while connected');
   await press(0);await wait(300);assert(d.activeElement.id==='selectResolution','Picture pane reached');
   await press(0);await press(13);await press(0);await wait(70);
   assert(!d.querySelector('#videoResolutionMenu .is-visible'),'resolution selector closes after selection');
-  await press(1);await wait(300);await press(1);await wait(80);
-  if(shell.navigation.isRunning()){d.getElementById('goBackBtn').click();await wait(30);}
-  if(!shell.library.isOpen()||d.getElementById('game-grid').getClientRects().length===0){shell.hosts.onOpen(entry);await wait(80);}
+  await press(1);
+  for(const expected of ['selectAudio','controllerMappingBtn','ipAddressFieldModeSwitch','disableWarningsSwitch','languageSettingsBtn']){
+    await press(13);await press(0);
+    assert(d.activeElement.id===expected,'connected Settings reaches '+expected);
+    if(expected==='ipAddressFieldModeSwitch'){
+      const before=shell.preferences.load().ipAddressFieldMode;
+      await press(0);
+      assert(shell.preferences.load().ipAddressFieldMode!==before,'Accept toggles connected PC address mode');
+      await press(0);
+      for(const next of ['optimizeGamesSwitch','sortAppsListSwitch','removeAllHostsBtn']){
+        await press(13);
+        assert(d.activeElement.id===next,'PCs and library follows the visible order at '+next);
+      }
+    }
+    await press(1);
+  }
+  await press(1);await wait(80);
+  assert(!shell.navigation.isRunning(),'physical Back exits Settings without a mouse fallback');
+  assert(shell.library.isOpen()&&shell.library.client===connectedClient&&d.getElementById('console-panel').getClientRects().length,'Back returns to the same connected library');
+  d.getElementById('languageBtn').click();
+  assert(!d.getElementById('languageMenu').hidden,'language menu opens from the connected library');
+  await press(13);await press(0);
+  assert(d.getElementById('languageMenu').hidden&&w.MenuI18n.locale()==='pt-BR','physical controller can change the library language');
+  w.MenuI18n.choose('en');
   checks.push('grid, stick, header, Settings and selector');
 
   shell.library.zone='cards';shell.library.select('2');await press(2);

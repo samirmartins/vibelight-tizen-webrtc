@@ -33,12 +33,16 @@ export class GameScreen {
     if(this.overlay)return false;
     const mapping=new ControllerMapping(this.storage);
     const tuning=new ControllerTuning(this.storage);
-    this.overlay=new StreamOverlay({input:null,volume:this.volume(),session:null,clock:this.scope,
-      isInGame:()=>this.inGame,isHidden:()=>this.document.hidden===true});
+    const surface=this.el('wasm_module');
+    const volume=this.volume();
+    this.overlay=new StreamOverlay({input:null,volume,session:null,clock:this.scope,storage:this.storage,
+      isInGame:()=>this.inGame,isHidden:()=>this.document.hidden===true,isStartup:()=>this.startup.active(),
+      onResume:()=>surface.focus()});
     this.input=(this.factories.input??(()=>new GameplayInput(mapping,this.scope.navigator,this.scope,()=>this.scope.performance.now(),tuning,this.overlay)))();
     this.overlay.input=this.input;
-    this.menu=new StreamMenu({document:this.document,overlay:this.overlay,i18n:this.scope.MenuI18n,volume:this.volume()}).mount();
-    this.input.attach(this.document,this.el('wasm_module'));
+    this.menu=new StreamMenu({document:this.document,overlay:this.overlay,i18n:this.scope.MenuI18n,volume});
+    this.menu.mount();
+    this.input.attach(this.document,surface);
     this.input.onDisconnect=()=>this.overlay.disconnect();
     return true;
   }

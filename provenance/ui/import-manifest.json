@@ -242,14 +242,14 @@
     {
       "destination": "ui/index.html",
       "base_sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd",
-      "sha256": "77e0acae03cfcebcde498a8c9833362854641c0ed53892cc2a0074743a08d3c1",
+      "sha256": "a7e60675688062cd2ceb4dc1915a8f18cf9ac91da1f7c56a67da67ff024a75ca",
       "insertion": "  <script type=\"text/javascript\" src=\"../client/gateway/ui/app.bundle.js\"></script>\n",
       "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash."
     },
     {
       "destination": "ui/platform/navigation.js",
       "base_sha256": "76c42dbecd3f9788ab960f7bd503487ed766ac3a75b041fc8081faf8786e9473",
-      "sha256": "7b065ad701c4e3c0861049796c6c3624caec5211a0e8512b8fd54f7cb941bc24",
+      "sha256": "8ccc1b2346a185a015b3671a67f5445e0a945ca9cb6a8300592895092b3584cb",
       "reason": "Remove focus entries for the playback controls deleted by user decision D1 (frame pacing, game mode, adaptive audio jitter)."
     },
     {
@@ -257,6 +257,16 @@
       "base_sha256": "aaa6bfdf3abd12115c07f8b7d8cc9c09173219c790b6417de6664a2dc4b4d637",
       "sha256": "ea47e67f854b4ca12e5553a627c8b798bd2912ee8f9454025e893ac3cd1d179e",
       "reason": "Show the approved WebRTC header marker and splash without changing the canonical playback layout."
+    },
+    {
+      "destination": "ui/platform/menu-i18n.js",
+      "sha256": "386d5c417dd8a36022a8381075998b4292c6b5aec25979890245c3ecf7e040b5",
+      "note": "Route the canonical language menu without the Settings stack and suspend translation observation during gameplay."
+    },
+    {
+      "destination": "ui/static/css/console-library.css",
+      "sha256": "df5aea6a3c5e0e576056a4b47be1d4642ac00a983de4c77b2f8dab352b4879cb",
+      "note": "Keep visible library controls within small and standard viewports."
     }
   ],
   "wired_surfaces": [

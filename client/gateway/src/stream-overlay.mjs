@@ -25,8 +25,8 @@ const actions=['resume','volume','stats','disconnect','end'];
 
 export class StreamOverlay {
   constructor({input=null,volume=null,session=null,diagnostics=null,storage=null,clock=globalThis,
-    now=()=>Date.now(),isInGame=()=>true,isHidden=()=>false,isStartup=()=>false,onState=()=>{}}={}){
-    Object.assign(this,{input,volume,session,diagnostics,storage,clock,now,isInGame,isHidden,isStartup,onState});
+    now=()=>Date.now(),isInGame=()=>true,isHidden=()=>false,isStartup=()=>false,onState=()=>{},onResume=()=>{}}={}){
+    Object.assign(this,{input,volume,session,diagnostics,storage,clock,now,isInGame,isHidden,isStartup,onState,onResume});
     this.openState=false;this.closing=false;this.confirm=false;this.busy=false;this.focus=0;this.message='';
     this.mask=false;this.timer=null;this.pads=new Map();this.lastToggle=-Infinity;
   }
@@ -88,9 +88,12 @@ export class StreamOverlay {
   tick(now,neutral){
     if(!this.closing||!neutral)return false;
     this.closing=false;this.clock.clearTimeout(this.timer);this.timer=null;
-    this.suppress(false);this.onState('closed');return true;
+    this.suppress(false);this.onState('closed');
+    if(this.isInGame()&&!this.isHidden()&&!this.isStartup())this.onResume();
+    return true;
   }
   move(direction){
+    if(this.confirm){this.selectConfirm(this.focus===0?1:0);return;}
     const enabled=this.actions().map((action,index)=>action.enabled?index:-1).filter(index=>index>=0);
     if(!enabled.length)return;
     const step=direction==='up'||direction==='left'?-1:1;
@@ -105,6 +108,7 @@ export class StreamOverlay {
     this.focus=index;this.onState('focus');return true;
   }
   navigate(direction){
+    if(this.confirm){this.move(direction);return;}
     if(this.actions()[this.focus]?.id==='volume'&&(direction==='left'||direction==='right')){
       this.adjustVolume(direction==='right'?1:-1);return;
     }
@@ -202,7 +206,7 @@ export class StreamOverlay {
     if(!this.openState||!pad?.connected)return false;
     const buttons=Array.from({length:17},(_,index)=>!!pad.buttons?.[index]?.pressed);
     let state=this.pads.get(pad.index);
-    if(!state){
+    if(!state||state.id!==String(pad.id??'')){
       this.pads.set(pad.index,{id:String(pad.id??''),buttons,direction:this.directionOf(pad),nextRepeatAt:Infinity});
       return false;
     }
@@ -219,5 +223,10 @@ export class StreamOverlay {
       state.nextRepeatAt=now+REPEAT_INTERVAL_MS;this.navigate(direction);return true;
     }
     return false;
+  }
+  handlePads(pads,now){
+    const present=new Set(pads.map(pad=>pad.index));
+    for(const index of this.pads.keys())if(!present.has(index))this.pads.delete(index);
+    for(const pad of pads)if(this.handlePad(pad,now))break;
   }
 }
