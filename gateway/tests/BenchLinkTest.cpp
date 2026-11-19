@@ -125,6 +125,22 @@ void tailDropsBeyondTheQueueLimit() {
     require(receiver.count() == 20 - stats.dropped, "Accepted packets were not delivered");
 }
 
+// The release hook sees every packet that leaves the link, in order, before it is sent.
+void reportsEachReleasedPacket() {
+    auto link = std::make_shared<bench::BenchLink>(bench::BenchLink::Config{100.0});
+    std::mutex mutex;
+    std::vector<std::size_t> released;
+    auto handler = link->makeHandler([&](const rtc::Message& message) {
+        const std::lock_guard lock(mutex);
+        released.push_back(message.size());
+    });
+    Receiver receiver;
+    for (std::size_t size : {100u, 200u, 300u}) push(*handler, receiver, size);
+    waitFor(receiver, 3);
+    const std::lock_guard lock(mutex);
+    require(released == std::vector<std::size_t>({100, 200, 300}), "The release hook missed or reordered packets");
+}
+
 void destroysWithQueuedPackets() {
     Receiver receiver;
     {
@@ -144,6 +160,7 @@ int main() {
         sharesOneFifoAcrossHandlers();
         dropsAreSeededAndCounted();
         tailDropsBeyondTheQueueLimit();
+        reportsEachReleasedPacket();
         destroysWithQueuedPackets();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

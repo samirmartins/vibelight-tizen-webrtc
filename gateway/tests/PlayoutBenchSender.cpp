@@ -43,6 +43,10 @@ struct Options {
     bench::BenchLink::Config link{0.0};
     // Send video and audio from two threads, as the Moonlight callbacks do, and time every call.
     bool splitThreads = false;
+    // Evaluation arms for decisions that need evidence before any product change.
+    double paceMbps = 0;           // libdatachannel PacingHandler on the video track only
+    int paceIntervalMs = 1;
+    int playoutMaxMs = 0;          // playout-delay extension maximum (0 = the product value)
 };
 
 Options parse(int argc, char** argv)
@@ -57,6 +61,9 @@ Options parse(int argc, char** argv)
         else if (key == "--audio") options.audio = argv[i + 1];
         else if (key == "--seconds") options.seconds = std::atof(argv[i + 1]);
         else if (key == "--jitter-ms") options.jitterMs = std::atof(argv[i + 1]);
+        else if (key == "--pace-mbps") options.paceMbps = std::atof(argv[i + 1]);
+        else if (key == "--pace-interval-ms") options.paceIntervalMs = std::atoi(argv[i + 1]);
+        else if (key == "--playout-max-ms") options.playoutMaxMs = std::atoi(argv[i + 1]);
         else if (key == "--link-mbps") options.link.mbps = std::atof(argv[i + 1]);
         else if (key == "--link-loss-pct") options.link.lossPercent = std::atof(argv[i + 1]);
         else if (key == "--link-queue-ms") options.link.queueMs = std::atof(argv[i + 1]);
@@ -99,21 +106,38 @@ int main(int argc, char** argv)
         gateway::WebRtcMediaSender sender(tracks.video, tracks.audio, settings.codec);
         // Same chain position a pacer would take: after the NACK responder, so recovery history is unchanged.
         std::shared_ptr<bench::BenchLink> link;
+        auto frameDelay = std::make_shared<bench::FrameDelayTracker>();
+        if (options.paceMbps > 0) {
+            // After the NACK responder (recovery history keeps unpaced packets) and before the link.
+            tracks.video->getMediaHandler()->addToChain(std::make_shared<rtc::PacingHandler>(
+                options.paceMbps * 1e6, std::chrono::milliseconds(options.paceIntervalMs)));
+        }
         if (options.link.mbps > 0) {
             link = std::make_shared<bench::BenchLink>(options.link);
-            tracks.video->getMediaHandler()->addToChain(link->makeHandler());
+            // A frame is delivered when the packet carrying the RTP marker bit leaves the link.
+            tracks.video->getMediaHandler()->addToChain(link->makeHandler([frameDelay](const rtc::Message& packet) {
+                if (packet.size() < 12 || (std::to_integer<unsigned>(packet[1]) & 0x80) == 0) return;
+                std::uint32_t timestamp = 0;
+                for (int i = 4; i < 8; ++i) timestamp = (timestamp << 8) | std::to_integer<unsigned>(packet[i]);
+                frameDelay->delivered(timestamp);
+            }));
             tracks.audio->getMediaHandler()->addToChain(link->makeHandler());
         } else if (options.link.lossPercent > 0 || options.link.queueMs > 0) {
             throw std::runtime_error("--link-loss-pct and --link-queue-ms require --link-mbps");
         }
         auto videoTiming = std::make_shared<bench::SendTiming>();
         auto audioTiming = std::make_shared<bench::SendTiming>();
-        auto emitStats = [link, config = options.link, split = options.splitThreads, videoTiming, audioTiming] {
+        auto emitStats = [link, config = options.link, split = options.splitThreads, videoTiming, audioTiming, frameDelay] {
             if (link) {
                 const auto stats = link->stats();
                 emit({{"type", "link"}, {"mbps", config.mbps}, {"lossPercent", config.lossPercent},
                       {"queueLimitMs", config.queueMs}, {"packets", stats.packets}, {"bytes", stats.bytes},
                       {"dropped", stats.dropped}, {"maxQueueMs", stats.maxQueueMs}});
+            }
+            if (link) {
+                const auto summary = frameDelay->summary();
+                emit({{"type", "frame-delivery"}, {"calls", summary.count}, {"p50Us", summary.p50Us},
+                      {"p99Us", summary.p99Us}, {"maxUs", summary.maxUs}});
             }
             if (split) {
                 const auto describe = [](const bench::SendTiming& timing) {
@@ -127,7 +151,7 @@ int main(int argc, char** argv)
         peer->setLocalDescription();
 
         auto quit = std::make_shared<std::atomic<bool>>(false);
-        std::thread([peer, quit, videoRtp = tracks.videoRtp, noPlayoutDelay = options.noPlayoutDelay, emitStats] {
+        std::thread([peer, quit, videoRtp = tracks.videoRtp, noPlayoutDelay = options.noPlayoutDelay, playoutMaxMs = options.playoutMaxMs, emitStats] {
             std::string line;
             while (std::getline(std::cin, line)) {
                 const auto message = Json::parse(line, nullptr, false);
@@ -136,6 +160,8 @@ int main(int argc, char** argv)
                     const auto answer = message["sdp"].get<std::string>();
                     // Same step as the gateway: use the extension IDs the receiver accepted.
                     const bool immediate = !noPlayoutDelay && gateway::configureVideoPlayoutDelay(videoRtp, answer);
+                    // The extension counts in 10 ms units.
+                    if (immediate && playoutMaxMs > 0) videoRtp->playoutDelayMax = static_cast<std::uint16_t>(playoutMaxMs / 10);
                     emit({{"type", "playout-delay"}, {"negotiated", immediate}});
                     peer->setRemoteDescription(rtc::Description(answer, "answer"));
                 } else if (message["type"] == "candidate") {
@@ -180,6 +206,7 @@ int main(int argc, char** argv)
                     const auto& unit = units[index % units.size()];
                     const auto* begin = reinterpret_cast<const std::byte*>(unit.data());
                     gateway::VideoAccessUnit copy(begin, begin + unit.size());
+                    frameDelay->submitted(videoBase + static_cast<std::uint32_t>(index * 1500));
                     const auto before = Clock::now();
                     sender.sendVideoAccessUnit(gateway::VideoCodec::H264, std::move(copy),
                         videoBase + static_cast<std::uint32_t>(index * 1500));
@@ -227,6 +254,7 @@ int main(int argc, char** argv)
             if (sendVideo) {
                 const auto& unit = units[videoCount % units.size()];
                 const auto* begin = reinterpret_cast<const std::byte*>(unit.data());
+                frameDelay->submitted(videoBase + static_cast<std::uint32_t>(videoCount * 1500));
                 sender.sendVideoAccessUnit(gateway::VideoCodec::H264,
                     gateway::VideoAccessUnit(begin, begin + unit.size()),
                     videoBase + static_cast<std::uint32_t>(videoCount * 1500));

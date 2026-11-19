@@ -33,6 +33,20 @@ void keepsFractionalMicroseconds() {
     require(timing.summary().maxUs == 1.5, "Sub-microsecond precision was lost");
 }
 
+// Per-frame delivery delay: submission to the release of the frame's last packet.
+void measuresFrameDeliveryDelay() {
+    bench::FrameDelayTracker tracker;
+    tracker.submitted(1000);
+    tracker.submitted(2500);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    tracker.delivered(1000);
+    tracker.delivered(777);   // never submitted: ignored
+    tracker.delivered(1000);  // already delivered: ignored
+    const auto summary = tracker.summary();
+    require(summary.count == 1, "Only a submitted, undelivered frame may be recorded");
+    require(summary.maxUs >= 20000.0 && summary.maxUs < 500000.0, "Frame delivery delay is wrong");
+}
+
 void acceptsConcurrentWriters() {
     bench::SendTiming timing;
     auto writer = [&timing] { for (int i = 0; i < 5000; ++i) timing.add(Us(i % 7)); };
@@ -48,6 +62,7 @@ int main() {
         reportsNearestRankPercentiles();
         reportsNothingWithoutSamples();
         keepsFractionalMicroseconds();
+        measuresFrameDeliveryDelay();
         acceptsConcurrentWriters();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

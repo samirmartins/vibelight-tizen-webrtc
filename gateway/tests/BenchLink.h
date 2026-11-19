@@ -11,6 +11,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <random>
@@ -54,10 +55,13 @@ public:
     BenchLink(const BenchLink&) = delete;
     BenchLink& operator=(const BenchLink&) = delete;
 
+    // Called on the link's worker for each packet leaving the link, just before it is sent.
+    using ReleaseHook = std::function<void(const rtc::Message&)>;
+
     // One handler per track; all of them share this link's single queue.
-    std::shared_ptr<rtc::MediaHandler> makeHandler()
+    std::shared_ptr<rtc::MediaHandler> makeHandler(ReleaseHook onRelease = {})
     {
-        return std::make_shared<Handler>(shared_from_this());
+        return std::make_shared<Handler>(shared_from_this(), std::move(onRelease));
     }
 
     Stats stats() const
@@ -74,21 +78,24 @@ private:
         Clock::time_point release;
         rtc::message_ptr message;   // null when the link lost the packet
         rtc::message_callback send;
+        ReleaseHook onRelease;
     };
 
     class Handler final : public rtc::MediaHandler {
     public:
-        explicit Handler(std::shared_ptr<BenchLink> link) : link_(std::move(link)) {}
+        Handler(std::shared_ptr<BenchLink> link, ReleaseHook onRelease)
+            : link_(std::move(link)), onRelease_(std::move(onRelease)) {}
         void outgoing(rtc::message_vector& messages, const rtc::message_callback& send) override
         {
-            for (auto& message : messages) link_->enqueue(std::move(message), send);
+            for (auto& message : messages) link_->enqueue(std::move(message), send, onRelease_);
             messages.clear();
         }
     private:
         std::shared_ptr<BenchLink> link_;
+        ReleaseHook onRelease_;
     };
 
-    void enqueue(rtc::message_ptr message, const rtc::message_callback& send)
+    void enqueue(rtc::message_ptr message, const rtc::message_callback& send, const ReleaseHook& onRelease)
     {
         {
             const std::lock_guard lock(mutex_);
@@ -106,7 +113,7 @@ private:
             stats_.maxQueueMs = std::max(stats_.maxQueueMs, Ms(free_ - now).count());
             const bool lost = config_.lossPercent > 0.0 && loss_(random_) < config_.lossPercent;
             if (lost) { ++stats_.dropped; --stats_.packets; stats_.bytes -= message->size(); message.reset(); }
-            queue_.push_back({free_, std::move(message), send});
+            queue_.push_back({free_, std::move(message), send, onRelease});
         }
         wake_.notify_one();
     }
@@ -122,7 +129,10 @@ private:
             queue_.pop_front();
             lock.unlock();
             if (item.message) {
-                try { item.send(std::move(item.message)); } catch (...) { /* A closed track ends delivery. */ }
+                try {
+                    if (item.onRelease) item.onRelease(*item.message);
+                    item.send(std::move(item.message));
+                } catch (...) { /* A closed track ends delivery. */ }
             }
             lock.lock();
         }

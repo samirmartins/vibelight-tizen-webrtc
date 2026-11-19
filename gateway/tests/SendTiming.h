@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <mutex>
+#include <unordered_map>
 #include <vector>
 
 namespace bench {
@@ -49,6 +50,40 @@ public:
 private:
     mutable std::mutex mutex_;
     std::vector<double> samplesUs_;
+};
+
+// Delay from handing a frame to the sender until its last RTP packet leaves the
+// bench link, keyed by RTP timestamp. It makes the latency a pacer adds visible,
+// which the receiver's own timestamps (last packet received) cannot show.
+class FrameDelayTracker {
+public:
+    using Clock = std::chrono::steady_clock;
+
+    void submitted(std::uint32_t rtpTimestamp)
+    {
+        const std::lock_guard lock(mutex_);
+        pending_[rtpTimestamp] = Clock::now();
+    }
+
+    void delivered(std::uint32_t rtpTimestamp)
+    {
+        std::chrono::nanoseconds delay{};
+        {
+            const std::lock_guard lock(mutex_);
+            const auto found = pending_.find(rtpTimestamp);
+            if (found == pending_.end()) return;
+            delay = Clock::now() - found->second;
+            pending_.erase(found);
+        }
+        timing_.add(delay);
+    }
+
+    SendTiming::Summary summary() const { return timing_.summary(); }
+
+private:
+    mutable std::mutex mutex_;
+    std::unordered_map<std::uint32_t, Clock::time_point> pending_;
+    SendTiming timing_;
 };
 
 } // namespace bench
