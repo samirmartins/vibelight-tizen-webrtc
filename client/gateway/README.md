@@ -17,7 +17,7 @@ is not an active route or fallback.
 | Mouse/keyboard | First click captures without forwarding; unscaled relative movement, repeat/UTF-8/IME, wheel and release on lost focus/capture. Keyboard is independent of Pointer Lock |
 | Overlay | Resume, volume/mute, Statistics, Disconnect and confirmed End game with No selected; mask input until neutral, capped at 1.5 s |
 | Menus | D-pad/sticks, filters/pages, header, dialogs, favorites, Guide/quick help; canonical 16 ms cadence |
-| Low-latency media | On each receiver, feature-detected `jitterBufferTarget`/`playoutDelayHint` is set to zero; this is a best-effort hint, not the accepted adaptive-jitter ceiling |
+| Low-latency media | On each receiver, feature-detected `jitterBufferTarget`/`playoutDelayHint` is set to zero; this is a best-effort hint, not the accepted adaptive-jitter ceiling. Stereo offers advertise 10 ms Opus packetization; the client rejects slower or duplicate packetization attributes. |
 | Controller input | Button edges are mirrored on the unordered gamepad channel for latency and on the reliable control channel as fallback; both copies share the sequence and the gateway deduplicates them |
 
 Requests cover 480p–4K, 30/60 FPS, 0.5–150 Mbps, 2/6/8 audio channels, HDR,

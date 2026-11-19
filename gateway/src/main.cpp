@@ -828,6 +828,7 @@ private:
         rtc::Description::Audio audio("audio", rtc::Description::Direction::SendOnly);
         if (settings.audioChannels == 2) {
             audio.addOpusCodec(AudioPayloadType, gateway::opusFormatParameters(settings));
+            audio.addAttribute("ptime:" + std::to_string(gateway::opusPacketTimeMs(settings)));
         } else {
             audio.addAudioCodec(AudioPayloadType, "multiopus/48000/" + std::to_string(settings.audioChannels),
                                 gateway::opusFormatParameters(settings));

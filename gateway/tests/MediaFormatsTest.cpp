@@ -69,6 +69,8 @@ int main() {
             const auto sdp = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 "
                 + std::string(channels == 2 ? "opus/48000/2" : "multiopus/48000/" + std::to_string(channels))
                 + "\r\na=fmtp:111 " + gateway::opusFormatParameters(settings) + "\r\n";
+            require(gateway::opusPacketTimeMs(settings)==(channels==2?10:20),
+                    "Audio packetization audit does not match the requested stereo cadence");
             require(gateway::hasExpectedAudioLayout(sdp,settings), "Correct Opus layout rejected");
             auto rejectedSdp = sdp;rejectedSdp.replace(rejectedSdp.find("audio 9"),7,"audio 0");
             require(!gateway::hasExpectedAudioLayout(rejectedSdp,settings), "Rejected audio track accepted");

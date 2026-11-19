@@ -23,6 +23,18 @@ test('AV1 HDR negotiates AV1 Main profile, without HEVC-only parameters or inven
   const settings={...defaults,codec:'av1',hdr:true};verifyMediaSdp(sdp,settings,{offer:true});
   assert.throws(()=>verifyMediaSdp(sdp.replace('profile=0','profile=1'),settings));
 });
+test('SDP decoder negotiation cannot silently fall back to another codec',()=>{
+  const audio='m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 stereo=1\r\n';
+  const names={h264:'H264',hevc:'H265',av1:'AV1'};
+  for(const [codec,name] of Object.entries(names)){
+    const settings={...defaults,codec,width:1280,height:720,hdr:false};
+    const video=`m=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 ${name}/90000\r\na=imageattr:96 send [x=[1280:1280],y=[720:720],fps=[60:60]]\r\n`;
+    const sdp='v=0\r\n'+video+audio;
+    verifyMediaSdp(sdp,settings,{offer:true});
+    for(const [other,otherName] of Object.entries(names))if(other!==codec)
+      assert.throws(()=>verifyMediaSdp(sdp.replace(name+'/90000',otherName+'/90000'),settings),/codec|H264|H265|AV1|negotiate/i);
+  }
+});
 test('mapping profiles isolate families, migrate enabled legacy mappings, and freeze stream choices',()=>{
   const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
   data.set('vibelight.webrtc.controller-mapping.v1',JSON.stringify({version:1,enabled:true,map:[2,1,0,3,4,5,6,7,8,9,10,11,12,13,14,15,16]}));

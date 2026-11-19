@@ -23,6 +23,11 @@ inline OpusLayout opusLayout(const StreamSettings& settings) {
     return {n, high ? n : n == 6 ? 4 : 5, high ? 0 : n == 6 ? 2 : 3,
             {0,1,2,3,4,5,6,7}, n == 6 ? "0,1,2,3,4,5" : "0,1,2,3,4,5,6,7"};
 }
+inline int opusPacketTimeMs(const StreamSettings& settings) {
+    // The reference requests 10 ms stereo through CAPABILITY_SLOW_OPUS_DECODER.
+    // Surround uses the host's negotiated duration; do not claim a fixed value.
+    return settings.audioChannels == 2 ? 10 : 20;
+}
 inline std::string opusFormatParameters(const StreamSettings& settings) {
     if (settings.audioChannels == 2)
         return "maxaveragebitrate=128000;stereo=1;sprop-stereo=1;useinbandfec=0";

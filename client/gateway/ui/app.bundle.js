@@ -5394,6 +5394,15 @@ Fingerprint: ${entry.fingerprint}`;
         if (settings.audioChannels === 2) {
           const selected2 = codec(audio, "opus/48000/2");
           if (selected2.params.get("stereo") !== "1") throw new Error("TV did not accept stereo audio");
+          if (offer) {
+            const ptime = audio.lines.filter((line) => line.startsWith("a=ptime:")).map((line) => line.slice(8));
+            if (ptime.length > 1) throw new Error("Duplicate audio packetization time");
+            if (ptime.length === 1 && Number(ptime[0]) !== 10)
+              throw new Error("Stereo audio packetization time differs from the requested 10 ms");
+            const maxptime = audio.lines.find((line) => line.startsWith("a=maxptime:"));
+            if (maxptime && Number(maxptime.slice(11)) < 10)
+              throw new Error("Stereo audio maxptime is shorter than the requested 10 ms");
+          }
         } else {
           const n = settings.audioChannels, selected2 = codec(audio, `multiopus/48000/${n}`);
           const high = settings.bitrateKbps >= 15e3;

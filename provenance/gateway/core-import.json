@@ -1439,8 +1439,8 @@
     },
     {
       "destination": "client/gateway/src/media-negotiation.mjs",
-      "reason": "Existing strict SDP codec/layout/profile checks and surround answer construction; use indexed access instead of Array.at without changing media requests.",
-      "sha256": "f4522a380646ce18e33a0137f6e0f63d36a6a719f0f2e9c3de99f6f9ff7cbcb6"
+      "reason": "Reject duplicate or slower-than-10 ms stereo packetization attributes in the offer while allowing an absent attribute.",
+      "sha256": "5fb6e40a1bae9a13d3bd513dd4ec401105a5e635b0198e7a660269a17fbd3714"
     },
     {
       "destination": "client/gateway/src/native-websocket.mjs",
@@ -1504,8 +1504,8 @@
     },
     {
       "destination": "gateway/src/main.cpp",
-      "reason": "Offer 4K/HDR parameters and forward Moonlight connection status to the streaming TV through the streaming-thread queue; streamingActive is atomic for the callback guard. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Use the tested 4096-packet video retransmission history; audio retains its existing default.",
-      "sha256": "a9e35df04ac6a5878aef5dd76220335f5a23e00e7d46ece38afc5ce7ef3895e0"
+      "reason": "Advertise 10 ms stereo Opus packetization through the gateway audio SDP; surround remains host-negotiated.",
+      "sha256": "8280e6f991efa784ea1cb1594726e3c64866e0852cc836d7d2782611045a7c0a"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -1654,8 +1654,8 @@
     },
     {
       "destination": "gateway/tests/MediaFormatsTest.cpp",
-      "sha256": "daf44fa0e17e52c73c88a80e5961709fa4d04f4c7d92a1212ead554390fe1f15",
-      "reason": "Verify the real stereo capability and SDP policy, along with existing six Opus layout and bit-exact forwarding checks."
+      "sha256": "e5969ff529f1505f02d01ea6894c722a60e2aa19109e5c72d1d92baca81e8442",
+      "reason": "Audit the 10 ms stereo packetization constant alongside the Opus layout matrix."
     },
     {
       "destination": "gateway/src/media/MediaSender.h",
@@ -1709,8 +1709,8 @@
     },
     {
       "destination": "gateway/src/media/OpusLayout.h",
-      "reason": "Avoid advertising a 20 ms Opus minimum for forwarded stereo audio.",
-      "sha256": "81d08abb315315e6156559e48f2f8bfbe0ebcd5ee1c6a29d254d216260218f31"
+      "reason": "Define the stereo 10 ms packetization audit value used by the gateway SDP.",
+      "sha256": "a7ef3d178cf2e26cc35ea2c964f34e0749b735d3f7fc6953802ea788617aeea1"
     }
   ],
   "local_files": [
@@ -1740,12 +1740,12 @@
     },
     {
       "destination": "client/gateway/tests/codec-controls-parity.test.mjs",
-      "sha256": "85b1b93d4bee486e8fcdd4dac3fdb8c237f2f10ec5c99a98b982eeff8427239d",
+      "sha256": "26e8a995c6e7294390333cf700ad93175f1b538b3447aa28332e47f402584bda",
       "note": "Consumer checks for the codec/profile matrix, mapping/tuning sessions, pointer capture, key repeat and UTF-8 composition."
     },
     {
       "destination": "client/gateway/tests/configuration-parity.test.mjs",
-      "sha256": "ad3f71705a4d459f85e0e7ed6ca3016c8ee70e8f9da4e8e96bb19fdde09b4a90",
+      "sha256": "319a115ea20a2bdc854b35236c888770afe1b849f960576793ed73472147d260",
       "note": "Cover measured refresh reaching the real Moonlight configuration and the FPS fallback."
     },
     {

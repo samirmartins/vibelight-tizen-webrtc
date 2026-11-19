@@ -76,6 +76,17 @@ test('480p30 SDP must describe the selected mode and cannot downgrade the frame 
   const sdp='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 H264/90000\r\na=imageattr:96 send [x=[854:854],y=[480:480],fps=[30:30]]\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 stereo=1\r\n';
   verifyMediaSdp(sdp,settings,{offer:true});assert.throws(()=>verifyMediaSdp(sdp.replace('fps=[30:30]','fps=[60:60]'),settings,{offer:true}));
 });
+test('stereo SDP packetization cannot claim a cadence slower than the requested 10 ms',()=>{
+  const settings={...choices,audioChannels:2};
+  const audio='m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
+  const base='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 H264/90000\r\na=imageattr:96 send [x=[1920:1920],y=[1080:1080],fps=[60:60]]\r\n'+audio+'a=rtpmap:111 opus/48000/2\r\na=fmtp:111 stereo=1\r\n';
+  verifyMediaSdp(base,settings,{offer:true});
+  verifyMediaSdp(base.replace(audio,audio+'a=ptime:10\r\n'),settings,{offer:true});
+  assert.throws(()=>verifyMediaSdp(base.replace(audio,audio+'a=ptime:20\r\n'),settings,{offer:true}),/packetization/);
+  assert.throws(()=>verifyMediaSdp(base.replace(audio,audio+'a=ptime:10\r\na=ptime:20\r\n'),settings,{offer:true}),/Duplicate/);
+  assert.throws(()=>verifyMediaSdp(base.replace(audio,audio+'a=maxptime:5\r\n'),settings,{offer:true}),/maxptime/);
+  verifyMediaSdp(base.replace(audio,audio+'a=maxptime:20\r\n'),settings,{offer:true});
+});
 test('a measured display cadence reaches Moonlight while absent measurement keeps the FPS fallback',()=>{
   const measured=streamRequest('7',{...choices,refreshRateX100:5994});
   assert.equal(measured.video.refreshRateX100,5994);
