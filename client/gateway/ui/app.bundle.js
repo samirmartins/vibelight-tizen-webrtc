@@ -5483,19 +5483,20 @@ Fingerprint: ${entry.fingerprint}`;
       const { defaults } = __require2("client/gateway/src/preferences.mjs");
       const { verifyMediaSdp, requestSurroundAnswer } = __require2("client/gateway/src/media-negotiation.mjs");
       const LOW_LATENCY_PLAYOUT_HINT = 0;
-      function applyLowLatencyPlayout(receiver) {
+      const VIDEO_PLAYOUT_FLOOR_MS = 10;
+      function applyLowLatencyPlayout(receiver, floorMs = LOW_LATENCY_PLAYOUT_HINT) {
         if (!receiver) return false;
         let applied = false;
         try {
           if ("jitterBufferTarget" in receiver) {
-            receiver.jitterBufferTarget = LOW_LATENCY_PLAYOUT_HINT;
+            receiver.jitterBufferTarget = floorMs;
             applied = true;
           }
         } catch (_) {
         }
         try {
           if ("playoutDelayHint" in receiver) {
-            receiver.playoutDelayHint = LOW_LATENCY_PLAYOUT_HINT / 1e3;
+            receiver.playoutDelayHint = floorMs / 1e3;
             applied = true;
           }
         } catch (_) {
@@ -5503,10 +5504,10 @@ Fingerprint: ${entry.fingerprint}`;
         return applied;
       }
       function configureReceivers(peer) {
-        var _a, _b;
+        var _a, _b, _c;
         let applied = false;
         try {
-          for (const receiver of (_b = (_a = peer == null ? void 0 : peer.getReceivers) == null ? void 0 : _a.call(peer)) != null ? _b : []) if (applyLowLatencyPlayout(receiver)) applied = true;
+          for (const receiver of (_b = (_a = peer == null ? void 0 : peer.getReceivers) == null ? void 0 : _a.call(peer)) != null ? _b : []) if (applyLowLatencyPlayout(receiver, ((_c = receiver.track) == null ? void 0 : _c.kind) === "video" ? VIDEO_PLAYOUT_FLOOR_MS : LOW_LATENCY_PLAYOUT_HINT)) applied = true;
         } catch (_) {
         }
         return applied;
@@ -5556,11 +5557,12 @@ Fingerprint: ${entry.fingerprint}`;
             });
           };
           peer.ontrack = (event) => {
+            var _a;
             if (!current()) {
               event.track.stop();
               return;
             }
-            applyLowLatencyPlayout(event.receiver);
+            applyLowLatencyPlayout(event.receiver, ((_a = event.track) == null ? void 0 : _a.kind) === "video" ? VIDEO_PLAYOUT_FLOOR_MS : LOW_LATENCY_PLAYOUT_HINT);
             if (!["video", "audio"].includes(event.track.kind) || stream.getTracks().some((t) => t.kind === event.track.kind)) {
               this.onFailure("Unexpected media track");
               this.close();
@@ -5647,6 +5649,7 @@ Fingerprint: ${entry.fingerprint}`;
         });
       }
       __exports.LOW_LATENCY_PLAYOUT_HINT = LOW_LATENCY_PLAYOUT_HINT;
+      __exports.VIDEO_PLAYOUT_FLOOR_MS = VIDEO_PLAYOUT_FLOOR_MS;
       __exports.applyLowLatencyPlayout = applyLowLatencyPlayout;
       __exports.WebRtcMedia = WebRtcMedia;
     });
