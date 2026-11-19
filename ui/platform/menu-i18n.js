@@ -49,7 +49,8 @@ var MenuI18n = (function() {
     }
     if (!row) return value;
     var translated = row[codes.indexOf(locale)] || row[0];
-    translated = translated.replace(/\{(\d+)\}/g, function(_, n) { return args[Number(n)] || ''; });
+    // A placeholder may itself be a known message (an error reason inside a status line).
+    translated = translated.replace(/\{(\d+)\}/g, function(_, n) { var arg = args[Number(n)] || ''; return arg && !/^[\d.:\[\]a-f]+$/i.test(arg) ? text(arg) : arg; });
     return value.replace(/\S[\s\S]*\S|\S/, function() { return translated; });
   }
   function excluded(node) {

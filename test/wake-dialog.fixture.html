@@ -35,13 +35,13 @@ function check(name,value){checks.push({name,value});}
     byId('wakeDetected').click();await wait(20);
     assert(byId('wakeMac').value==='12:34:56:78:9a:bc','detected MAC fills the field');
     byId('wakeMac').value='not-a-mac';byId('wakeSend').click();await wait(20);
-    assert(byId('wakeStatus').textContent.includes('valid physical adapter MAC'),'invalid MAC rejected');
+    assert(byId('wakeStatus').textContent.includes('Invalid MAC. Use six pairs'),'invalid MAC rejected');
     assert(sends.length===0,'invalid MAC is not sent');
     byId('wakeMac').value='12:34:56:78:9A:BC';byId('wakeSave').click();await wait(20);
     assert(shell.wakeStore.mac(fingerprint)==='12:34:56:78:9a:bc','MAC saved for the PC');
     byId('wakeSend').click();await wait(40);
     assert(sends[0]==='12:34:56:78:9a:bc','wake packet requested through the WASM transport');
-    assert(byId('wakeStatus').textContent==='Wake packet sent.','success reported');
+    assert(byId('wakeStatus').textContent==='Wake packet sent. This does not confirm the PC is awake.','success reported');
     check('send','valid + saved');
 
     shell.game.inGame=true;
@@ -49,9 +49,9 @@ function check(name,value){checks.push({name,value});}
     assert(byId('wakeStatus').textContent.includes('only available in menus'),'wake is menu-only');
     shell.game.inGame=false;
     byId('wakeMac').value='01:00:00:00:00:00';byId('wakeSend').click();await wait(20);
-    assert(byId('wakeStatus').textContent.includes('valid physical adapter MAC'),'multicast MAC rejected');
+    assert(byId('wakeStatus').textContent.includes('Invalid MAC. Use six pairs'),'multicast MAC rejected');
     byId('wakeMac').value='00:00:00:00:00:00';byId('wakeSend').click();await wait(20);
-    assert(byId('wakeStatus').textContent.includes('valid physical adapter MAC'),'zero MAC rejected');
+    assert(byId('wakeStatus').textContent.includes('Invalid MAC. Use six pairs'),'zero MAC rejected');
     byId('wakeClose').click();await wait(20);
     assert(byId('wakeDialog').open===false,'dialog closes');
     check('validation','menu/zero/multicast');

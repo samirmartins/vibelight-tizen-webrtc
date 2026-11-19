@@ -1361,11 +1361,11 @@
           this.bind(this.el("wakeClose"), "click", () => this.close());
           this.bind(this.el("wakeDetected"), "click", () => {
             if (!this.detectedMac) {
-              this.status("No physical MAC was detected for this PC.");
+              this.status("No valid detected MAC. Connect to Sunshine first, or keep your saved MAC.");
               return false;
             }
             this.el("wakeMac").value = this.detectedMac;
-            this.status("Detected MAC filled in. Save to keep it.");
+            this.status("Using detected MAC. If empty/wrong, enter the physical LAN adapter MAC.");
             return true;
           });
           return this;
@@ -1397,7 +1397,7 @@
           const detected = this.el("wakeDetected");
           if (detected) {
             detected.disabled = !this.detectedMac;
-            detected.title = this.detectedMac ? "" : "No physical MAC was detected for this PC.";
+            detected.title = this.detectedMac ? "" : "No valid detected MAC. Connect to Sunshine first, or keep your saved MAC.";
           }
           this.el("wakeMac").value = (_c = this.store.mac(this.entry.fingerprint)) != null ? _c : (_b = this.detectedMac) != null ? _b : "";
           this.status("");
@@ -1420,10 +1420,10 @@
           try {
             this.store.save(this.entry.fingerprint, this.mac());
           } catch (_) {
-            this.status("Enter a valid physical adapter MAC, for example 12:34:56:78:9A:BC.");
+            this.status("Invalid MAC. Use six pairs, e.g. 12:34:56:78:9A:BC (physical LAN adapter).");
             return false;
           }
-          this.status("MAC saved for this PC.");
+          this.status("MAC saved for this PC. Enable Wake-on-LAN in its BIOS/UEFI and network adapter.");
           return true;
         }
         send() {
@@ -1434,17 +1434,17 @@
           }
           const mac = this.mac();
           if (!validWakeMac(mac)) {
-            this.status("Enter a valid physical adapter MAC, for example 12:34:56:78:9A:BC.");
+            this.status("Invalid MAC. Use six pairs, e.g. 12:34:56:78:9A:BC (physical LAN adapter).");
             return false;
           }
           if (!this.transport) {
             this.status("The WASM wake helper is not packaged in this build yet.");
             return false;
           }
-          this.status("Sending wake packet…");
-          Promise.resolve(this.transport.wake(mac)).then(() => this.status("Wake packet sent."), (error) => {
+          this.status("Sending Wake-on-LAN...");
+          Promise.resolve(this.transport.wake(mac)).then(() => this.status("Wake packet sent. This does not confirm the PC is awake."), (error) => {
             var _a, _b;
-            this.status(String((_b = (_a = error == null ? void 0 : error.message) != null ? _a : error) != null ? _b : "Wake packet failed."));
+            this.status(String((_b = (_a = error == null ? void 0 : error.message) != null ? _a : error) != null ? _b : "Could not send the wake packet. Check the saved MAC and local network."));
           });
           return true;
         }
@@ -3242,7 +3242,7 @@
             title.textContent = "PC details";
             const content = this.document.createElement("div");
             content.id = "hostDetailsText";
-            content.className = "mdl-dialog__content";
+            content.className = "mdl-dialog__content host-details-text";
             content.style.whiteSpace = "pre-wrap";
             const actions = this.document.createElement("div");
             actions.className = "mdl-dialog__actions";
@@ -3743,7 +3743,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.show();
           this.el("libraryHost").textContent = entry.host;
           this.render();
-          this.status("Loading library…");
+          this.status("Checking PC…");
           this.client = this.clientFactory(entry);
           ++this.epoch;
           this.refresh();
@@ -3768,12 +3768,21 @@ Fingerprint: ${entry.fingerprint}`;
           const client = this.client, entry = this.entry;
           const active = () => epoch === this.epoch && client === this.client;
           const operation = { epoch };
-          this.status("Refreshing library…");
+          this.status("Checking PC…");
           operation.promise = (async () => {
             var _a2, _b, _c, _d;
             if (!active()) return false;
-            if (!client.ready) await ((_a2 = client.connect) == null ? void 0 : _a2.call(client, entry));
+            if (!client.ready) {
+              try {
+                await ((_a2 = client.connect) == null ? void 0 : _a2.call(client, entry));
+              } catch (error) {
+                operation.unreachable = true;
+                if (active()) this.status("PC unavailable. Turn it on or use Wake PC, then refresh the library.");
+                throw error;
+              }
+            }
             if (!active()) return false;
+            this.status("PC online · Loading games…");
             const response = await client.listApps();
             if (!active()) return false;
             this.record = this.store.update(entry.fingerprint, "gateway", response.apps);
@@ -3781,11 +3790,11 @@ Fingerprint: ${entry.fingerprint}`;
             this.focusId = (_d = (_c = this.selected) != null ? _c : (_b = this.record.apps[0]) == null ? void 0 : _b.id) != null ? _d : null;
             this.render();
             this.loadCovers(epoch);
-            this.status(this.record.apps.length ? `${this.record.apps.length} games` : "No games on this PC.");
+            this.status("PC online · " + this.record.apps.length + " games");
             return true;
           })().catch(() => {
             if (active()) {
-              this.status("The PC library could not be loaded.");
+              if (!operation.unreachable) this.status("Games unavailable · Refresh the library.");
               this.loadCovers(epoch, false);
             }
             return false;

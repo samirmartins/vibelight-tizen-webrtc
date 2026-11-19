@@ -260,8 +260,8 @@
     },
     {
       "destination": "ui/platform/menu-i18n.js",
-      "sha256": "386d5c417dd8a36022a8381075998b4292c6b5aec25979890245c3ecf7e040b5",
-      "note": "Route the canonical language menu without the Settings stack and suspend translation observation during gameplay."
+      "sha256": "d7a854028dcdb0a6472b51611a9a20fbe6e09f57392847de1b66293da1bbc497",
+      "note": "Route the canonical language menu without the Settings stack, suspend translation observation during gameplay and translate a message that appears inside another message."
     },
     {
       "destination": "ui/static/css/console-library.css",
@@ -275,8 +275,8 @@
     },
     {
       "destination": "ui/platform/menu-translations.js",
-      "reason": "Translate source-specific live WebRTC diagnostic rows.",
-      "sha256": "64f421f1df14043de7bf0ac9158738c2b4cc82b742c32ac245edc99fdf73c181"
+      "reason": "Translate source-specific live WebRTC diagnostic rows, the WebRTC-only pairing, gateway and dialog texts and the fixed public error messages.",
+      "sha256": "cabd940a1884f11b81bae2725da90450dcdb9493ec240a3f64f424ebec46f61b"
     }
   ],
   "wired_surfaces": [

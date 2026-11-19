@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Translation sweep fixture</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {GatewayClient} from '/client/gateway/src/gateway-client.mjs';
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+// Language must follow the menu in every state of the app, not only while the settings navigation runs.
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    if(frame.contentDocument?.readyState!=='complete'||!frame.contentWindow.location.pathname.startsWith('/ui/'))
+      await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
+    const row=source=>w.MenuTranslations.find(entry=>entry[0]===source);
+    for(const [code,index] of [['pt-BR',1],['es',2]]){
+      w.MenuI18n.choose(code);await wait(40);
+      const probe=d.createElement('div');probe.id='i18nProbe';d.body.appendChild(probe);
+      const expectProbe=async(state,source)=>{
+        probe.textContent='';await wait(10);probe.textContent=source;await wait(60);
+        assert(probe.textContent===row(source)[index],code+' '+state+': "'+probe.textContent+'" instead of "'+row(source)[index]+'"');
+      };
+      await expectProbe('PC list','Checking PC…');
+      shell.open();await wait(60);assert(shell.navigation.isRunning(),'settings navigation is running');shell.close();await wait(60);
+      assert(!shell.navigation.isRunning(),'settings navigation is stopped');
+      await expectProbe('after settings closed','Checking PC…');
+      w.dispatchEvent(new w.CustomEvent('vibelight-game-state',{detail:{inGame:true}}));
+      w.dispatchEvent(new w.CustomEvent('vibelight-game-state',{detail:{inGame:false}}));await wait(60);
+      await expectProbe('after a game','PC online · Loading games…');
+      probe.remove();
+      check('language-'+code,'follows the menu outside settings');
+    }
+    // Real screens and dialogs: no English left in any of them, in either language.
+    const ENGLISH=/\b(the|and|this|your|with|could|please|check|enter|before|after|from|will|need|again|first|not|are|for|try|start|games|library|packet|sent|saved|remove|details|quit|fingerprint)\b/i;
+    const entry={host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)};
+    shell.trust.save(entry);shell.hosts.render();
+    const apps=[{id:'1',title:'Alpha'},{id:'2',title:'Beta'}];
+    const factory=fail=>()=>({ready:false,async connect(){if(fail==='connect')throw new Error('down');this.ready=true;},
+      async listApps(){if(fail==='list')throw new Error('bad');return {version:1,type:'apps',apps};},async listArtwork(){return {};},close(){}});
+    shell.library.cache={get:async()=>null,put:async()=>{},close(){}};
+    const noEnglish=(label,node)=>{
+      const text=(node?.textContent??'').replace(/Alpha|Beta/g,'').trim();
+      assert(text.length>0,label+': nothing to inspect');
+      assert(!ENGLISH.test(text),label+' still has English: '+text.slice(0,160));
+    };
+    for(const [code] of [['pt-BR'],['es']]){
+      w.MenuI18n.choose(code);await wait(40);
+      for(const fail of [null,'connect','list']){
+        shell.library.clientFactory=factory(fail);shell.library.open(entry);await wait(140);
+        noEnglish(code+' library status ('+(fail||'ok')+')',byId('libraryStatus'));
+      }
+      shell.library.clientFactory=factory(null);shell.library.open(entry);await wait(140);
+      byId('libraryWake').click();await wait(30);
+      byId('wakeMac').value='bad';byId('wakeSend').click();await wait(30);noEnglish(code+' wake invalid MAC',byId('wakeStatus'));
+      byId('wakeMac').value='12:34:56:78:9A:BC';byId('wakeSave').click();await wait(30);noEnglish(code+' wake MAC saved',byId('wakeStatus'));
+      shell.wake.transport={wake:async()=>{}};byId('wakeSend').click();await wait(60);noEnglish(code+' wake sent',byId('wakeStatus'));
+      shell.wake.transport={wake:async()=>{throw new Error('x');}};byId('wakeSend').click();await wait(60);
+      byId('wakeClose').click();await wait(20);
+      shell.library.close?.();shell.hosts.open();await wait(30);
+      shell.hosts.showDetails(entry);await wait(30);
+      noEnglish(code+' PC details',byId('hostDetailsDialog'));byId('closeHostDetails').click();
+      shell.maintenance.openRestore();await wait(30);noEnglish(code+' restore dialog',byId('restoreDefaultsDialogText'));shell.maintenance.close();
+      shell.maintenance.openRemoveHosts();await wait(30);noEnglish(code+' remove PCs dialog',byId('deleteHostDialogText'));shell.maintenance.close();
+      shell.maintenance.openHostDelete(entry);await wait(30);noEnglish(code+' remove one PC dialog',byId('deleteHostDialogText'));shell.maintenance.close();
+      shell.hosts.showPairing();
+      for(const message of ['Checking the gateway certificate…','Approve this TV on the PC. Pairing code: 123456',
+        'Could not reach the gateway: Gateway unreachable. Check Start gateway, the address and private-network firewall access.',
+        'Pairing did not complete: Pairing was declined on the PC. Start a new request to retry.','Pairing complete.']){
+        shell.hosts.dialogText(message);await wait(40);noEnglish(code+' pairing text "'+message.slice(0,24)+'"',byId('pairingDialogText'));
+      }
+      byId('pairingDialog').close();byId('pairingDialogOverlay').style.display='none';shell.hosts.active=null;
+      check('screens-'+code,'library, details, maintenance, pairing');
+    }
+    w.MenuI18n.choose('en');
+    result.status='PASS';result.code='I18N_SWEEP_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script></body></html>

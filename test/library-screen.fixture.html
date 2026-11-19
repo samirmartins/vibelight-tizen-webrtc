@@ -52,7 +52,7 @@ function check(name,value){checks.push({name,value});}
     check('catalog-contract','actual GatewayClient envelope consumed by the actual library UI');
     assert(cards()[0].textContent.includes('Alpha')&&cards()[1].textContent.includes('Beta'),'titles rendered');
     assert(cards()[1].querySelector('.console-card-badge').textContent==='Resume','running game shows Resume');
-    assert(byId('libraryStatus').textContent==='2 games','status counts games');
+    assert(byId('libraryStatus').textContent==='PC online · 2 games','status counts games');
     for(const id of ['libraryWake','libraryPlay','libraryFavorite','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'])
       assert(byId(id).getClientRects().length>0,id+' is visible in the connected library');
     assert(byId('header-title').textContent==='Library','the connected header identifies the library');
@@ -72,7 +72,7 @@ function check(name,value){checks.push({name,value});}
     assert(launchArgs.app.id==='1'&&launchArgs.current?.id==='2','starting another app carries the running app');
     assert(byId('libraryTitle').textContent==='Alpha'&&byId('libraryPlay').textContent==='Play','selected stopped game shows Play');
     check('play-resume','same app resumes; different app carries switch');
-    check('open','2 games');
+    check('open','PC online · 2 games');
 
     cards()[0].click();await wait(20);
     assert(shell.library.selected==='1','card selection stored');

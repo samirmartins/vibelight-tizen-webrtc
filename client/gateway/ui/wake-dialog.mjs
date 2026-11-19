@@ -19,8 +19,8 @@ export class WakeDialog {
     this.bind(this.el('wakeSave'),'click',()=>this.save());
     this.bind(this.el('wakeClose'),'click',()=>this.close());
     this.bind(this.el('wakeDetected'),'click',()=>{
-      if(!this.detectedMac){this.status('No physical MAC was detected for this PC.');return false;}
-      this.el('wakeMac').value=this.detectedMac;this.status('Detected MAC filled in. Save to keep it.');
+      if(!this.detectedMac){this.status('No valid detected MAC. Connect to Sunshine first, or keep your saved MAC.');return false;}
+      this.el('wakeMac').value=this.detectedMac;this.status('Using detected MAC. If empty/wrong, enter the physical LAN adapter MAC.');
       return true;
     });
     return this;
@@ -35,7 +35,7 @@ export class WakeDialog {
     try{const value=this.detected?.(this.entry);this.detectedMac=validWakeMac(String(value??'').toLowerCase())?String(value).toLowerCase():null;}
     catch(_){this.detectedMac=null;}
     const detected=this.el('wakeDetected');
-    if(detected){detected.disabled=!this.detectedMac;detected.title=this.detectedMac?'':'No physical MAC was detected for this PC.';}
+    if(detected){detected.disabled=!this.detectedMac;detected.title=this.detectedMac?'':'No valid detected MAC. Connect to Sunshine first, or keep your saved MAC.';}
     this.el('wakeMac').value=this.store.mac(this.entry.fingerprint)??(this.detectedMac??'');
     this.status('');
     this.el('wakeMac').focus();
@@ -52,19 +52,19 @@ export class WakeDialog {
   save(){
     if(!this.entry)return false;
     try{this.store.save(this.entry.fingerprint,this.mac());}
-    catch(_){this.status('Enter a valid physical adapter MAC, for example 12:34:56:78:9A:BC.');return false;}
-    this.status('MAC saved for this PC.');
+    catch(_){this.status('Invalid MAC. Use six pairs, e.g. 12:34:56:78:9A:BC (physical LAN adapter).');return false;}
+    this.status('MAC saved for this PC. Enable Wake-on-LAN in its BIOS/UEFI and network adapter.');
     return true;
   }
   send(){
     if(!this.entry)return false;
     if(this.inGame()){this.status('Wake PC is only available in menus.');return false;}
     const mac=this.mac();
-    if(!validWakeMac(mac)){this.status('Enter a valid physical adapter MAC, for example 12:34:56:78:9A:BC.');return false;}
+    if(!validWakeMac(mac)){this.status('Invalid MAC. Use six pairs, e.g. 12:34:56:78:9A:BC (physical LAN adapter).');return false;}
     if(!this.transport){this.status('The WASM wake helper is not packaged in this build yet.');return false;}
-    this.status('Sending wake packet…');
-    Promise.resolve(this.transport.wake(mac)).then(()=>this.status('Wake packet sent.'),error=>{
-      this.status(String(error?.message??error??'Wake packet failed.'));
+    this.status('Sending Wake-on-LAN...');
+    Promise.resolve(this.transport.wake(mac)).then(()=>this.status('Wake packet sent. This does not confirm the PC is awake.'),error=>{
+      this.status(String(error?.message??error??'Could not send the wake packet. Check the saved MAC and local network.'));
     });
     return true;
   }

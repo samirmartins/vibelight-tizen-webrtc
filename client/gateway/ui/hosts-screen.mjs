@@ -58,7 +58,7 @@ export class HostsScreen {
       overlay.id='hostDetailsOverlay';overlay.className='dialog-overlay';overlay.style.display='none';
       const dialog=this.document.createElement('dialog');dialog.id='hostDetailsDialog';dialog.className='mdl-dialog';
       const title=this.document.createElement('h3');title.id='hostDetailsTitle';title.className='mdl-dialog__title';title.textContent='PC details';
-      const content=this.document.createElement('div');content.id='hostDetailsText';content.className='mdl-dialog__content';
+      const content=this.document.createElement('div');content.id='hostDetailsText';content.className='mdl-dialog__content host-details-text';
       content.style.whiteSpace='pre-wrap';
       const actions=this.document.createElement('div');actions.className='mdl-dialog__actions';
       const close=this.document.createElement('button');close.type='button';close.id='closeHostDetails';

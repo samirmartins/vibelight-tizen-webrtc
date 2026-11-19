@@ -41,7 +41,7 @@ export class LibraryScreen {
     this.show();
     this.el('libraryHost').textContent=entry.host;
     this.render();
-    this.status('Loading library…');
+    this.status('Checking PC…');
     this.client=this.clientFactory(entry);
     ++this.epoch;
     this.refresh();
@@ -65,22 +65,26 @@ export class LibraryScreen {
     const client=this.client,entry=this.entry;
     const active=()=>epoch===this.epoch&&client===this.client;
     const operation={epoch};
-    this.status('Refreshing library…');
+    this.status('Checking PC…');
     operation.promise=(async()=>{
       if(!active())return false;
-      if(!client.ready)await client.connect?.(entry);
+      if(!client.ready){
+        try{await client.connect?.(entry);}
+        catch(error){operation.unreachable=true;if(active())this.status('PC unavailable. Turn it on or use Wake PC, then refresh the library.');throw error;}
+      }
       if(!active())return false;
+      this.status('PC online · Loading games…');
       const response=await client.listApps();
       if(!active())return false;
       this.record=this.store.update(entry.fingerprint,'gateway',response.apps);
       this.selected=this.record.focus;
       this.focusId=this.selected??this.record.apps[0]?.id??null;
       this.render();this.loadCovers(epoch);
-      this.status(this.record.apps.length?`${this.record.apps.length} games`:'No games on this PC.');
+      this.status('PC online · '+this.record.apps.length+' games');
       return true;
     })().catch(()=>{
       if(active()){
-        this.status('The PC library could not be loaded.');
+        if(!operation.unreachable)this.status('Games unavailable · Refresh the library.');
         this.loadCovers(epoch,false);
       }
       return false;

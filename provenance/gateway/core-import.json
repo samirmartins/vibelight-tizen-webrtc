@@ -2034,17 +2034,17 @@
     },
     {
       "destination": "client/gateway/ui/library-screen.mjs",
-      "sha256": "01b784d2b98b012f3da3e5b87125f50aa1ec3fa2e0937bf6c95cd92d52ae5454",
+      "sha256": "70878ae5fc28ca03384a7a82a2079fdcd76aa28abde48930e4bb0f78d0711530",
       "note": "Canonical library UI consuming GatewayClient protocol envelopes through response.apps; retain validated store, cache, favorites, focus and Play/Resume behavior."
     },
     {
       "destination": "client/gateway/tests/library-catalog.test.mjs",
-      "sha256": "f976b73688d7ac2c8d13064c6c625e667b9a621f64f45f3fccd24cea1592b97f",
+      "sha256": "5cebbae686d7588d86b7dfd36d65a67e6bba49acb4458dc2cf83329fddd9fb23",
       "note": "Real GatewayClient, LibraryScreen and LibraryStore contract regression: nonempty/empty/malformed catalogs, refresh, favorite/focus, running app, errors and retry."
     },
     {
       "destination": "test/library-screen.fixture.html",
-      "sha256": "6a1acb335982dc92b9adf7d7d198621ae66ea86d333d45158a9b9a905e0abe84",
+      "sha256": "5203127abc4b2a245477a3bfc33fd6537499d3b7b765ae960f4e0fc3e98707b1",
       "note": "Canonical DOM with the actual GatewayClient and synthetic signaling transport; authentication, catalog envelopes, covers, favorite/filter/focus, Play/Resume and 720p/1080p/4K."
     },
     {
@@ -2059,7 +2059,7 @@
     },
     {
       "destination": "test/wake-dialog.fixture.html",
-      "sha256": "a33913547a89341175e2215d0c07fd7bc05657e594ec62017bf1b10fc442f107",
+      "sha256": "4eefd7dd12cee0695a3bcfacdaea0917c8c9ea49b00a2725a849f05fa09bdd6b",
       "note": "Canonical WoL form consumer with current-PC resolution, detected MAC, menu-only validation and unchanged helper boundary."
     },
     {
@@ -2122,7 +2122,7 @@
     {
       "destination": "client/gateway/ui/wake-dialog.mjs",
       "note": "Reuse the canonical wake helper; resolve active PC at open and associate detected MAC with the selected PC, preserving explicit host-menu targets.",
-      "sha256": "fc4df2afd65e4d1c51dd50606a5ef275031723dabae59c66117a920a828edbb6"
+      "sha256": "2aab47dc57470a7b19720fdfbd7cfd8904e7ed2ae8499ab505bd2cd4dcc70772"
     },
     {
       "destination": "client/gateway/tests/batch-one.test.mjs",
