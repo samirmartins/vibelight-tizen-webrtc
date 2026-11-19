@@ -1510,7 +1510,7 @@
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
       "reason": "Request the canonical 10 ms stereo cadence while preserving surround layout selection and opaque Opus forwarding.",
-      "sha256": "e15a26615db25655544cca40b16adcda956f48daf66e960041f55c7fb92edb74"
+      "sha256": "b77d664de85db868cc8a778b2eb8eae303fd99a534aa97d82d1fdb64394cd2b6"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",

@@ -266,7 +266,10 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
         log(message.str());
     }
 
-    if (settings_.hdr && !hdrValidationFailed_.load(std::memory_order_acquire)) {
+    // HDR startup validation is latched for this bridge. Leave the deadline
+    // and its mutex off the steady-state video path once the format is verified.
+    if (settings_.hdr && !hdrValidationComplete_.load(std::memory_order_acquire)
+        && !hdrValidationFailed_.load(std::memory_order_acquire)) {
         if (decodeUnit->hdrActive) {
             observedHdrActive_.store(true, std::memory_order_release);
         }
