@@ -429,6 +429,43 @@ test('legacy goog delay stats fill in only when the standard counters are absent
   assert.match(g.LegacyDelay.videoJitterBufferMs.coverage,/legacy goog/);
   assert.ok(result.notes.some(note=>/goog/i.test(note)));
 });
+test('legacy audio stretch rates and recovery counters are reported with their own source labels',async()=>{
+  const clock=new FakeClock();let t=0;
+  const rowsAt=n=>[
+    {mediaType:'video',googJitterBufferMs:'30',googNacksSent:String(10+n*2),googPlisSent:String(n),packetsLost:String(100+n*3)},
+    {mediaType:'audio',googJitterBufferMs:'60',googExpandRate:'0.02',googSpeechExpandRate:'0.01',
+      googAccelerateRate:'0.04',googPreemptiveExpandRate:'0.00',packetsLost:String(5+n)}];
+  const peer={getStats(callback){callback(legacyResponse(rowsAt(t)));}};
+  const sampler=new WebRtcDiagnosticsSampler({clock,getPeer:()=>peer,getStats:()=>report({
+    video:oldEngineVideo({timestamp:++t*1000,framesDecoded:t*60}),audio:oldEngineAudio({timestamp:t*1000,totalSamplesReceived:t*48000})})});
+  sampler.start();
+  for(let i=0;i<4;i++)await clock.advance(1000);
+  const result=sampler.stop(),g=result.groups.LegacyDelay;
+  // Instantaneous rates are fractions in Chrome 69; the report states percent of samples.
+  assert.equal(g.audioExpandPercent.value,2);assert.equal(g.audioSpeechExpandPercent.value,1);
+  assert.equal(g.audioAcceleratePercent.value,4);assert.equal(g.audioPreemptiveExpandPercent.value,0);
+  assert.equal(g.audioExpandPercent.unit,'%');assert.match(g.audioExpandPercent.coverage,/legacy goog/);
+  // Cumulative counters are session deltas from the first legacy observation, not absolute values.
+  const first=rowsAt(1),last=rowsAt(4);
+  assert.equal(g.videoNacksSent.value,Number(last[0].googNacksSent)-Number(first[0].googNacksSent));
+  assert.equal(g.videoPlisSent.value,3);
+  assert.equal(g.videoPacketsLost.value,9);assert.equal(g.audioPacketsLost.value,3);
+  assert.equal(g.videoNacksSent.unit,'count');assert.match(g.videoNacksSent.coverage,/session delta/);
+});
+test('legacy counters stay unavailable when absent, and a counter reset is not a negative or invented value',async()=>{
+  const clock=new FakeClock();let t=0;
+  const peer={getStats(callback){
+    const reset=t>=3;callback(legacyResponse([
+      {mediaType:'video',googJitterBufferMs:'30',googNacksSent:reset?'1':String(50+t)},
+      {mediaType:'audio',googJitterBufferMs:'60'}]));}};
+  const sampler=new WebRtcDiagnosticsSampler({clock,getPeer:()=>peer,getStats:()=>report({
+    video:oldEngineVideo({timestamp:++t*1000,framesDecoded:t*60}),audio:oldEngineAudio({timestamp:t*1000,totalSamplesReceived:t*48000})})});
+  sampler.start();
+  for(let i=0;i<5;i++)await clock.advance(1000);
+  const g=sampler.stop().groups.LegacyDelay;
+  assert.equal(g.audioExpandPercent.value,null);assert.equal(g.videoPlisSent.value,null);
+  assert.equal(g.audioPacketsLost.value,null);assert.ok(g.videoNacksSent.value>=0);
+});
 test('modern stats never trigger the legacy API, and it is not retried after it fails',async()=>{
   let clock=new FakeClock();let t=0,legacyCalls=0;
   const peer={getStats(){legacyCalls++;}};

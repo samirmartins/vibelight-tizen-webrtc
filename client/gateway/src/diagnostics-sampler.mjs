@@ -16,6 +16,13 @@ const LEGACY_FIELDS={video:{videoJitterBufferMs:'googJitterBufferMs',videoCurren
   videoTargetDelayMs:'googTargetDelayMs',videoDecodeMs:'googDecodeMs',videoRenderDelayMs:'googRenderDelayMs',
   videoMinPlayoutDelayMs:'googMinPlayoutDelayMs'},
   audio:{audioJitterBufferMs:'googJitterBufferMs',audioCurrentDelayMs:'googCurrentDelayMs'}};
+// Chrome 69 also exposes NetEq stretch rates (fractions of samples, reported here as percent) and cumulative
+// recovery counters (reported as deltas from the first legacy observation of the session).
+const LEGACY_RATES={audio:{audioExpandPercent:'googExpandRate',audioSpeechExpandPercent:'googSpeechExpandRate',
+  audioAcceleratePercent:'googAccelerateRate',audioPreemptiveExpandPercent:'googPreemptiveExpandRate'}};
+const LEGACY_COUNTERS={video:{videoNacksSent:'googNacksSent',videoPlisSent:'googPlisSent',videoPacketsLost:'packetsLost'},
+  audio:{audioPacketsLost:'packetsLost'}};
+const COUNTER_NAMES=new Set(Object.values(LEGACY_COUNTERS).flatMap(names=>Object.keys(names)));
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
 const delta=(now,before,name)=>finite(now?.[name])&&finite(before?.[name])&&now[name]>=before[name]
   ?now[name]-before[name]:null;
@@ -42,7 +49,7 @@ export class WebRtcDiagnosticsSampler {
       audioSamples:0,concealed:0,audioLost:0,messages:0,rttSum:0,rttN:0,jitterSum:0,jitterN:0,
       interDelay:0,interDelaySq:0,interFrames:0,engineDropped:0,nack:0,pli:0,inserted:0,removed:0,
       width:null,height:null};
-    this.legacy={failed:false,sum:{},count:{}};
+    this.legacy={failed:false,sum:{},count:{},counters:{}};
     this.rateSeconds={decoded:0,bytes:0,presented:0};this.trend=new DiagnosticTrend();
     this.heap={first:null,last:null,max:null};this.timerDelayMax=null;this.rttMin=null;this.rttMax=null;
     this.presentation=new PresentationDiagnostics(this.video,this.fps);
@@ -125,12 +132,19 @@ export class WebRtcDiagnosticsSampler {
       if(row.type!=='ssrc')continue;
       const kind=row.stat('mediaType'),fields=LEGACY_FIELDS[kind];
       if(!fields||row.stat('googJitterBufferMs')===undefined)continue;
-      for(const [name,source] of Object.entries(fields)){
+      const sources={...fields,...LEGACY_RATES[kind],...LEGACY_COUNTERS[kind]};
+      for(const [name,source] of Object.entries(sources)){
         const raw=row.stat(source),value=raw===undefined||raw===''?NaN:Number(raw);
         if(Number.isFinite(value)&&value>=0)out[name]=value;
       }
     }
     return out;
+  }
+  // A cumulative legacy counter contributes only its forward movement; a drop (peer replaced) rebases it.
+  legacyCounter(name,value){
+    const counter=this.legacy.counters[name]??(this.legacy.counters[name]={last:value,total:0});
+    if(value>=counter.last)counter.total+=value-counter.last;
+    counter.last=value;
   }
   consume(stats,legacy=null){
     const reports=this.reports(stats);
@@ -166,6 +180,7 @@ export class WebRtcDiagnosticsSampler {
     add('inserted',delta(audioStats,beforeAudio,'insertedSamplesForDeceleration'));
     add('removed',delta(audioStats,beforeAudio,'removedSamplesForAcceleration'));
     if(legacy)for(const [name,value] of Object.entries(legacy)){
+      if(COUNTER_NAMES.has(name)){this.legacyCounter(name,value);continue;}
       this.legacy.sum[name]=(this.legacy.sum[name]??0)+value;this.legacy.count[name]=(this.legacy.count[name]??0)+1;
     }
     const received=delta(videoStats,beforeVideo,'packetsReceived');
@@ -330,6 +345,14 @@ export class WebRtcDiagnosticsSampler {
       const n=this.legacy?.count[name]??0;
       out[name]=field(n>0?this.legacy.sum[name]/n:null,'ms','legacy goog stats, sample mean');
     }
+    for(const names of Object.values(LEGACY_RATES))for(const name of Object.keys(names)){
+      const n=this.legacy?.count[name]??0;
+      out[name]=field(n>0?100*this.legacy.sum[name]/n:null,'%','legacy goog stats, sample mean');
+    }
+    for(const names of Object.values(LEGACY_COUNTERS))for(const name of Object.keys(names)){
+      const counter=this.legacy?.counters[name];
+      out[name]=field(counter?counter.total:null,'count','legacy goog stats, session delta');
+    }
     return out;
   }
   snapshot(){
@@ -353,7 +376,7 @@ export class WebRtcDiagnosticsSampler {
     if(this.encoded.failed)notes.push('Encoded observation failed; browser passthrough restored.');
     notes.push('Video cadence is the spread between consecutive decoded frames (engine counters), not compositor or panel timing.',
       'Audio time stretch is inserted plus removed samples over received samples.');
-    if(Object.keys(this.legacy?.count??{}).length)notes.push('LegacyDelay: Chromium goog* delays, instantaneous values averaged per sample; the standard jitter-buffer and decode counters are absent on this engine.');
+    if(Object.keys(this.legacy?.count??{}).length||Object.keys(this.legacy?.counters??{}).length)notes.push('LegacyDelay: Chromium goog* delays and stretch rates, instantaneous values averaged per sample; NACK, PLI and loss counters are session deltas. The standard jitter-buffer and decode counters are absent on this engine.');
     if(this.legacy?.failed)notes.push('Legacy goog stats unavailable or unresponsive on this engine.');
     if(!this.samples)notes.push('No WebRTC stats sample was collected.');
     if(this.failures)notes.push(this.failures+' stats sample(s) unavailable; the previous summary was retained.');

@@ -1861,7 +1861,7 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-sampler.mjs",
-      "sha256": "81727f704c509ef494636643003949ca56020778ad0bac06f22d36aad180c9ff",
+      "sha256": "27a2f68236563226b9d9f9ae29cce8974ea0fa3077b54dc2d2017ea6df881ed3",
       "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines and conditional encoded source. Adds decoded-frame cadence spread, engine drops, NACK/PLI, audio time stretch and legacy goog delays only when the standard counters are absent; missing counters stay unavailable. No raw stats/payload/addresses stored; not input-to-photon latency.",
       "reference_source": "client/src/diagnostics.mjs",
       "derived_from": [
@@ -1999,7 +1999,7 @@
     },
     {
       "destination": "client/gateway/tests/diagnostics-sampler.test.mjs",
-      "sha256": "a051d7d76146c0f8b47fae9b384697baa2c605f1f02b77dffd2fbb9d38034541",
+      "sha256": "5eaa7363d4e3eebd6d394835fa784695484f72cf3d34ef48272afa577193eb44",
       "note": "Diagnostic source consumers: OFF, known windows, RTP wrap, passthrough identity, missing counters/quality, bounded memory, stale callbacks, unavailable encoded sources, cadence/recovery/stretch counters and the legacy delay fallback."
     },
     {
