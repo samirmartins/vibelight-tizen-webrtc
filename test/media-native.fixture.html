@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>WebRtcMedia native validation</title></head>
-<body><video id="media" autoplay playsinline></video><canvas id="source" width="128" height="72"></canvas>
+<body><video id="media" autoplay playsinline muted></video><canvas id="source" width="128" height="72"></canvas>
 <script type="module">
 import {WebRtcMedia} from '/client/gateway/src/webrtc-media.mjs';
 const checks=[];
@@ -27,14 +27,21 @@ function samsungOffer(sdp){
   return sdp;
 }
 (async()=>{
-  let gateway,audio,oscillator,paint,media;const tracks=[];let result;
+  let gateway,audio,paint,media;const tracks=[],oscillators=[];let result;
   try{
     const settings={width:1280,height:720,fps:60,bitrateKbps:30000,codec:'h264',hdr:false,fullRange:false,audioChannels:2,playHostAudio:false,optimizeGames:true};
     const canvas=document.getElementById('source'),ctx=canvas.getContext('2d');let phase=0;
     const draw=()=>{ctx.fillStyle=(phase++%2)?'#16b8a6':'#1935d1';ctx.fillRect(0,0,128,72);};
     draw();paint=setInterval(draw,33);tracks.push(...canvas.captureStream(30).getTracks());
-    audio=new AudioContext();const destination=audio.createMediaStreamDestination();oscillator=audio.createOscillator();
-    const gain=audio.createGain();gain.gain.value=0;oscillator.connect(gain).connect(destination);oscillator.start();await audio.resume();
+    audio=new AudioContext({sampleRate:48000});
+    const destination=audio.createMediaStreamDestination(),stereo=audio.createChannelMerger(2);
+    const frequencies=[750,2250];
+    frequencies.forEach((frequency,channel)=>{
+      const tone=audio.createOscillator(),gain=audio.createGain();
+      tone.frequency.value=frequency;gain.gain.value=0.25;
+      tone.connect(gain).connect(stereo,0,channel);tone.start();oscillators.push(tone);
+    });
+    stereo.connect(destination);await audio.resume();
     tracks.push(...destination.stream.getTracks());
     gateway=new RTCPeerConnection({iceServers:[]});
     tracks.forEach(track=>gateway.addTrack(track,new MediaStream(tracks)));
@@ -65,6 +72,44 @@ function samsungOffer(sdp){
     await until(()=>ready,'MEDIA_READY_TIMEOUT');
     verify(video.videoWidth===128&&video.videoHeight===72,'native_video_decoded');
     verify(video.srcObject?.getAudioTracks().length===1,'native_audio_track');
+
+    // Probe the decoded image rather than inferring it from dimensions or SDP.
+    const output=document.createElement('canvas');output.width=128;output.height=72;
+    const image=output.getContext('2d',{willReadFrequently:true});
+    const seen=new Set();
+    await until(()=>{
+      image.drawImage(video,0,0);
+      const [r,g,b]=image.getImageData(64,36,1,1).data;
+      if(r<65&&g>125&&b>120&&g>b+10)seen.add('teal');
+      if(r<65&&g<100&&b>120&&b>g+70)seen.add('blue');
+      return seen.size===2;
+    },'DECODED_COLORS_TIMEOUT');
+    verify(seen.size===2,'decoded_video_contains_both_source_colors');
+
+    // Observe each actual decoded channel independently. A mono downmix,
+    // swapped channels or a silent decoder cannot satisfy these checks.
+    const receivedAudio=audio.createMediaStreamSource(new MediaStream(video.srcObject.getAudioTracks()));
+    const split=audio.createChannelSplitter(2),silentOutput=audio.createGain();
+    silentOutput.gain.value=0;silentOutput.connect(audio.destination);receivedAudio.connect(split);
+    const analyzers=frequencies.map((_,channel)=>{
+      const analyzer=audio.createAnalyser();analyzer.fftSize=1024;analyzer.smoothingTimeConstant=0;
+      split.connect(analyzer,channel);analyzer.connect(silentOutput);
+      return analyzer;
+    });
+    const levels=new Float32Array(512);
+    const bins=frequencies.map(frequency=>Math.round(frequency*1024/audio.sampleRate));
+    const cleanStereo=()=>analyzers.every((analyzer,channel)=>{
+      analyzer.getFloatFrequencyData(levels);
+      return levels[bins[channel]]>-35&&levels[bins[channel]]>levels[bins[1-channel]]+12;
+    });
+    await until(cleanStereo,'STEREO_DECODE_TIMEOUT');
+    let validWindows=0;
+    for(let window=0;window<24;window++){
+      await delay(35);
+      if(cleanStereo())validWindows++;
+    }
+    verify(validWindows>=22,'sampled_opus_pcm_has_distinct_live_left_and_right_channels');
+
     const before=video.currentTime;await delay(200);verify(video.currentTime>before,'media_time_advances');
     await until(()=>received.includes('control')&&received.includes('gamepad'),'CHANNELS_TIMEOUT');
     await until(()=>mediaControl?.readyState==='open','CONTROL_NOT_OPEN');
@@ -83,7 +128,7 @@ function samsungOffer(sdp){
     result={status:'FAIL',code:/^[A-Z0-9_]+$/.test(error.message)?error.message:'MEDIA_NATIVE_FAILED',checks,detail:String(error&&error.stack||error).slice(0,400)};
   }finally{
     try{media?.close();}catch(_){}try{gateway?.close();}catch(_){}tracks.forEach(track=>track.stop());
-    clearInterval(paint);try{oscillator?.stop();}catch(_){}try{await audio?.close();}catch(_){}
+    clearInterval(paint);try{oscillators.forEach(tone=>tone.stop());}catch(_){}try{await audio?.close();}catch(_){}
   }
   await fetch('/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(result)});
 })();
