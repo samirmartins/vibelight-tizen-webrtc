@@ -209,7 +209,7 @@ int main()
                 "H.264 setup failed");
         videoCallbacks->start();
 
-        std::array<char, 6> sps = {0, 0, 0, 1, 0x67, 0x01};
+        std::array<char, 8> sps = {0, 0, 0, 1, 0x67, 0x64, 0x00, 0x2a};
         std::array<char, 6> pps = {0, 0, 0, 1, 0x68, 0x02};
         std::array<char, 7> idr = {0, 0, 0, 1, 0x65, 0x03, 0x04};
         LENTRY idrEntry{nullptr, idr.data(), static_cast<int>(idr.size()), BUFFER_TYPE_PICDATA};
@@ -240,6 +240,10 @@ int main()
         expectedIdr.insert(expectedIdr.end(), idr.begin(), idr.end());
         require(sender.video[0].data == expectedIdr,
                 "DECODE_UNIT buffer chain was not flattened in order");
+
+        require(std::ranges::any_of(logs, [](const std::string& message) {
+                    return message.find("H.264 SPS profile-level-id=64002a") != std::string::npos;
+                }), "Missing observed H.264 SPS profile and level");
 
         const auto idrDiagnostics = bridge.lastVideoFrame();
         require(idrDiagnostics && idrDiagnostics->frameNumber == 42

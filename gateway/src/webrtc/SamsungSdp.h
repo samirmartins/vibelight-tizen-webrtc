@@ -21,6 +21,7 @@ bool hasExpectedVideoCodec(std::string_view sdp,
 bool hasExpectedAudioLayout(std::string_view sdp, const StreamSettings& settings,
                             int payloadType = 111);
 std::optional<std::string> h264FormatParameters(const StreamSettings& settings);
+std::optional<std::string_view> h264SdpProfileLevelId(std::string_view sdp, int payloadType);
 bool hasExpectedH264FormatParameters(std::string_view sdp, const StreamSettings& settings, int payloadType = 96);
 std::optional<std::string> hevcFormatParameters(const StreamSettings& settings);
 bool hasExpectedHevcFormatParameters(std::string_view sdp,

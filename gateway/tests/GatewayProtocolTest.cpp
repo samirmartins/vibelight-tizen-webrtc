@@ -417,6 +417,11 @@ int main()
                         h264_4k)
                     && gateway::hasExpectedH264FormatParameters(h264Sdp, settings1080),
                 "H.264 4K SDP answer validation is incorrect");
+        require(gateway::h264SdpProfileLevelId(h264_4kSdp, 96) == "640034"
+                    && !gateway::h264SdpProfileLevelId(h264_4kSdp, 111)
+                    && !gateway::h264SdpProfileLevelId(
+                        "m=video 9 UDP/TLS/RTP/SAVPF 96\r\na=fmtp:96 profile-level-id=6400xz\r\n", 96),
+                "H.264 diagnostics reported an absent or invalid SDP profile");
         const std::string colorSpaceSdp =
             "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n"
             "a=extmap:9/sendonly http://www.webrtc.org/experiments/rtp-hdrext/color-space\r\n"

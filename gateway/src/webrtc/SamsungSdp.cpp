@@ -174,11 +174,21 @@ std::optional<std::string> h264FormatParameters(const StreamSettings& settings) 
     return "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id="
         + std::string(settings.fps == 30 ? "640033" : "640034");
 }
+std::optional<std::string_view> h264SdpProfileLevelId(std::string_view sdp, int payloadType)
+{
+    const auto profile = formatParameter(videoSection(sdp), payloadType, "profile-level-id");
+    if (!profile || profile->size() != 6
+        || profile->find_first_not_of("0123456789abcdefABCDEF") != std::string_view::npos) {
+        return std::nullopt;
+    }
+    return profile;
+}
+
 bool hasExpectedH264FormatParameters(std::string_view sdp, const StreamSettings& settings, int payloadType) {
     if (!h264FormatParameters(settings)) return true;
     const auto section = videoSection(sdp);
-    const auto profile = formatParameter(section, payloadType, "profile-level-id");
-    if (!profile || profile->size() != 6 || profile->substr(0, 4) != "6400") return false;
+    const auto profile = h264SdpProfileLevelId(sdp, payloadType);
+    if (!profile || profile->substr(0, 4) != "6400") return false;
     int level = 0;
     const auto value = profile->substr(4);
     const auto parsed = std::from_chars(value.data(), value.data()+value.size(), level, 16);

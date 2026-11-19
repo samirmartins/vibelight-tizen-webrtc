@@ -1505,12 +1505,12 @@
     {
       "destination": "gateway/src/main.cpp",
       "reason": "Offer 4K/HDR parameters and forward Moonlight connection status to the streaming TV through the streaming-thread queue; streamingActive is atomic for the callback guard. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Use the tested 4096-packet video retransmission history; audio retains its existing default.",
-      "sha256": "ff549e6d83a2e7a68f52e31b1ef8360d403e256391786f94dc67641f21a7f6a1"
+      "sha256": "a9e35df04ac6a5878aef5dd76220335f5a23e00e7d46ece38afc5ce7ef3895e0"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
       "reason": "Request the canonical 10 ms stereo cadence while preserving surround layout selection and opaque Opus forwarding.",
-      "sha256": "b77d664de85db868cc8a778b2eb8eae303fd99a534aa97d82d1fdb64394cd2b6"
+      "sha256": "f2691935650b7b15ba7ff04ae61a60baf2d5d06ac4f09064a478360a2433d966"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1565,17 +1565,17 @@
     {
       "destination": "gateway/src/webrtc/SamsungSdp.cpp",
       "reason": "Generate and validate H.264 4K profile-level-id/packetization parameters.",
-      "sha256": "da2b58db879765d706f7d2e0dba901a95940712b2265e88646e7548caef4c2eb"
+      "sha256": "6de356a2fa0b2712260dd2fdae0f425381665d4b36e7dccc212c674805f23f5b"
     },
     {
       "destination": "gateway/src/webrtc/SamsungSdp.h",
       "reason": "Declare the H.264 format parameter helpers.",
-      "sha256": "ea988bf6415553d6ff8304550446bd4d7a8b32fa2f5f83135ed89d9eebd8f725"
+      "sha256": "90e0598fc8a923b9715c2e24f04ef20bbc70a9f9341f9659222593a34f31220f"
     },
     {
       "destination": "gateway/tests/GatewayProtocolTest.cpp",
       "reason": "Cover H.264 4K SDP, refreshRateX100 and connection-status payloads.",
-      "sha256": "78401cc078b8a46954e918e0e71c7ca82f864e31c6e9178a17c0d669d5f69223"
+      "sha256": "fb12c6a480173db870b04442078dbd7dbb35ee1dbdb8aca99d826c025b6313c0"
     },
     {
       "destination": "gateway/tests/MoonlightInputBridgeV2Test.cpp",
@@ -1585,7 +1585,7 @@
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
       "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF. Verify audio loss timing, unchanged payloads and lifecycle with diagnostics on/off for stereo and surround. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Require HEVC to qualify encoded colors as unverified rather than trusting host flags.",
-      "sha256": "1f2a863a98e49d0bc4bb2da5a82814f1117c12598c5472c3b77377f74d642001"
+      "sha256": "93c2666730f38b8908c795fb96a107f52d00ec8b84895691458da55afaef7806"
     },
     {
       "destination": "gateway/vcpkg.json",
