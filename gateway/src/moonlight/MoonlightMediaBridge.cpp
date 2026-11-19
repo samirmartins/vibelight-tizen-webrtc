@@ -41,6 +41,11 @@ MoonlightMediaBridge::MoonlightMediaBridge(MediaSender& sender,
     audioCallbacks_.cleanup = &MoonlightMediaBridge::audioCleanupCallback;
     audioCallbacks_.decodeAndPlaySample = &MoonlightMediaBridge::audioSubmitCallback;
     audioCallbacks_.capabilities = CAPABILITY_SUPPORTS_ARBITRARY_AUDIO_DURATION;
+    // Match the reference's 10 ms stereo request through Moonlight's existing
+    // duration negotiation. The same flag would also change surround layout.
+    if (settings_.audioChannels == 2) {
+        audioCallbacks_.capabilities |= CAPABILITY_SLOW_OPUS_DECODER;
+    }
 }
 
 MoonlightMediaBridge::~MoonlightMediaBridge()

@@ -1509,8 +1509,8 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
-      "reason": "Validate AV1 Main10 from the sequence header and stop forwarding frames after HDR validation fails. Preserve missing Opus intervals in the RTP timeline without synthesizing encoded audio. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Separate verified Main10 format from host-reported colors, qualify absent HEVC/AV1 metadata, and report AV1 HDR10/range conflicts without changing encoded passthrough or acceptance.",
-      "sha256": "0111c7cd3c47894a75f6617ccd416cb4b9e5a3ca6adb4fee5fa0243458e43685"
+      "reason": "Request the canonical 10 ms stereo cadence while preserving surround layout selection and opaque Opus forwarding.",
+      "sha256": "e15a26615db25655544cca40b16adcda956f48daf66e960041f55c7fb92edb74"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1654,8 +1654,8 @@
     },
     {
       "destination": "gateway/tests/MediaFormatsTest.cpp",
-      "sha256": "976c75aec4446e897bf710bec1217abfdef13c51710387d7075ceee2803fac68",
-      "reason": "Assert supported AV1 Main10/Rec.2020 HDR rather than the superseded AV1 HDR rejection. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Preserve byte-level RTP and OBU verification for owned AV1 fragments."
+      "sha256": "daf44fa0e17e52c73c88a80e5961709fa4d04f4c7d92a1212ead554390fe1f15",
+      "reason": "Verify the real stereo capability and SDP policy, along with existing six Opus layout and bit-exact forwarding checks."
     },
     {
       "destination": "gateway/src/media/MediaSender.h",
@@ -1706,6 +1706,11 @@
       "destination": "client/gateway/src/tv-platform.mjs",
       "sha256": "74ad3195239b34150392935fbf6cdb53b4f927c3005bf090dabd5cdf768f97f0",
       "note": "Read the actual LAN interface through Samsung Network or the matching Tizen SystemInfo interface."
+    },
+    {
+      "destination": "gateway/src/media/OpusLayout.h",
+      "reason": "Avoid advertising a 20 ms Opus minimum for forwarded stereo audio.",
+      "sha256": "81d08abb315315e6156559e48f2f8bfbe0ebcd5ee1c6a29d254d216260218f31"
     }
   ],
   "local_files": [

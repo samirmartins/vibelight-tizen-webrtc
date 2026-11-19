@@ -78,6 +78,13 @@ int main() {
             config.coupledStreams=layout.coupled;config.samplesPerFrame=240;
             std::copy_n(layout.windowsMapping.begin(),channels,config.mapping);
             auto* callbacks=bridge.audioCallbacks();
+            require((callbacks->capabilities & CAPABILITY_SUPPORTS_ARBITRARY_AUDIO_DURATION) != 0,
+                    "Audio must preserve negotiated packet durations");
+            require(((callbacks->capabilities & CAPABILITY_SLOW_OPUS_DECODER) != 0) == (channels == 2),
+                    "Stereo must request WASM's 10 ms Opus cadence without changing surround quality");
+            if (channels == 2)
+                require(sdp.find("minptime=20") == std::string::npos,
+                        "Stereo SDP advertises a minimum longer than the requested Opus frames");
             require(callbacks->init(0,&config,&bridge,0)==0, "Sunshine audio layout rejected");
             callbacks->start();char payload[]{1,2,3,4};callbacks->decodeAndPlaySample(payload,4);
             require(sink.packet==std::vector<std::uint8_t>{1,2,3,4}, "Opus payload was transcoded or modified");

@@ -25,7 +25,7 @@ inline OpusLayout opusLayout(const StreamSettings& settings) {
 }
 inline std::string opusFormatParameters(const StreamSettings& settings) {
     if (settings.audioChannels == 2)
-        return "minptime=20;maxaveragebitrate=128000;stereo=1;sprop-stereo=1;useinbandfec=0";
+        return "maxaveragebitrate=128000;stereo=1;sprop-stereo=1;useinbandfec=0";
     const auto layout = opusLayout(settings);
     return "num_streams=" + std::to_string(layout.streams) + ";coupled_streams="
         + std::to_string(layout.coupled) + ";channel_mapping=" + layout.sdpMapping
