@@ -4,6 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const root=path.resolve(__dirname,'..'),evidence=path.join(root,'../local-data/evidence/media-native-2026-11-15');
 const files={'/': ['test/media-native.fixture.html','text/html'],
   '/client/gateway/src/webrtc-media.mjs':['client/gateway/src/webrtc-media.mjs','text/javascript'],
+  '/client/gateway/src/decoder-capabilities.mjs':['client/gateway/src/decoder-capabilities.mjs','text/javascript'],
   '/client/gateway/src/media-negotiation.mjs':['client/gateway/src/media-negotiation.mjs','text/javascript'],
   '/client/gateway/src/preferences.mjs':['client/gateway/src/preferences.mjs','text/javascript']};
 (async()=>{

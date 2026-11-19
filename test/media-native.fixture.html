@@ -3,6 +3,7 @@
 <body><video id="media" autoplay playsinline muted></video><canvas id="source" width="128" height="72"></canvas>
 <script type="module">
 import {WebRtcMedia} from '/client/gateway/src/webrtc-media.mjs';
+import {auditDecoderCapabilities} from '/client/gateway/src/decoder-capabilities.mjs';
 const checks=[];
 const verify=(value,label)=>{if(!value)throw Error(label);checks.push(label);};
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -24,6 +25,7 @@ function samsungOffer(sdp){
   sdp=format.test(sdp)
     ?sdp.replace(format,(_,params)=>'a=fmtp:'+audioPt+' '+params.split(';').filter(part=>!/^stereo=/.test(part.trim())).concat('stereo=1').join(';'))
     :sdp.replace(new RegExp('(a=rtpmap:'+audioPt+' opus/48000/2\\r\\n)','i'),'$1a=fmtp:'+audioPt+' stereo=1\r\n');
+  sdp=sdp.replace(new RegExp('(a=rtpmap:'+audioPt+' opus/48000/2\\r\\n)','i'),'$1a=ptime:10\r\n');
   return sdp;
 }
 (async()=>{
@@ -73,6 +75,33 @@ function samsungOffer(sdp){
     verify(video.videoWidth===128&&video.videoHeight===72,'native_video_decoded');
     verify(video.srcObject?.getAudioTracks().length===1,'native_audio_track');
 
+    // Inspect the actual receivers configured by WebRtcMedia. A property that is
+    // absent on this engine is recorded explicitly; when present, zero must be
+    // the value the application applied.
+    const playout={};
+    for(const receiver of media.peer.getReceivers()){
+      const kind=receiver.track?.kind;
+      const probe={jitterBufferTargetSupported:'jitterBufferTarget' in receiver,
+        playoutDelayHintSupported:'playoutDelayHint' in receiver};
+      if(probe.jitterBufferTargetSupported){
+        probe.jitterBufferTarget=receiver.jitterBufferTarget;
+        verify(receiver.jitterBufferTarget===0,kind+'_jitter_target');
+      }
+      if(probe.playoutDelayHintSupported){
+        probe.playoutDelayHint=receiver.playoutDelayHint;
+        verify(receiver.playoutDelayHint===0,kind+'_playout_hint');
+      }
+      playout[kind]=probe;
+    }
+    verify(playout.video&&playout.audio,'receiver_playout_probe');
+
+    const decoder={};
+    for(const codec of ['h264','hevc','av1']){
+      const audit=await auditDecoderCapabilities({...settings,codec},{navigator});
+      verify(['supported','unsupported','unknown'].includes(audit.status),codec+'_decoder_status');
+      decoder[codec]=audit;
+    }
+
     // Probe the decoded image rather than inferring it from dimensions or SDP.
     const output=document.createElement('canvas');output.width=128;output.height=72;
     const image=output.getContext('2d',{willReadFrequently:true});
@@ -111,6 +140,15 @@ function samsungOffer(sdp){
     verify(validWindows>=22,'sampled_opus_pcm_has_distinct_live_left_and_right_channels');
 
     const before=video.currentTime;await delay(200);verify(video.currentTime>before,'media_time_advances');
+    const inbound={};
+    (await media.peer.getStats()).forEach(row=>{
+      if(row.type!=='inbound-rtp'||row.isRemote)return;
+      const kind=row.kind??row.mediaType;
+      inbound[kind]={jitterBufferDelayMs:row.jitterBufferEmittedCount>0
+        ?1000*row.jitterBufferDelay/row.jitterBufferEmittedCount:null,
+        jitterBufferEmittedCount:row.jitterBufferEmittedCount??null,
+        packetsLost:row.packetsLost??null};
+    });
     await until(()=>received.includes('control')&&received.includes('gamepad'),'CHANNELS_TIMEOUT');
     await until(()=>mediaControl?.readyState==='open','CONTROL_NOT_OPEN');
     verify(gamepad.readyState==='open','gamepad_channel_open');
@@ -123,7 +161,7 @@ function samsungOffer(sdp){
     media.close();
     verify(video.srcObject===null,'video_released');
     verify(stream.getTracks().every(track=>track.readyState==='ended'),'tracks_ended');
-    result={status:'PASS',checks};
+    result={status:'PASS',checks,playout,decoder,inbound};
   }catch(error){
     result={status:'FAIL',code:/^[A-Z0-9_]+$/.test(error.message)?error.message:'MEDIA_NATIVE_FAILED',checks,detail:String(error&&error.stack||error).slice(0,400)};
   }finally{
