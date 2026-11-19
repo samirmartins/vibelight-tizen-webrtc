@@ -5,6 +5,7 @@
 #include "BenchLink.h"
 #include "H264AnnexBReader.h"
 #include "OpusFileReader.h"
+#include "SendTiming.h"
 #include "webrtc/WebRtcMediaSender.h"
 
 #include <nlohmann/json.hpp>
@@ -40,6 +41,8 @@ struct Options {
     bool noPlayoutDelay = false;
     // Bottleneck link shared by audio and video (0 = loopback speed, no link model).
     bench::BenchLink::Config link{0.0};
+    // Send video and audio from two threads, as the Moonlight callbacks do, and time every call.
+    bool splitThreads = false;
 };
 
 Options parse(int argc, char** argv)
@@ -48,6 +51,7 @@ Options parse(int argc, char** argv)
     for (int i = 1; i < argc; ++i) {
         const std::string key = argv[i];
         if (key == "--no-playout-delay") { options.noPlayoutDelay = true; continue; }
+        if (key == "--split-threads") { options.splitThreads = true; continue; }
         if (i + 1 >= argc) throw std::runtime_error("Missing value for " + key);
         if (key == "--video") options.video = argv[i + 1];
         else if (key == "--audio") options.audio = argv[i + 1];
@@ -102,17 +106,28 @@ int main(int argc, char** argv)
         } else if (options.link.lossPercent > 0 || options.link.queueMs > 0) {
             throw std::runtime_error("--link-loss-pct and --link-queue-ms require --link-mbps");
         }
-        auto emitLink = [link, config = options.link] {
-            if (!link) return;
-            const auto stats = link->stats();
-            emit({{"type", "link"}, {"mbps", config.mbps}, {"lossPercent", config.lossPercent},
-                  {"queueLimitMs", config.queueMs}, {"packets", stats.packets}, {"bytes", stats.bytes},
-                  {"dropped", stats.dropped}, {"maxQueueMs", stats.maxQueueMs}});
+        auto videoTiming = std::make_shared<bench::SendTiming>();
+        auto audioTiming = std::make_shared<bench::SendTiming>();
+        auto emitStats = [link, config = options.link, split = options.splitThreads, videoTiming, audioTiming] {
+            if (link) {
+                const auto stats = link->stats();
+                emit({{"type", "link"}, {"mbps", config.mbps}, {"lossPercent", config.lossPercent},
+                      {"queueLimitMs", config.queueMs}, {"packets", stats.packets}, {"bytes", stats.bytes},
+                      {"dropped", stats.dropped}, {"maxQueueMs", stats.maxQueueMs}});
+            }
+            if (split) {
+                const auto describe = [](const bench::SendTiming& timing) {
+                    const auto summary = timing.summary();
+                    return Json{{"calls", summary.count}, {"p50Us", summary.p50Us},
+                                {"p99Us", summary.p99Us}, {"maxUs", summary.maxUs}};
+                };
+                emit({{"type", "send-timing"}, {"video", describe(*videoTiming)}, {"audio", describe(*audioTiming)}});
+            }
         };
         peer->setLocalDescription();
 
         auto quit = std::make_shared<std::atomic<bool>>(false);
-        std::thread([peer, quit, videoRtp = tracks.videoRtp, noPlayoutDelay = options.noPlayoutDelay, emitLink] {
+        std::thread([peer, quit, videoRtp = tracks.videoRtp, noPlayoutDelay = options.noPlayoutDelay, emitStats] {
             std::string line;
             while (std::getline(std::cin, line)) {
                 const auto message = Json::parse(line, nullptr, false);
@@ -126,8 +141,8 @@ int main(int argc, char** argv)
                 } else if (message["type"] == "candidate") {
                     peer->addRemoteCandidate(rtc::Candidate(
                         message["candidate"].get<std::string>(), message["mid"].get<std::string>()));
-                } else if (message["type"] == "link-stats") {
-                    emitLink();
+                } else if (message["type"] == "bench-stats") {
+                    emitStats();
                 } else if (message["type"] == "quit") {
                     break;
                 }
@@ -150,6 +165,50 @@ int main(int argc, char** argv)
         const auto videoBase = tracks.videoRtp->startTimestamp;
         const auto audioBase = tracks.audioRtp->startTimestamp;
         std::chrono::duration<double> audioElapsed{0};
+        if (options.splitThreads && options.jitterMs > 0)
+            throw std::runtime_error("--split-threads cannot be combined with --jitter-ms");
+        if (options.splitThreads) {
+            // Video and audio each run on their own thread against the production sender, like the
+            // Moonlight video and audio callbacks. Only the duration of each call is recorded.
+            std::atomic<std::size_t> videoSent{0}, audioSent{0};
+            // The receiver closing its tracks at the end of the measurement ends a thread, not the process.
+            std::thread videoThread([&] { try {
+                for (std::size_t index = 0;; ++index) {
+                    const auto due = std::chrono::duration<double>(index / 60.0);
+                    if (due >= total) break;
+                    std::this_thread::sleep_until(start + std::chrono::duration_cast<Clock::duration>(due));
+                    const auto& unit = units[index % units.size()];
+                    const auto* begin = reinterpret_cast<const std::byte*>(unit.data());
+                    gateway::VideoAccessUnit copy(begin, begin + unit.size());
+                    const auto before = Clock::now();
+                    sender.sendVideoAccessUnit(gateway::VideoCodec::H264, std::move(copy),
+                        videoBase + static_cast<std::uint32_t>(index * 1500));
+                    videoTiming->add(Clock::now() - before);
+                    videoSent = index + 1;
+                }
+            } catch (const std::exception&) {} });
+            std::thread audioThread([&] { try {
+                std::chrono::duration<double> elapsed{0};
+                std::size_t samples = 0;
+                for (std::size_t index = 0; elapsed < total; ++index) {
+                    std::this_thread::sleep_until(start + std::chrono::duration_cast<Clock::duration>(elapsed));
+                    const auto slot = index % packets.size();
+                    const auto before = Clock::now();
+                    sender.sendOpusPacket(packets[slot], audioBase + static_cast<std::uint32_t>(samples));
+                    audioTiming->add(Clock::now() - before);
+                    elapsed += audio.packetDuration(slot);
+                    samples += audio.packetSampleCounts()[slot];
+                    audioSent = index + 1;
+                }
+            } catch (const std::exception&) {} });
+            videoThread.join();
+            audioThread.join();
+            emit({{"type", "done"}, {"videoFrames", videoSent.load()}, {"audioPackets", audioSent.load()}});
+            for (int i = 0; i < 3000 && !quit->load(); ++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            peer->close();
+            return 0;
+        }
         std::mt19937 random(12345);
         std::uniform_real_distribution<double> late(0.0, options.jitterMs);
         auto lastVideoSend = start;

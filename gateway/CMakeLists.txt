@@ -199,7 +199,11 @@ if(VIBELIGHT_RTC_LOOPBACK_TEST)
     target_include_directories(BenchLinkTest PRIVATE tests)
     target_link_libraries(BenchLinkTest PRIVATE vg_loopback_media)
     add_test(NAME BenchLink COMMAND BenchLinkTest)
-    set_tests_properties(WebRtcMediaSender WebRtcMediaTracks WebRtcTransportSend BenchLink PROPERTIES TIMEOUT 30)
+    add_executable(SendTimingTest tests/SendTimingTest.cpp)
+    target_include_directories(SendTimingTest PRIVATE tests)
+    target_link_libraries(SendTimingTest PRIVATE vg_core)
+    add_test(NAME SendTiming COMMAND SendTimingTest)
+    set_tests_properties(WebRtcMediaSender WebRtcMediaTracks WebRtcTransportSend BenchLink SendTiming PROPERTIES TIMEOUT 30)
     # Manual loopback bench (test/playout-bench-browser.cjs); not a CTest case.
     add_executable(PlayoutBenchSender tests/PlayoutBenchSender.cpp
         src/H264AnnexBReader.cpp src/OpusFileReader.cpp)

@@ -2277,7 +2277,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "ea8000ed4662cd616329c768a23c335a3440b34c8501b29dac1108c0884f3b04",
+      "sha256": "01bc51d7dd26a04cfb489e34d9f4063fceb3592b2ebf12ee7af00a3f27b923cc",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references Register opt-in native tests using the actual pinned RTC transports."
     },
     {
@@ -2358,7 +2358,7 @@
     {
       "destination": "gateway/tests/PlayoutBenchSender.cpp",
       "note": "Loopback bench sender: production tracks and WebRtcMediaSender with paced H.264/Opus, optional seeded video send jitter and a no-playout-delay control; applies the negotiated playout-delay like the gateway; not a CTest case.",
-      "sha256": "aecade19abd7b6afaf772507a462ad0b063dc7ba0231cff81c745b4309e7f218"
+      "sha256": "a4a880a6703b6b27183a7370c9f9088152b79269d0efd34063e7150f0bd276ed"
     },
     {
       "destination": "gateway/tests/WebRtcMediaTracksTest.cpp",
