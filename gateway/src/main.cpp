@@ -28,6 +28,8 @@
 #include "moonlight/control/MoonlightSession.h"
 #include "moonlight/control/SunshineHttpClient.h"
 #include "moonlight/input/MoonlightInputBridge.h"
+#include "platform/StreamingProcessPolicy.h"
+#include "platform/WindowsProcessPolicy.h"
 #include "session/StreamSettings.h"
 #include "webrtc/SamsungSdp.h"
 #include "webrtc/WebRtcMediaSender.h"
@@ -844,6 +846,9 @@ private:
             return;
         }
 
+        // For the whole Moonlight session, keep the gateway out of Windows background
+        // power/timer throttling and above ordinary game priority; restored on exit.
+        const auto processPolicy = streamingPolicy_.acquire();
         sendSessionStatus(session, "connecting-sunshine");
         auto options = configuredMoonlightOptions();
         options.applicationId = session->applicationId;
@@ -2215,6 +2220,9 @@ private:
     std::atomic<bool> pairingCancel_{false};
     gateway::managementipc::Result pairingResult_{false, "not-started", "No pairing operation is active"};
     std::atomic<std::uint64_t> nextSessionId_ = 1;
+    gateway::platform::WindowsProcessPolicyApi processPolicyApi_;
+    gateway::platform::StreamingProcessPolicy streamingPolicy_{
+        processPolicyApi_, [this](const std::string& message) { log(message); }};
     rtc::WebSocketServer server_;
 
 };

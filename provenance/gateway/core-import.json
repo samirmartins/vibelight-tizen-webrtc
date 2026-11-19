@@ -1504,8 +1504,8 @@
     },
     {
       "destination": "gateway/src/main.cpp",
-      "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared WebRTC track factory; no diagnostic-only profile logging.",
-      "sha256": "4d334c4117d4af31f50685e2eabaaad842aeb65623fe23597401b632a067427a"
+      "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared factory; keep the process out of Windows background throttling during a Moonlight session; no diagnostic-only profile logging.",
+      "sha256": "df953d48e7c3ff41a66e1b1862b32dc277079627536610889375785232acc9fa"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -2277,7 +2277,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "ea91aa852878c093fb662e4eb9968aaecd73c45eebec7c77d1d25c1353666589",
+      "sha256": "dd22ac33d06a7c80dbd30a0cee59a86b648a6a53742d249d6accd5ec189fafa5",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references Register opt-in native tests using the actual pinned RTC transports."
     },
     {
@@ -2364,6 +2364,31 @@
       "destination": "gateway/tests/WebRtcMediaTracksTest.cpp",
       "note": "Check the production SDP, SSRC/payload identity, per-track stream ids and HDR color-space offer produced by the shared track factory.",
       "sha256": "dcfaeb2e673da42e780518b11ba3beba8608268ea6393cb5a41d97dd3450bc20"
+    },
+    {
+      "destination": "gateway/src/platform/StreamingProcessPolicy.h",
+      "note": "Injectable streaming process policy (priority, power/timer throttling opt-out, 1 ms timer) with reference-counted restore; prior art Sunshine streaming_will_start/stop.",
+      "sha256": "52d1b94b0a7320c2002d93e3ab8367ab85837c88874b04042ffa770abea0fa34"
+    },
+    {
+      "destination": "gateway/src/platform/StreamingProcessPolicy.cpp",
+      "note": "Streaming process policy implementation.",
+      "sha256": "a41d1a97f7fa33dfbecda11a264bc42f73d630687ec5f9560fc1d1d3c0e4b176"
+    },
+    {
+      "destination": "gateway/tests/StreamingProcessPolicyTest.cpp",
+      "note": "Check the streaming process policy against an injected OS surface: apply, restore, overlap, never lower, independent best-effort changes, throttling masks.",
+      "sha256": "ffa719a382cda029c4481391d36657739af656eaeb9b6b3bf125963a4786308a"
+    },
+    {
+      "destination": "gateway/src/platform/WindowsProcessPolicy.h",
+      "note": "Windows operating-system surface for the streaming process policy.",
+      "sha256": "49cbb0f62f994708ecaabfd5a6a16baa648a168808004fd54ef24b36a5eec46d"
+    },
+    {
+      "destination": "gateway/src/platform/WindowsProcessPolicy.cpp",
+      "note": "Windows priority class, power/timer throttling opt-out and 1 ms timer for the streaming process policy.",
+      "sha256": "bb7b8ec3edf06ce77dd5c98543163d7e38fd4405cdab337e00fbe85f87a76f10"
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"
