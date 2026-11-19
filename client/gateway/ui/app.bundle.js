@@ -279,6 +279,10 @@
           onGuide: () => {
             if (!modalOpen() && !quickHelp.isOpen()) guide.openGuide();
           },
+          onInput: (detail) => {
+            var _a2;
+            return (_a2 = scope.dispatchEvent) == null ? void 0 : _a2.call(scope, new CustomEvent("gamepadinputchanged", { detail }));
+          },
           onBack: () => dispatchMenuKey(document2, scope, "back"),
           onAccept: () => dispatchMenuKey(document2, scope, "accept"),
           onDirection: (direction, index, repeat) => dispatchMenuKey(document2, scope, direction, repeat),
@@ -1793,8 +1797,10 @@
           target.addEventListener(type, handler, capture);
           this.listeners.push(() => target.removeEventListener(type, handler, capture));
         }
+        // Every menu screen (PCs, library, settings, dialogs), never gameplay. The settings-only
+        // Navigation state is not consulted: the PC list and the library navigate without it.
         menuAvailable() {
-          return this.active && this.enabled && !this.scope.isInGame && !this.document.hidden && (typeof this.scope.Navigation === "undefined" || typeof this.scope.Navigation.isRunning !== "function" || this.scope.Navigation.isRunning());
+          return this.active && this.enabled && !this.scope.isInGame && !this.document.hidden;
         }
         ensureContext() {
           var _a;
@@ -9589,10 +9595,11 @@ Fingerprint: ${entry.fingerprint}`;
           onFilter = NOOP,
           onPage = NOOP,
           onPress = NOOP,
+          onInput = NOOP,
           active = () => true,
           interval = 16
         } = {}) {
-          Object.assign(this, { pads, clock, now, context, onStart, onBack, onAccept, onDirection, onGuide, onFilter, onPage, onPress, active, interval });
+          Object.assign(this, { pads, clock, now, context, onStart, onBack, onAccept, onDirection, onGuide, onFilter, onPage, onPress, onInput, active, interval });
           this.timer = null;
           this.states = /* @__PURE__ */ new Map();
           this.owner = null;
@@ -9623,7 +9630,7 @@ Fingerprint: ${entry.fingerprint}`;
           return true;
         }
         poll() {
-          var _a, _b, _c, _d, _e, _f;
+          var _a, _b, _c, _d, _e, _f, _g;
           if (!this.active()) {
             this.states.clear();
             this.owner = null;
@@ -9648,7 +9655,7 @@ Fingerprint: ${entry.fingerprint}`;
             seen.add(pad.index);
             const identity = String((_b = pad.id) != null ? _b : "") + ":" + String((_c = pad.mapping) != null ? _c : "");
             let state = this.states.get(pad.index), newPad = !state || state.identity !== identity;
-            if (newPad) state = { identity, buttons: Array.from({ length: 17 }, () => ({ pressed: false, releasedAt: -Infinity })), x: 0, y: 0, direction: null, right: 0, next: Infinity };
+            if (newPad) state = { identity, buttons: Array.from({ length: 17 }, () => ({ pressed: false, releasedAt: -Infinity })), x: 0, y: 0, direction: null, right: 0, next: Infinity, pushed: [false, false, false, false] };
             const fresh = [];
             for (let index = 0; index < 17; index++) {
               const pressed = buttonDown(pad, index), before = state.buttons[index];
@@ -9667,6 +9674,15 @@ Fingerprint: ${entry.fingerprint}`;
               state.next = Infinity;
               continue;
             }
+            const changes = fresh.map((index) => ({ type: "button", index, pressed: true }));
+            for (let index = 0; index < 4; index++) {
+              const value = Number((_g = pad.axes) == null ? void 0 : _g[index]), magnitude = Number.isFinite(value) ? Math.abs(value) : 0;
+              if (magnitude >= 0.6 && !state.pushed[index]) {
+                state.pushed[index] = true;
+                changes.push({ type: "axis", index, value });
+              } else if (magnitude < 0.35) state.pushed[index] = false;
+            }
+            if (changes.length && emit(() => this.onInput({ changes, padIndex: pad.index }))) break;
             const action = fresh.includes(1) ? () => this.onBack(pad.index) : fresh.includes(0) ? () => this.onAccept(pad.index) : [2, 3, 8].some((index) => fresh.includes(index)) ? () => this.onPress(pad.index) : null;
             if (action) {
               this.owner = null;

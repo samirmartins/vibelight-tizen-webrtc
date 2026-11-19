@@ -25,8 +25,8 @@ export class MenuGamepad {
   constructor({pads=()=>globalThis.navigator?.getGamepads?.()??[],clock=globalThis,
     now=()=>globalThis.performance?.now?.()??Date.now(),context=()=>null,
     onStart=NOOP,onBack=NOOP,onAccept=NOOP,onDirection=NOOP,onGuide=NOOP,
-    onFilter=NOOP,onPage=NOOP,onPress=NOOP,active=()=>true,interval=16}={}){
-    Object.assign(this,{pads,clock,now,context,onStart,onBack,onAccept,onDirection,onGuide,onFilter,onPage,onPress,active,interval});
+    onFilter=NOOP,onPage=NOOP,onPress=NOOP,onInput=NOOP,active=()=>true,interval=16}={}){
+    Object.assign(this,{pads,clock,now,context,onStart,onBack,onAccept,onDirection,onGuide,onFilter,onPage,onPress,onInput,active,interval});
     this.timer=null;this.states=new Map();this.owner=null;this.epoch=0;this.started=false;this.suspended=false;this.lastContext=null;
   }
   start(){
@@ -51,7 +51,7 @@ export class MenuGamepad {
       if(!pad?.connected)continue;seen.add(pad.index);
       const identity=String(pad.id??'')+':'+String(pad.mapping??'');
       let state=this.states.get(pad.index),newPad=!state||state.identity!==identity;
-      if(newPad)state={identity,buttons:Array.from({length:17},()=>({pressed:false,releasedAt:-Infinity})),x:0,y:0,direction:null,right:0,next:Infinity};
+      if(newPad)state={identity,buttons:Array.from({length:17},()=>({pressed:false,releasedAt:-Infinity})),x:0,y:0,direction:null,right:0,next:Infinity,pushed:[false,false,false,false]};
       const fresh=[];
       for(let index=0;index<17;index++){
         const pressed=buttonDown(pad,index),before=state.buttons[index];
@@ -64,6 +64,14 @@ export class MenuGamepad {
       const right=axis(pad.axes?.[2],state.right),rightEdge=right!==0&&right!==state.right;
       state.direction=next;state.right=right;this.states.set(pad.index,state);
       if(seed||newPad&&this.polled){state.next=Infinity;continue;}
+      // Same event the WASM gamepad module sends (button edges, stick crossings): interface sounds listen to it.
+      const changes=fresh.map(index=>({type:'button',index,pressed:true}));
+      for(let index=0;index<4;index++){
+        const value=Number(pad.axes?.[index]),magnitude=Number.isFinite(value)?Math.abs(value):0;
+        if(magnitude>=0.6&&!state.pushed[index]){state.pushed[index]=true;changes.push({type:'axis',index,value});}
+        else if(magnitude<0.35)state.pushed[index]=false;
+      }
+      if(changes.length&&emit(()=>this.onInput({changes,padIndex:pad.index})))break;
       const action=fresh.includes(1)?()=>this.onBack(pad.index):fresh.includes(0)?()=>this.onAccept(pad.index):
         [2,3,8].some(index=>fresh.includes(index))?()=>this.onPress(pad.index):null;
       if(action){

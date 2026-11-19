@@ -124,6 +124,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
       (nav.navigation.isRunning()?nav.navigation.current():headerFocus?'header':library.isOpen()?'library:'+library.zone:hosts.menu()?.id??'hosts'),
     onStart:index=>{if(quickHelp.isOpen())quickHelp.close();else if(!modalOpen())quickHelp.open(index);},
     onGuide:()=>{if(!modalOpen()&&!quickHelp.isOpen())guide.openGuide();},
+    onInput:detail=>scope.dispatchEvent?.(new CustomEvent('gamepadinputchanged',{detail})),
     onBack:()=>dispatchMenuKey(document,scope,'back'),onAccept:()=>dispatchMenuKey(document,scope,'accept'),
     onDirection:(direction,index,repeat)=>dispatchMenuKey(document,scope,direction,repeat),
     onFilter:delta=>{if(libraryAvailable())library.filterStep(delta);},

@@ -44,6 +44,18 @@ function check(name,value){checks.push({name,value});}
     press();await wait(20);
     assert(tones===1,'disabled sounds stay silent');
     check('toggle','on/off/in-game');
+    // A controller on the PC/library screens (settings navigation not running) is heard too.
+    byId('interfaceSoundsSwitch').checked=true;
+    byId('interfaceSoundsSwitch').dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(shell.sounds.isEnabled()===true,'sounds re-enabled for the controller check');
+    let held=false;
+    Object.defineProperty(w.navigator,'getGamepads',{configurable:true,value:()=>[{index:0,connected:true,id:'pad',mapping:'standard',
+      axes:[0,0,0,0],buttons:Array.from({length:17},(_,i)=>({pressed:held&&i===0,value:held&&i===0?1:0}))}]});
+    await wait(120);const before=tones;held=true;
+    for(let attempt=0;attempt<40&&tones===before;attempt++)await wait(20);
+    assert(tones>before,'controller A on a menu screen plays a tone');
+    held=false;await wait(120);
+    check('controller','menu A plays');
 
     shell.sounds.stop();
     assert(closed===1,'stopping closes the audio context');

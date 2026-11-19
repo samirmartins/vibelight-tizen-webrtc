@@ -20,9 +20,10 @@ export class InterfaceSounds {
     if(!target?.addEventListener)return;
     target.addEventListener(type,handler,capture);this.listeners.push(()=>target.removeEventListener(type,handler,capture));
   }
+  // Every menu screen (PCs, library, settings, dialogs), never gameplay. The settings-only
+  // Navigation state is not consulted: the PC list and the library navigate without it.
   menuAvailable(){
-    return this.active&&this.enabled&&!this.scope.isInGame&&!this.document.hidden&&
-      (typeof this.scope.Navigation==='undefined'||typeof this.scope.Navigation.isRunning!=='function'||this.scope.Navigation.isRunning());
+    return this.active&&this.enabled&&!this.scope.isInGame&&!this.document.hidden;
   }
   ensureContext(){
     if(this.context)return this.context;

@@ -90,3 +90,33 @@ test('an unchanged held direction from another pad cannot steal the owner',()=>{
   f.gamepad.pads=()=>[f.pad,other];f.tick();f.pad.axes[0]=.8;f.tick();other.axes[1]=.8;f.tick();
   assert.equal(f.events.at(-1)[2],1);f.tick(350);assert.equal(f.events.at(-1)[2],1);f.gamepad.stop();
 });
+
+// The WASM gamepad module announces every button and axis change as `gamepadinputchanged`;
+// interface sounds listen to it. The menu poller must publish the same event shape.
+test('menu input is published with the WASM gamepadinputchanged detail',()=>{
+  const clock=new Clock();const seen=[];
+  let current=pad([]);
+  const gamepad=new MenuGamepad({pads:()=>[current],clock,now:()=>clock.now,onInput:detail=>seen.push(detail)});
+  gamepad.start();
+  current=pad([0]);clock.tick();
+  assert.deepEqual(seen.at(-1),{changes:[{type:'button',index:0,pressed:true}],padIndex:0},'A is button 0');
+  current=pad([]);clock.tick();
+  current=pad([1]);clock.tick();
+  assert.deepEqual(seen.at(-1),{changes:[{type:'button',index:1,pressed:true}],padIndex:0},'B is button 1');
+  current=pad([]);clock.tick();
+  current=pad([15]);clock.tick();
+  assert.deepEqual(seen.at(-1),{changes:[{type:'button',index:15,pressed:true}],padIndex:0},'D-pad right is a button change');
+  const count=seen.length;
+  clock.tick(400);clock.tick(100);
+  assert.equal(seen.length,count,'a held direction repeats navigation, not the event');
+});
+test('a stick push publishes one axis change per crossing',()=>{
+  const clock=new Clock();const seen=[];
+  let current={...pad([]),axes:[0,0,0,0]};
+  const gamepad=new MenuGamepad({pads:()=>[current],clock,now:()=>clock.now,onInput:detail=>seen.push(detail)});
+  gamepad.start();
+  current={...pad([]),axes:[0,0.9,0,0]};clock.tick();
+  assert.deepEqual(seen.at(-1),{changes:[{type:'axis',index:1,value:0.9}],padIndex:0});
+  const count=seen.length;clock.tick();clock.tick();
+  assert.equal(seen.length,count,'holding the stick does not republish');
+});

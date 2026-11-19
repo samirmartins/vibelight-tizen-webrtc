@@ -1896,7 +1896,7 @@
     },
     {
       "destination": "client/gateway/ui/menu-gamepad.mjs",
-      "sha256": "3cc57f8595c8072d8db6bf5f923eb8cf0f85d06cdb09554c1ab229e880b44a06",
+      "sha256": "2edf48f2f0756abea6c4ada4a4dc8cb615f905670b4f8b478d29da4ea06bee14",
       "note": "Menu gamepad navigation adapted from LibraryNavigation: 16 ms cadence, physical edges, 350/100 ms repeats, stick hysteresis, context suppression and gameplay gating.",
       "reference_source": "wasm/platform/gamepad.js"
     },
@@ -2092,7 +2092,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "3c2d32ed6c93069fc560dea3faefce2cd8e8adc495eb071934dcffec8b14b256"
+      "sha256": "13740b72dd483a551c80e04888fc378c7734a76d7c990cdbbe66c3c3826a3f7d"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",
