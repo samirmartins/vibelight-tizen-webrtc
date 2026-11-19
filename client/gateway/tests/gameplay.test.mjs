@@ -95,6 +95,12 @@ test('analog snapshots are sequenced, preserve axes and heartbeat repairs a lost
   assert.equal(snapshots().at(-1).leftStickY,0);assert.equal(snapshots().length,initial+3);
   assert.deepEqual(snapshots().map(m=>m.seq),[1,2,3,4]);f.input.stop();
 });
+test('input suppression sends neutral analog state on the low-latency channel',()=>{
+  const f=setup();f.ack(f.pads[0]);f.input.suppress(true);
+  const neutral=f.analog.sent.filter(m=>m.type==='gamepad-state').at(-1);
+  assert.ok(neutral);assert.equal(neutral.buttons,0);assert.equal(neutral.leftStickX,0);
+  assert.equal(neutral.leftStickY,0);f.input.stop();
+});
 test('same-slot controller replacement gets a new identity and old messages cannot rumble it',()=>{
   const f=setup({rumble:true,mouseByStart:false});const first=f.ack(f.pads[0]);f.clock.frame();
   const effects=[];f.pads[0]=pad();f.pads[0].id='Synthetic Xbox';f.pads[0].vibrationActuator={playEffect:(...args)=>effects.push(args),reset(){}};

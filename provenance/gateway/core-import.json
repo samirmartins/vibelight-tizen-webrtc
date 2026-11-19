@@ -1424,8 +1424,8 @@
     },
     {
       "destination": "client/gateway/src/gameplay-input.mjs",
-      "reason": "Mirror reliable button edges onto the unordered gamepad channel; keep the control-channel copy as fallback and share the sequence.",
-      "sha256": "5f8c26bd82602f30d867b3fb0a57b9601607a6d5e2bb2fc8271befce2050367f"
+      "reason": "Mirror reliable button edges on the unordered gamepad channel; send neutral analog state on the low-latency channel while keeping the control fallback.",
+      "sha256": "4f0e7f7e9217fadfbfa5fff36fedcf952dbb4e7c57651b325b46a3d77b11a3de"
     },
     {
       "destination": "client/gateway/src/gateway-client.mjs",
@@ -1479,8 +1479,8 @@
     },
     {
       "destination": "client/gateway/tests/gameplay.test.mjs",
-      "reason": "Cover mirrored button edges, sequence equality and congested-control fallback.",
-      "sha256": "bb4791fbafe40053c873bd8a8ddb8c0a083c9adf9fff09867a7e4a2cff582e72"
+      "reason": "Cover mirrored button edges, congested-control fallback and neutral analog state.",
+      "sha256": "0b39931fc090cd4bb6a7ccba3ab15a34f0cd2cc1309ce95873a15a8acb42fb2e"
     },
     {
       "destination": "client/gateway/tests/native-websocket.test.mjs",

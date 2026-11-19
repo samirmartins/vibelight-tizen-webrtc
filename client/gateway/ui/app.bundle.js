@@ -5517,6 +5517,12 @@ Fingerprint: ${entry.fingerprint}`;
           }
           if (!sent) throw new Error("Controller channel is not ready");
         }
+        sendState(message) {
+          if (this.suppressed) return;
+          const channel = this.channels.get("gamepad");
+          if ((channel == null ? void 0 : channel.readyState) !== "open" || channel.bufferedAmount > 65536) throw new Error("Controller channel is not ready");
+          channel.send(JSON.stringify({ v: 2, ...message }));
+        }
         releaseHeld() {
           var _a, _b;
           try {
@@ -5527,7 +5533,7 @@ Fingerprint: ${entry.fingerprint}`;
             if (!state.ready) continue;
             try {
               this.sendButtons({ type: "gamepad-buttons", controllerId: state.id, seq: ++state.buttonSeq, buttons: 0, startHeld: false });
-              this.send({
+              this.sendState({
                 type: "gamepad-state",
                 controllerId: state.id,
                 seq: ++state.seq,

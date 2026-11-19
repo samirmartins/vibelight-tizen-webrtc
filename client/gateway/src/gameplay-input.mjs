@@ -46,13 +46,19 @@ export class GameplayInput {
     }
     if(!sent)throw new Error('Controller channel is not ready');
   }
+  sendState(message){
+    if(this.suppressed)return;
+    const channel=this.channels.get('gamepad');
+    if(channel?.readyState!=='open'||channel.bufferedAmount>65536)throw new Error('Controller channel is not ready');
+    channel.send(JSON.stringify({v:2,...message}));
+  }
   releaseHeld(){
     try{this.pointer?.release?.();}catch(_){/* Teardown releases the rest. */}
     for(const state of this.pads.values()){
       if(!state.ready)continue;
       try{
         this.sendButtons({type:'gamepad-buttons',controllerId:state.id,seq:++state.buttonSeq,buttons:0,startHeld:false});
-        this.send({type:'gamepad-state',controllerId:state.id,seq:++state.seq,timestampMs:this.now(),buttons:0,startHeld:false,
+        this.sendState({type:'gamepad-state',controllerId:state.id,seq:++state.seq,timestampMs:this.now(),buttons:0,startHeld:false,
           leftTrigger:0,rightTrigger:0,leftStickX:0,leftStickY:0,rightStickX:0,rightStickY:0});
       }catch(_){/* The gateway also neutralises a closed transport. */}
       state.last=null;
