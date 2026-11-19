@@ -31,6 +31,11 @@ struct MoonlightVideoDiagnostics {
     std::optional<int> bitDepthLuma;
     std::optional<int> bitDepthChroma;
     std::optional<int> chromaFormatIdc;
+    // Diagnostic-only observations. They are populated only when the bridge has
+    // a logger (the gateway's opt-in diagnostics path); absent means unavailable.
+    std::optional<std::uint16_t> hostProcessingLatencyTenthMs;
+    std::optional<std::uint64_t> assemblyDurationUs;
+    std::optional<std::uint64_t> forwardingDurationUs;
 };
 
 class MoonlightMediaBridge {

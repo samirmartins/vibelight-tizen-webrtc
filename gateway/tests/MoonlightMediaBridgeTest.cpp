@@ -222,6 +222,7 @@ int main()
         idrUnit.receiveTimeUs = 1000;
         idrUnit.enqueueTimeUs = 2000;
         idrUnit.presentationTimeUs = 3000;
+        idrUnit.frameHostProcessingLatency = 37;
         idrUnit.rtpTimestamp = 123456;
         idrUnit.fullLength = static_cast<int>(sps.size() + pps.size() + idr.size());
         idrUnit.bufferList = &spsEntry;
@@ -250,7 +251,10 @@ int main()
                     && idrDiagnostics->frameType == FRAME_TYPE_IDR
                     && idrDiagnostics->presentationTimeUs == 3000
                     && idrDiagnostics->receiveTimeUs == 1000
-                    && idrDiagnostics->enqueueTimeUs == 2000,
+                    && idrDiagnostics->enqueueTimeUs == 2000
+                    && idrDiagnostics->hostProcessingLatencyTenthMs == 37
+                    && idrDiagnostics->assemblyDurationUs == 1000
+                    && idrDiagnostics->forwardingDurationUs.has_value(),
                 "IDR diagnostics were not preserved");
 
         std::array<char, 7> pframe = {0, 0, 0, 1, 0x41, 0x05, 0x06};
@@ -278,6 +282,8 @@ int main()
                 "Moonlight IDR after keyframe request was not accepted");
 
         auto* audioCallbacks = bridge.audioCallbacks();
+        require((audioCallbacks->capabilities & CAPABILITY_SLOW_OPUS_DECODER) != 0,
+                "Stereo stream did not request 10 ms Opus packetization");
         OPUS_MULTISTREAM_CONFIGURATION unsupportedAudio{};
         unsupportedAudio.sampleRate = 48000;
         unsupportedAudio.channelCount = 6;

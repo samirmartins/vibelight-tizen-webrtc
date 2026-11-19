@@ -1509,8 +1509,8 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
-      "reason": "Request the canonical 10 ms stereo cadence while preserving surround layout selection and opaque Opus forwarding.",
-      "sha256": "f2691935650b7b15ba7ff04ae61a60baf2d5d06ac4f09064a478360a2433d966"
+      "reason": "Capture opt-in host processing, assembly and forwarding durations in video diagnostics; no work when diagnostics are off.",
+      "sha256": "4f16dc322d4c8fefd74da17057adda55166dd0446d28b96111ad72acac36481e"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1584,8 +1584,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
-      "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF. Verify audio loss timing, unchanged payloads and lifecycle with diagnostics on/off for stereo and surround. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Require HEVC to qualify encoded colors as unverified rather than trusting host flags.",
-      "sha256": "93c2666730f38b8908c795fb96a107f52d00ec8b84895691458da55afaef7806"
+      "reason": "Verify host/assembly/forwarding diagnostics and the stereo 10 ms capability.",
+      "sha256": "ef362c3f9f4b0197d1aaf3d587432e0b9acedbc45aec7fc2a6c4cc6a2170bb21"
     },
     {
       "destination": "gateway/vcpkg.json",
@@ -1674,8 +1674,8 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
-      "sha256": "48c0f72da9f2b5b79ac139d9d8e15d7ad00a209df6e9ba2f8ae60e30ed657bbd",
-      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Store the initial video-thread color verification result without gameplay diagnostics collection."
+      "sha256": "dbcb31d777fa8e711110fe84c050084d801aca3a041a29223ca6a55dd9f4edfc",
+      "reason": "Expose optional opt-in host processing, assembly and forwarding durations in video diagnostics."
     },
     {
       "destination": "gateway/tests/DiagnosticsOffTest.cpp",

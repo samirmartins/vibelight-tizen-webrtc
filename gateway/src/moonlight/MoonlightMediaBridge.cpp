@@ -374,7 +374,16 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
 
     if (hdrValidationFailed_.load(std::memory_order_acquire)) return DR_OK;
     const auto frameBytes = flattened->size();
-    sender_.sendVideoAccessUnit(settings_.codec, std::move(*flattened), decodeUnit->rtpTimestamp);
+    std::optional<std::uint64_t> forwardingDurationUs;
+    if (logger_) {
+        const auto forwardingStart = std::chrono::steady_clock::now();
+        sender_.sendVideoAccessUnit(settings_.codec, std::move(*flattened), decodeUnit->rtpTimestamp);
+        forwardingDurationUs = static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - forwardingStart).count());
+    } else {
+        sender_.sendVideoAccessUnit(settings_.codec, std::move(*flattened), decodeUnit->rtpTimestamp);
+    }
 
     if (decodeUnit->frameType == FRAME_TYPE_IDR
         && waitingForMoonlightIdr_.exchange(false, std::memory_order_acq_rel)) {
@@ -387,6 +396,7 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
             + frameBytes;
         const auto now = std::chrono::steady_clock::now();
         bool report = false;
+        std::optional<MoonlightVideoDiagnostics> reportFrame;
         {
             const std::lock_guard lock(diagnosticsMutex_);
             lastVideoFrame_ = MoonlightVideoDiagnostics{
@@ -409,17 +419,36 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
                 chromaFormatIdc_.load(std::memory_order_acquire) >= 0
                     ? std::optional<int>(chromaFormatIdc_.load(std::memory_order_acquire))
                     : std::nullopt,
+                decodeUnit->frameHostProcessingLatency != 0
+                    ? std::optional<std::uint16_t>(decodeUnit->frameHostProcessingLatency)
+                    : std::nullopt,
+                decodeUnit->enqueueTimeUs >= decodeUnit->receiveTimeUs
+                    ? std::optional<std::uint64_t>(
+                          decodeUnit->enqueueTimeUs - decodeUnit->receiveTimeUs)
+                    : std::nullopt,
+                forwardingDurationUs,
             };
             if (now >= nextVideoLog_) {
                 nextVideoLog_ = now + std::chrono::seconds(1);
                 report = true;
+                reportFrame = lastVideoFrame_;
             }
         }
 
-        if (report) {
+        if (report && reportFrame) {
             std::ostringstream message;
             message << "Moonlight video: " << frames << " frames, " << bytes
                     << " bytes, last RTP=" << decodeUnit->rtpTimestamp;
+            if (reportFrame->hostProcessingLatencyTenthMs) {
+                message << ", host processing="
+                        << (*reportFrame->hostProcessingLatencyTenthMs / 10.0) << " ms";
+            }
+            if (reportFrame->assemblyDurationUs) {
+                message << ", assembly=" << *reportFrame->assemblyDurationUs << " us";
+            }
+            if (reportFrame->forwardingDurationUs) {
+                message << ", forwarding=" << *reportFrame->forwardingDurationUs << " us";
+            }
             log(message.str());
         }
     }
