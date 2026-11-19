@@ -32,19 +32,15 @@ export class StatisticsView {
     const live=snapshot?.live??{};
     const groups=snapshot?.groups;
     const value=(group,key)=>groups?.[group]?.[key]?.value;
-    const decoderStatus=value('Decoder','status');
-    const decoderPower=value('Decoder','powerEfficient');
-    const decoderDetail=decoderStatus?`${decoderStatus}${decoderPower===true?' · hardware':decoderPower===false?' · software':''}`:'not audited';
     const rows=[
       ['Transmission',`${config} · ${fmt(bitrateKbps/1000)}/${fmt(live.bitrateMbps)} Mbps cfg/rx`],
       ['FPS',`Rx/Decode/Browser ${[live.receivedFps,live.decodedFps,live.presentedFps].map(n=>fmt(n)).join('/')}`],
-      ['Smoothness',`source ${fmt(value('HostRtp','mean'))} ms · browser p95/max ${fmt(value('Composition','worstWindowP95'))}/${fmt(value('Composition','max'))} ms · late ${fmt(value('Composition','latePercent'),1)}%`],
+      ['Smoothness',`Browser worst p95/max ${fmt(value('Composition','worstWindowP95'))}/${fmt(value('Composition','max'))} ms`],
       ['Network',`RTT ${fmt(live.rttMs)} ms · video packet loss ${fmt(live.lossPercent,2)}%`],
       ['Frames',`browser drops ${fmt(value('Video','droppedFrames'),0)} · encoded mean ${fmt(value('EncodedFrames','mean'))} KiB`],
       ['PC',`processing mean/max --/-- ms · gateway RTP interval ${fmt(value('HostRtp','mean'))} ms`],
       ['TV work',`decode ${fmt(live.decodeMs,2)} ms · video buffer ${fmt(live.videoBufferMs)} ms`],
-      ['Decoder',decoderDetail],
-      ['Audio',`buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent,2)}% · sync est. ${fmt(live.estimatedPlayoutOffsetMs)} ms`],
+      ['Audio',`buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent,2)}%`],
       ['Events',`freezes ${fmt(value('Video','freezes'),0)} · missed compositor callbacks ${fmt(value('Composition','missedCallbacks'),0)}`],
     ];
     const text=rows.map(([label,detail])=>tr(label)+': '+tr(detail)).join('\n')+
@@ -66,8 +62,7 @@ export class GameDiagnostics {
     this.finish();
     this.startedAt=this.clock.now?.()??Date.now();
     this.sampler=this.samplerFactory?.()??new WebRtcDiagnosticsSampler({
-      getStats,getPeer,video,clock:this.clock,fps:settings?.fps??60,
-      decoderSettings:settings??null,navigator:this.scope.navigator});
+      getStats,getPeer,video,clock:this.clock,fps:settings?.fps??60});
     this.sampler.onSample=()=>{
       if(this.isVisible()&&this.isRecording())this.view.render(this.sampler.snapshot());
     };

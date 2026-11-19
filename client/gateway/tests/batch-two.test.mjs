@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DiagnosticsStore,DiagnosticsSession} from '../src/diagnostics-store.mjs';
 import {GameDiagnostics} from '../ui/statistics-view.mjs';
-import {StatisticsView} from '../ui/statistics-view.mjs';
 import {StatisticsHistory} from '../ui/statistics-history.mjs';
 import {StreamOverlay} from '../src/stream-overlay.mjs';
 import {StreamMenu} from '../ui/stream-menu.mjs';
@@ -107,29 +106,6 @@ test('statistics label distinguishes OFF, visible and hidden-recording without a
   f.game.beforeRecovery();f.game.afterRecovery();assert.equal(f.menu.statsLabel(),'Statistics: hidden · recording');assert.equal(f.timers.size,0);
   assert.equal(f.game.finish().saved,true);assert.equal(f.menu.statsLabel(),'Statistics: Off');assert.equal(f.stops,1);
   f.game.bind({appId:'8',title:'Next',settings:{fps:60}});assert.equal(f.menu.statsLabel(),'Statistics: Off');assert.equal(f.starts,1);assert.equal(f.timers.size,0);f.game.finish();
-});
-
-test('the statistics view reports decoder capability as advisory state',()=>{
-  const root={hidden:true,textContent:''};
-  const document={getElementById:()=>root,createElement:()=>({style:{}}),body:{appendChild(){}}};
-  const view=new StatisticsView({document,scope:{}});
-  view.show({live:{},groups:{Decoder:{status:{value:'supported'},powerEfficient:{value:true}}}},
-    {width:1920,height:1080,fps:60,codec:'h264',hdr:false,bitrateKbps:30000});
-  assert.match(root.textContent,/Decoder: supported · hardware/);
-  root.textContent='';
-  view.show({live:{},groups:{Decoder:{status:{value:'unknown'}}}},
-    {width:1920,height:1080,fps:60,codec:'h264',hdr:false,bitrateKbps:30000});
-  assert.match(root.textContent,/Decoder: unknown/);
-  root.textContent='';
-  view.show({live:{},groups:{
-    HostRtp:{mean:{value:16.67,unit:'ms'}},
-    Composition:{worstWindowP95:{value:18},max:{value:25},latePercent:{value:2.5}}}},
-    {width:1920,height:1080,fps:60,codec:'h264',hdr:false,bitrateKbps:30000});
-  assert.match(root.textContent,/Smoothness: source 16.7 ms · browser p95\/max 18.0\/25.0 ms · late 2.5%/);
-  root.textContent='';
-  view.show({live:{estimatedPlayoutOffsetMs:12},groups:{}},
-    {width:1920,height:1080,fps:60,codec:'h264',hdr:false,bitrateKbps:30000});
-  assert.match(root.textContent,/sync est. 12.0 ms/);
 });
 
 test('history deletion keeps selection/confirmation on failure and clears them only after confirmed persistence',()=>{

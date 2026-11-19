@@ -5,7 +5,6 @@
 // input-to-photon latency. Composition/RTP windows have separate source labels.
 import {PresentationDiagnostics,EncodedDiagnostics} from './diagnostic-frames.mjs';
 import {DiagnosticTrend} from './diagnostic-trend.mjs';
-import {auditDecoderCapabilities} from './decoder-capabilities.mjs';
 const KINDS=['framesReceived','framesDecoded','bytesReceived','packetsReceived','packetsLost','freezeCount',
   'totalFreezesDuration','jitterBufferDelay','jitterBufferEmittedCount','totalDecodeTime',
   'totalSamplesReceived','concealedSamples'];
@@ -16,13 +15,10 @@ const field=(value,unit,coverage)=>({value,unit,coverage});
 const dimension=value=>Number.isInteger(value)&&value>0&&value<=16384;
 
 export class WebRtcDiagnosticsSampler {
-  constructor({peer=null,getPeer=null,getStats=null,video=null,clock=globalThis,interval=1000,fps=60,
-    decoderSettings=null,auditDecoder=auditDecoderCapabilities,navigator=globalThis.navigator}={}){
+  constructor({peer=null,getPeer=null,getStats=null,video=null,clock=globalThis,interval=1000,fps=60}={}){
     this.clock=clock;this.interval=interval;this.video=video;
     this.getPeer=getPeer??(peer?()=>peer:null);this.fps=fps;
     this.getStats=getStats??(typeof peer?.getStats==='function'?()=>peer.getStats():null);
-    this.decoderSettings=decoderSettings;this.auditDecoder=auditDecoder;this.navigator=navigator;this.decoder=null;
-    this.decoderPending=null;
     this.active=false;this.epoch=0;this.timer=null;this.samples=0;this.failures=0;
     this.totals=null;this.present=null;this.previous=null;this.previousQuality=null;
     this.channels=null;this.lastTimestamp=null;
@@ -31,7 +27,6 @@ export class WebRtcDiagnosticsSampler {
   start(){
     if(this.active)return false;
     this.active=true;this.suspended=false;++this.epoch;this.samples=0;this.failures=0;
-    this.decoder=null;this.decoderPending?.cancel?.();this.decoderPending=null;
     this.live={};this.lastTimestamp=null;this.previous=new Map();this.previousQuality=null;this.channels=new Map();
     this.present=new Set();
     this.totals={duration:0,decoded:0,rendered:0,dropped:0,freezes:0,freezeSeconds:0,bytes:0,
@@ -42,27 +37,9 @@ export class WebRtcDiagnosticsSampler {
     this.heap={first:null,last:null,max:null};this.timerDelayMax=null;this.rttMin=null;this.rttMax=null;
     this.presentation=new PresentationDiagnostics(this.video,this.fps);
     this.encoded=new EncodedDiagnostics({getPeer:this.getPeer,scope:this.clock,fps:this.fps});
-    this.presentation.start();this.encoded.start();this.queryDecoder(this.epoch);
+    this.presentation.start();this.encoded.start();
     this.schedule();
     return true;
-  }
-  queryDecoder(epoch){
-    if(!this.decoderSettings||typeof this.auditDecoder!=='function')return;
-    let pending;
-    try{
-      pending=this.auditDecoder(this.decoderSettings,{navigator:this.navigator,clock:this.clock});
-    }catch(_){
-      this.decoder={status:'unknown',reason:'query-failed'};return;
-    }
-    this.decoderPending=pending;
-    Promise.resolve(pending).then(result=>{
-      if(this.decoderPending===pending)this.decoderPending=null;
-      if(this.active&&epoch===this.epoch)
-        this.decoder=result&&typeof result==='object'?result:{status:'unknown',reason:'invalid-result'};
-    },()=>{
-      if(this.decoderPending===pending)this.decoderPending=null;
-      if(this.active&&epoch===this.epoch)this.decoder={status:'unknown',reason:'query-failed'};
-    });
   }
   schedule(){
     if(!this.active||this.suspended)return;
@@ -113,9 +90,6 @@ export class WebRtcDiagnosticsSampler {
     const reports=this.reports(stats);
     const videoStats=reports.find(row=>row?.type==='inbound-rtp'&&(row.kind??row.mediaType)==='video'&&!row.isRemote);
     const audioStats=reports.find(row=>row?.type==='inbound-rtp'&&(row.kind??row.mediaType)==='audio'&&!row.isRemote);
-    const estimatedPlayoutOffsetMs=finite(videoStats?.estimatedPlayoutTimestamp)
-      &&finite(audioStats?.estimatedPlayoutTimestamp)
-      ?audioStats.estimatedPlayoutTimestamp-videoStats.estimatedPlayoutTimestamp:null;
     const transport=reports.find(row=>row?.type==='transport'&&row.selectedCandidatePairId);
     const pair=transport?reports.find(row=>row.id===transport.selectedCandidatePairId):
       reports.find(row=>row?.type==='candidate-pair'&&row.nominated&&row.state==='succeeded');
@@ -187,7 +161,6 @@ export class WebRtcDiagnosticsSampler {
       videoBufferMs:ratio(videoDelay===null?null:1000*videoDelay,videoEmitted),
       audioBufferMs:ratio(audioDelay===null?null:1000*audioDelay,audioEmitted),
       concealPercent:ratio(concealed===null?null:100*concealed,audioSamples),
-      estimatedPlayoutOffsetMs,
     };
     if(elapsed!==null)this.trend.add(elapsed,{
       decodedFps:this.live.decodedFps,bitrateMbps:this.live.bitrateMbps,presentedFps,
@@ -258,8 +231,6 @@ export class WebRtcDiagnosticsSampler {
         jitterMs:field(totals&&totals.jitterN>0?1000*totals.jitterSum/totals.jitterN:null,'ms','sample'),
         concealPercent:field(has('concealed')&&has('audioSamples')&&totals.audioSamples>0
           ?100*totals.concealed/totals.audioSamples:null,'%','session'),
-        estimatedPlayoutOffsetMs:field(finite(this.live?.estimatedPlayoutOffsetMs)
-          ?this.live.estimatedPlayoutOffsetMs:null,'ms','engine NTP playout estimate'),
         packetsLost:field(has('audioLost')?totals.audioLost:null,'packets','session'),
         samplesReceived:field(has('audioSamples')?totals.audioSamples:null,'samples','session'),
         concealedSamples:field(has('concealed')?totals.concealed:null,'samples','session'),
@@ -275,12 +246,6 @@ export class WebRtcDiagnosticsSampler {
         presentedSeconds:field(this.rateSeconds.presented,'s','valid quality intervals'),
       },
       Composition:this.presentation.groups(),CompositionRtp:this.presentation.rtp.fields('ms'),
-      ...(this.decoderSettings?{Decoder:{
-        status:field(this.decoder?.status??null,'state','opt-in MediaCapabilities query'),
-        smooth:field(this.decoder?.smooth??null,'boolean','opt-in MediaCapabilities query'),
-        powerEfficient:field(this.decoder?.powerEfficient??null,'boolean','opt-in MediaCapabilities query'),
-        reason:field(this.decoder?.reason??null,'text','opt-in MediaCapabilities query'),
-      }}:{}),
       ...this.encoded.groups(),Trend:this.trend.fields(),
       JavaScript:{heapStartMiB:field(this.heap.first,'MiB','JS heap estimate'),
         heapEndMiB:field(this.heap.last,'MiB','JS heap estimate'),heapMaxMiB:field(this.heap.max,'MiB','JS heap estimate'),
@@ -302,29 +267,17 @@ export class WebRtcDiagnosticsSampler {
       'CompositionRtp: RTP intervals only for adjacent compositor callbacks, not all received/captured frames.',
       'EncodedFrames: depacketized encoded access units, not network bytes or packets/frame. Last worker window may be incomplete.',
       'JavaScript heap is a nonstandard estimate, not TV RAM, decoder memory or CPU. Timer delay is main-thread scheduling.',
-      'Trend: first/last 10 measured seconds; coverage excludes gaps, recovery downtime and invalid counter intervals.',
-      'Audio estimated playout offset is engine NTP audio minus video, not physical A/V sync.');
+      'Trend: first/last 10 measured seconds; coverage excludes gaps, recovery downtime and invalid counter intervals.');
     if(!this.presentation.available)notes.push('Composition callbacks unavailable on this browser.');
     if(!this.encoded.host.n)notes.push('Encoded frame source unavailable or no complete observation window.');
     if(this.encoded.failed)notes.push('Encoded observation failed; browser passthrough restored.');
     if(!this.samples)notes.push('No WebRTC stats sample was collected.');
     if(this.failures)notes.push(this.failures+' stats sample(s) unavailable; the previous summary was retained.');
-    if(this.decoderSettings){
-      const decoder=this.decoder;
-      if(!decoder)notes.push('Decoder capability query has not completed.');
-      else if(decoder.status==='unsupported')
-        notes.push('MediaCapabilities reports the selected decoder unsupported; the negotiated SDP remains authoritative.');
-      else if(decoder.status==='unknown')
-        notes.push('Decoder capability is unknown ('+(decoder.reason??'no reason')+'); the negotiated SDP remains authoritative.');
-      else if(decoder.powerEfficient===false)
-        notes.push('MediaCapabilities does not confirm power-efficient decoding; decode time may be higher.');
-    }
     return notes;
   }
   stop(){
     if(!this.active)return null;
     this.active=false;++this.epoch;
-    this.decoderPending?.cancel?.();this.decoderPending=null;
     if(this.timer!==null)this.clock.clearTimeout(this.timer);
     this.timer=null;
     this.presentation.pause();this.encoded.stop();

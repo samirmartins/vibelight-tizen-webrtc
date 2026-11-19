@@ -1509,8 +1509,8 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
-      "reason": "Capture opt-in video timing/fila and audio pending-duration observations; provider calls are skipped when diagnostics are off.",
-      "sha256": "4b4601ccb89c525a77fd67e54522ca201f02a910223d0da7a331844d7f21078b"
+      "reason": "Request the canonical 10 ms stereo cadence while preserving surround layout selection and opaque Opus forwarding.",
+      "sha256": "f2691935650b7b15ba7ff04ae61a60baf2d5d06ac4f09064a478360a2433d966"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1524,8 +1524,8 @@
     },
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.cpp",
-      "reason": "Provide opt-in Moonlight video decode-unit and audio pending-duration counts to bridge diagnostics only.",
-      "sha256": "f9edbdb91dd8e075cf4ce664c5a568ed58487983ee0cefca41d1e548a0d4fc07"
+      "reason": "Reuse the original launch/resume decision through a tested policy; recovery requires the same running application and can never choose launch.",
+      "sha256": "4124abbb27be5e6e06243e72a23067ccca94eafff9b4385024e08b8e7e0a8907"
     },
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.h",
@@ -1584,8 +1584,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
-      "reason": "Verify host/assembly/forwarding/arrival/pending diagnostics and the stereo 10 ms capability.",
-      "sha256": "9f6fbbdda185fbd216a51b546885a92c76c975e16c134473cffdbccdb8647aa8"
+      "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF. Verify audio loss timing, unchanged payloads and lifecycle with diagnostics on/off for stereo and surround. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Require HEVC to qualify encoded colors as unverified rather than trusting host flags.",
+      "sha256": "93c2666730f38b8908c795fb96a107f52d00ec8b84895691458da55afaef7806"
     },
     {
       "destination": "gateway/vcpkg.json",
@@ -1674,13 +1674,13 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
-      "sha256": "9e302cb1d3daa4cdf8ff1c0b8ccb4003823ed01a3fb8b18f8a807932148564c4",
-      "reason": "Expose optional opt-in host processing, assembly, forwarding, arrival, pending-decode-unit and pending-audio observations."
+      "sha256": "48c0f72da9f2b5b79ac139d9d8e15d7ad00a209df6e9ba2f8ae60e30ed657bbd",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Store the initial video-thread color verification result without gameplay diagnostics collection."
     },
     {
       "destination": "gateway/tests/DiagnosticsOffTest.cpp",
-      "sha256": "995212add49f4def36355747ce19ffc47d540f3abf1037382ee004fa4596f61a",
-      "reason": "Verify diagnostics OFF performs no per-frame collection, including pending video/audio providers."
+      "sha256": "9507f36b9d37afd1e7624ad175f59432f5fcb0ab746b812f967d7d0cccc5fc0c",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
     },
     {
       "destination": "gateway/third_party/moonlight-common-c/src/AudioStream.c",
@@ -1861,8 +1861,8 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-sampler.mjs",
-      "sha256": "5d0e82027ff2387287816e005a01607ed8500ed08c2eb74c6dcda7faba2b2bf4",
-      "note": "Opt-in allowlisted WebRTC sampler with video pacing, audio pending/sync estimates, recovery baselines and cancellable decoder audit; no raw stats/payload/addresses stored.",
+      "sha256": "a5c264194cfa232dbfec711f3aec0089d40df6cb91ecaf84387ff966412c7747",
+      "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines and conditional encoded source. No raw stats/payload/addresses stored; not input-to-photon latency.",
       "reference_source": "client/src/diagnostics.mjs",
       "derived_from": [
         {
@@ -1999,13 +1999,13 @@
     },
     {
       "destination": "client/gateway/tests/diagnostics-sampler.test.mjs",
-      "sha256": "3f211e5cdab8186127e8d743f8b93b5b863086a9c08dc220c4117e79381a54bb",
-      "note": "Diagnostic source consumers: OFF, windows, RTP wrap, passthrough identity, decoder audit and engine playout sync estimate."
+      "sha256": "75ef817701a61b1436a423985e06045cba5103e42abe235170294fa8bb9a2031",
+      "note": "Diagnostic source consumers: OFF, known windows, RTP wrap, passthrough identity, missing counters/quality, bounded memory, stale callbacks and unavailable encoded sources."
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "476ddf2d4ab2473f6755a504b6a4fba7ad152bb00b5af180327359949fbc93c1",
-      "note": "Compact opt-in live summary including source/presentation cadence, decoder audit and engine audio sync estimate."
+      "sha256": "59ef17df53192c8633a79805b31f4c801b02c4725c1f589a687f57d3a7a5d2af",
+      "note": "Compact opt-in live summary, complete local records and recovery observer lifecycle; hiding keeps recording."
     },
     {
       "destination": "client/gateway/ui/statistics-history.mjs",
@@ -2163,8 +2163,8 @@
     },
     {
       "destination": "client/gateway/tests/batch-two.test.mjs",
-      "sha256": "6bd913bb68e4a96bf72d8830eb51866e69cfe020457803e2164c1dc945b97d4e",
-      "note": "Behavioral consumers for independent stores, opt-in sessions, last diagnosis, cadence, decoder and audio sync rows."
+      "sha256": "a4b80af33204f23a587e5cb8979b0cb822d45f75aa2a19e7efbe5ba9bdf740c3",
+      "note": "Ten behavioral consumers for independent stale stores, real opt-in sessions, last-ten retention, comparison, quota/security/read failures, compatible save, retryable deletion and OFF/visible/hidden recording labels without extra work."
     },
     {
       "destination": "test/batch-two.fixture.html",
@@ -2354,16 +2354,6 @@
       "destination": "packaging/webrtc-icon.png",
       "note": "Derived from the frozen VibeLight launcher icon with the approved WebRTC caption, rendered from the approved HTML/CSS layout at 512x512 with Chromium.",
       "sha256": "e5beb6711996a8c26ae79d74437ad0cae521553f8372049eb1176fce537f40a3"
-    },
-    {
-      "destination": "client/gateway/src/decoder-capabilities.mjs",
-      "sha256": "b9c1bf8abd0a313951061140173a424cd8bf435dd33204aee9d0b76d0610676b",
-      "note": "Feature-detected MediaCapabilities WebRTC decoder audit; supported, unsupported, unknown, timeout and cancellation are distinct; the negotiated SDP remains authoritative."
-    },
-    {
-      "destination": "client/gateway/tests/decoder-capabilities.test.mjs",
-      "sha256": "24c6f111531f1fdd5fac4e36e40972cc355a6d5735465e363aa1cd1d76589337",
-      "note": "Decoder audit configuration, supported/unsupported/unknown distinction, old-engine rejection, timeout and cancellation."
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"

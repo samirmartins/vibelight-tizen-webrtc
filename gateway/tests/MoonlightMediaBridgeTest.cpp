@@ -200,9 +200,7 @@ int main()
         gateway::MoonlightMediaBridge bridge(
             sender,
             gateway::defaultStreamSettings(),
-            [&logs](const std::string& message) { logs.push_back(message); },
-            {},
-            [] { return 4; });
+            [&logs](const std::string& message) { logs.push_back(message); });
 
         auto* videoCallbacks = bridge.videoCallbacks();
         require(videoCallbacks->setup(VIDEO_FORMAT_H265, 1280, 720, 60, &bridge, 0) != 0,
@@ -224,7 +222,6 @@ int main()
         idrUnit.receiveTimeUs = 1000;
         idrUnit.enqueueTimeUs = 2000;
         idrUnit.presentationTimeUs = 3000;
-        idrUnit.frameHostProcessingLatency = 37;
         idrUnit.rtpTimestamp = 123456;
         idrUnit.fullLength = static_cast<int>(sps.size() + pps.size() + idr.size());
         idrUnit.bufferList = &spsEntry;
@@ -253,11 +250,7 @@ int main()
                     && idrDiagnostics->frameType == FRAME_TYPE_IDR
                     && idrDiagnostics->presentationTimeUs == 3000
                     && idrDiagnostics->receiveTimeUs == 1000
-                    && idrDiagnostics->enqueueTimeUs == 2000
-                    && idrDiagnostics->hostProcessingLatencyTenthMs == 37
-                    && idrDiagnostics->assemblyDurationUs == 1000
-                    && idrDiagnostics->forwardingDurationUs.has_value()
-                    && idrDiagnostics->pendingVideoFrames == 4,
+                    && idrDiagnostics->enqueueTimeUs == 2000,
                 "IDR diagnostics were not preserved");
 
         std::array<char, 7> pframe = {0, 0, 0, 1, 0x41, 0x05, 0x06};
@@ -266,7 +259,6 @@ int main()
         DECODE_UNIT pframeUnit{};
         pframeUnit.frameNumber = 43;
         pframeUnit.frameType = FRAME_TYPE_PFRAME;
-        pframeUnit.receiveTimeUs = 11667;
         pframeUnit.rtpTimestamp = 124956;
         pframeUnit.fullLength = static_cast<int>(pframe.size());
         pframeUnit.bufferList = &pframeEntry;
@@ -275,9 +267,6 @@ int main()
         require(bridge.hasPendingIdrRequest(), "IDR request flag was not set");
         require(videoCallbacks->submitDecodeUnit(&pframeUnit) == DR_NEED_IDR,
                 "WebRTC keyframe request did not produce DR_NEED_IDR");
-        const auto firstPframeDiagnostics = bridge.lastVideoFrame();
-        require(firstPframeDiagnostics && firstPframeDiagnostics->arrivalIntervalUs == 10667,
-                "P-frame arrival interval was not measured");
         require(!bridge.hasPendingIdrRequest(), "IDR request flag was not consumed");
         require(videoCallbacks->submitDecodeUnit(&pframeUnit) == DR_OK,
                 "IDR request flag was consumed more than once");
@@ -289,8 +278,6 @@ int main()
                 "Moonlight IDR after keyframe request was not accepted");
 
         auto* audioCallbacks = bridge.audioCallbacks();
-        require((audioCallbacks->capabilities & CAPABILITY_SLOW_OPUS_DECODER) != 0,
-                "Stereo stream did not request 10 ms Opus packetization");
         OPUS_MULTISTREAM_CONFIGURATION unsupportedAudio{};
         unsupportedAudio.sampleRate = 48000;
         unsupportedAudio.channelCount = 6;
