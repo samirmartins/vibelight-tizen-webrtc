@@ -9,6 +9,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <rtc/rtc.hpp>
 
@@ -77,6 +78,50 @@ int main()
         gateway::disableRtpColorSpace(hevcConfiguration);
         require(hevcConfiguration->colorSpaceId == 0,
                 "RTP color-space extension was not disabled");
+
+        // Playout-delay: nothing is sent until the answer accepts the offered
+        // extension; then every video packet carries min=max=0 under the answered id.
+        const auto playoutDelayPacket = [](const std::shared_ptr<rtc::RtpPacketizationConfig>& configuration) {
+            auto packetizer = gateway::makeVideoRtpPacketizer(gateway::VideoCodec::H264, configuration);
+            const std::vector<std::uint8_t> frame{0, 0, 0, 1, 0x65, 0x11, 0x22};
+            const auto* first = reinterpret_cast<const std::byte*>(frame.data());
+            rtc::message_vector packets{rtc::make_message(
+                first, first + frame.size(), std::make_shared<rtc::FrameInfo>(std::uint32_t{3000}))};
+            packetizer->outgoing(packets, [](rtc::message_ptr) {});
+            require(packets.size() == 1, "Expected one RTP packet for the playout-delay frame");
+            return std::vector<std::uint8_t>(
+                reinterpret_cast<const std::uint8_t*>(packets[0]->data()),
+                reinterpret_cast<const std::uint8_t*>(packets[0]->data()) + packets[0]->size());
+        };
+        const std::string answerHead = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=mid:audio\r\n"
+                                       "m=video 9 UDP/TLS/RTP/SAVPF 96\r\na=mid:video\r\n";
+        auto playoutConfiguration = std::make_shared<rtc::RtpPacketizationConfig>(45, "test", 96, 90000);
+        require(playoutConfiguration->playoutDelayId == 0, "Playout delay was enabled before negotiation");
+        require(!gateway::configureVideoPlayoutDelay(playoutConfiguration, answerHead)
+                    && playoutConfiguration->playoutDelayId == 0
+                    && (playoutDelayPacket(playoutConfiguration)[0] & 0x10) == 0,
+                "An answer without playout-delay changed the video RTP");
+        require(gateway::configureVideoPlayoutDelay(
+                    playoutConfiguration,
+                    answerHead + "a=extmap:10 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n"
+                                 "m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"),
+                "A negotiated playout-delay extension was not applied");
+        require(playoutConfiguration->playoutDelayId == 10 && playoutConfiguration->playoutDelayMin == 0
+                    && playoutConfiguration->playoutDelayMax == 0,
+                "Playout delay is not min=max=0 under the answered id");
+        const auto withExtension = playoutDelayPacket(playoutConfiguration);
+        // RTP header (12 bytes) + one-byte extension profile 0xBEDE, one 4-byte word.
+        require(withExtension.size() > 12 + 4 + 4 && (withExtension[0] & 0x10) != 0
+                    && withExtension[12] == 0xBE && withExtension[13] == 0xDE
+                    && withExtension[14] == 0 && withExtension[15] == 1
+                    && withExtension[16] == ((10 << 4) | 2) && withExtension[17] == 0
+                    && withExtension[18] == 0 && withExtension[19] == 0,
+                "RTP packet does not carry playout-delay min=max=0");
+        auto outOfRange = std::make_shared<rtc::RtpPacketizationConfig>(46, "test", 96, 90000);
+        require(!gateway::configureVideoPlayoutDelay(
+                    outOfRange, answerHead + "a=extmap:15 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n")
+                    && outOfRange->playoutDelayId == 0,
+                "An id outside the one-byte header range was applied");
 
         rtc::Description::Video h264Description(
             "video", rtc::Description::Direction::SendOnly);

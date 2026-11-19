@@ -20,6 +20,9 @@ namespace gateway {
 inline constexpr std::string_view WebRtcColorSpaceExtensionUri =
     "http://www.webrtc.org/experiments/rtp-hdrext/color-space";
 inline constexpr int PreferredWebRtcColorSpaceExtensionId = 9;
+inline constexpr std::string_view WebRtcPlayoutDelayExtensionUri =
+    "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay";
+inline constexpr int PreferredWebRtcPlayoutDelayExtensionId = 10;
 
 inline constexpr std::uint8_t WebRtcVideoPayloadType = 96;
 inline constexpr std::uint8_t WebRtcAudioPayloadType = 111;
@@ -71,6 +74,12 @@ std::shared_ptr<rtc::RtpPacketizer> makeVideoRtpPacketizer(
 void configureHdrRtpColorSpace(
     const std::shared_ptr<rtc::RtpPacketizationConfig>& rtpConfiguration,
     int negotiatedExtensionId);
+// Applies the playout-delay extension the receiver accepted in its answer:
+// min = max = 0 asks it to render each frame as soon as it is complete. Returns
+// false, leaving the packets unchanged, when the answer did not accept it.
+bool configureVideoPlayoutDelay(
+    const std::shared_ptr<rtc::RtpPacketizationConfig>& rtpConfiguration,
+    std::string_view answerSdp);
 void disableRtpColorSpace(
     const std::shared_ptr<rtc::RtpPacketizationConfig>& rtpConfiguration);
 

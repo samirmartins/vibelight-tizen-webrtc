@@ -1504,8 +1504,8 @@
     },
     {
       "destination": "gateway/src/main.cpp",
-      "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared factory; keep the process out of Windows background throttling during a Moonlight session; no diagnostic-only profile logging.",
-      "sha256": "df953d48e7c3ff41a66e1b1862b32dc277079627536610889375785232acc9fa"
+      "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared factory and apply the negotiated playout-delay; keep the process out of Windows background throttling during a Moonlight session; no diagnostic-only profile logging.",
+      "sha256": "0d6c3fbc781ad01252c98e49aad28a4f3a24034e1c1da7e3d81e9ac2b30d7c73"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -1664,13 +1664,13 @@
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.h",
-      "sha256": "98f67bc8282d70d30e9d34d359004f891a39ab28da28e635feb761069e271095",
-      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Declare the shared gateway track factory and RTP constants."
+      "sha256": "f48116cd6e41675b6348c332591c8d12852602bfa361daf0800a64c4d5e21922",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Declare the shared gateway track factory, RTP constants and negotiated playout-delay helper."
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.cpp",
-      "sha256": "a61cbf106312d3aeb1c4ae48b5afbcfcdcbdd53c0c9ca074f86de1fdbb29b7e3",
-      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Return owned AV1 fragments directly, preserving RTP framing. Build the production video/audio tracks in one place for the product and native playout bench."
+      "sha256": "3b16dfea54a226c5df20d92014b4ef1847e08b2add3c1c70b6bbe9d0efbd4249",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Return owned AV1 fragments directly, preserving RTP framing. Build the production tracks in one place, offer and apply the playout-delay extension."
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
@@ -1689,8 +1689,8 @@
     },
     {
       "destination": "gateway/tests/WebRtcMediaSenderTest.cpp",
-      "reason": "Check actual RTP output and allocations for full AV1 fragments.",
-      "sha256": "714696ed01272e93e7c5bb66ccefbc5edf4998b966032e3236ade65ed05121c8"
+      "reason": "Check actual RTP output and allocations for full AV1 fragments; verify the negotiated playout-delay extension bytes.",
+      "sha256": "db7c5171602c1bf132da0234ad8a6a105fb81ae4bb7b6c0a9841ecefe24d2bd5"
     },
     {
       "destination": "gateway/src/media/Av1Payload.cpp",
@@ -2357,13 +2357,13 @@
     },
     {
       "destination": "gateway/tests/PlayoutBenchSender.cpp",
-      "note": "Loopback bench sender: production tracks and WebRtcMediaSender with paced H.264/Opus and optional seeded video send jitter; not a CTest case.",
-      "sha256": "db137b8c28a894326b0dac4c54e2518e9be6f413e6108cf2e2bcaf34e1df7434"
+      "note": "Loopback bench sender: production tracks and WebRtcMediaSender with paced H.264/Opus, optional seeded video send jitter and a no-playout-delay control; applies the negotiated playout-delay like the gateway; not a CTest case.",
+      "sha256": "0b0d838e7331a697a922cdd6e7315d46ea90e730883dd600519fa92639e24f3a"
     },
     {
       "destination": "gateway/tests/WebRtcMediaTracksTest.cpp",
-      "note": "Check the production SDP, SSRC/payload identity, per-track stream ids and HDR color-space offer produced by the shared track factory.",
-      "sha256": "dcfaeb2e673da42e780518b11ba3beba8608268ea6393cb5a41d97dd3450bc20"
+      "note": "Check the production SDP, SSRC/payload identity, per-track stream ids, playout-delay offer and HDR color-space offer produced by the shared track factory.",
+      "sha256": "c19da2d5075c8149a17a4167b4e72ab3c32822ec6a6a0529d9436e0b3a8fb912"
     },
     {
       "destination": "gateway/src/platform/StreamingProcessPolicy.h",

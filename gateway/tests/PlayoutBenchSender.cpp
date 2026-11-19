@@ -35,6 +35,8 @@ struct Options {
     double seconds = 10;
     // Stress: each video frame leaves up to this many ms late (seeded, frames stay ordered).
     double jitterMs = 0;
+    // A/B control: negotiate the extension but do not request immediate rendering.
+    bool noPlayoutDelay = false;
 };
 
 Options parse(int argc, char** argv)
@@ -42,6 +44,7 @@ Options parse(int argc, char** argv)
     Options options;
     for (int i = 1; i < argc; ++i) {
         const std::string key = argv[i];
+        if (key == "--no-playout-delay") { options.noPlayoutDelay = true; continue; }
         if (i + 1 >= argc) throw std::runtime_error("Missing value for " + key);
         if (key == "--video") options.video = argv[i + 1];
         else if (key == "--audio") options.audio = argv[i + 1];
@@ -87,13 +90,16 @@ int main(int argc, char** argv)
         peer->setLocalDescription();
 
         auto quit = std::make_shared<std::atomic<bool>>(false);
-        std::thread([peer, quit] {
+        std::thread([peer, quit, videoRtp = tracks.videoRtp, noPlayoutDelay = options.noPlayoutDelay] {
             std::string line;
             while (std::getline(std::cin, line)) {
                 const auto message = Json::parse(line, nullptr, false);
                 if (message.is_discarded()) continue;
                 if (message["type"] == "answer") {
                     const auto answer = message["sdp"].get<std::string>();
+                    // Same step as the gateway: use the extension IDs the receiver accepted.
+                    const bool immediate = !noPlayoutDelay && gateway::configureVideoPlayoutDelay(videoRtp, answer);
+                    emit({{"type", "playout-delay"}, {"negotiated", immediate}});
                     peer->setRemoteDescription(rtc::Description(answer, "answer"));
                 } else if (message["type"] == "candidate") {
                     peer->addRemoteCandidate(rtc::Candidate(

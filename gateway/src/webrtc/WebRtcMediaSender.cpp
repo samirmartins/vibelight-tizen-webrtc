@@ -63,6 +63,8 @@ WebRtcMediaTracks addWebRtcMediaTracks(rtc::PeerConnection& peerConnection,
         else video.addH264Codec(WebRtcVideoPayloadType);
     }
     video.addAttribute(samsungGameModeImageAttribute(settings, WebRtcVideoPayloadType));
+    video.addExtMap(rtc::Description::Entry::ExtMap(
+        PreferredWebRtcPlayoutDelayExtensionId, std::string(WebRtcPlayoutDelayExtensionUri)));
     if (settings.hdr) {
         video.addExtMap(rtc::Description::Entry::ExtMap(
             PreferredWebRtcColorSpaceExtensionId, std::string(WebRtcColorSpaceExtensionUri)));
@@ -138,6 +140,23 @@ void configureHdrRtpColorSpace(
     rtpConfiguration->colorPrimaries = 9;
     rtpConfiguration->colorTransfer = 16;
     rtpConfiguration->colorMatrix = 9;
+}
+
+bool configureVideoPlayoutDelay(
+    const std::shared_ptr<rtc::RtpPacketizationConfig>& rtpConfiguration,
+    std::string_view answerSdp)
+{
+    if (!rtpConfiguration) {
+        throw std::invalid_argument("Video RTP configuration must not be null");
+    }
+    const auto id = videoExtensionId(answerSdp, WebRtcPlayoutDelayExtensionUri);
+    if (!id || *id <= 0 || *id > 14) {
+        return false;
+    }
+    rtpConfiguration->playoutDelayId = static_cast<std::uint8_t>(*id);
+    rtpConfiguration->playoutDelayMin = 0;
+    rtpConfiguration->playoutDelayMax = 0;
+    return true;
 }
 
 void disableRtpColorSpace(

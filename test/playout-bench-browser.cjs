@@ -50,7 +50,7 @@ async function once(dir,clip){
   let result;
   try{
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
-    sender=cp.spawn(config.sender,['--video',clip.video,'--audio',clip.audio,'--seconds',String(config.warmup+config.window+2),'--jitter-ms',String(config.jitter)],{stdio:['pipe','pipe','inherit']});
+    sender=cp.spawn(config.sender,['--video',clip.video,'--audio',clip.audio,'--seconds',String(config.warmup+config.window+2),'--jitter-ms',String(config.jitter),...(env.VIBELIGHT_BENCH_NO_PLAYOUT_DELAY?['--no-playout-delay']:[])],{stdio:['pipe','pipe','inherit']});
     let pending='';
     sender.stdout.on('data',chunk=>{pending+=chunk;let index;while((index=pending.indexOf('\n'))>=0){
       const line=pending.slice(0,index);pending=pending.slice(index+1);

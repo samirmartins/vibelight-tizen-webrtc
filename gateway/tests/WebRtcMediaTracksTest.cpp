@@ -90,6 +90,13 @@ int main()
                     && has(sdp, "a=ssrc:43 msid:" + audioStream + " audio"),
                 "SSRC msid lines do not match the media stream ids");
 
+        // The offer asks for the playout-delay extension so the gateway can request
+        // immediate rendering once the receiver accepts it (id read from the answer).
+        const std::string playoutDelayLine = "a=extmap:10 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay";
+        require(has(sdp, playoutDelayLine), "Offer lacks the playout-delay extension");
+        require(!has(sdp, "a=extmap:9 http://www.webrtc.org/experiments/rtp-hdrext/color-space"),
+                "SDR offer must not request the HDR color-space extension");
+
         settings.codec = gateway::VideoCodec::HEVC;
         settings.hdr = true;
         const auto hdr = offerFor(settings);
@@ -97,6 +104,7 @@ int main()
                     && has(hdr, std::string("a=extmap:") + std::to_string(gateway::PreferredWebRtcColorSpaceExtensionId)
                                     + " " + std::string(gateway::WebRtcColorSpaceExtensionUri)),
                 "HDR offer lacks HEVC and the color-space extension");
+        require(has(hdr, playoutDelayLine), "HDR offer lacks the playout-delay extension");
 
         std::cout << "WebRTC media track factory tests passed\n";
         return 0;

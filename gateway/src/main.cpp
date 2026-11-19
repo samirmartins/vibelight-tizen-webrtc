@@ -2120,6 +2120,9 @@ private:
         } else {
             gateway::disableRtpColorSpace(session->videoRtpConfiguration);
         }
+        if (gateway::configureVideoPlayoutDelay(session->videoRtpConfiguration, sdp)) {
+            log("WebRTC RTP playout-delay extension: negotiated; immediate rendering requested");
+        }
         peerConnection->setRemoteDescription(rtc::Description(sdp, "answer"));
 
         std::vector<PendingCandidate> pendingCandidates;
