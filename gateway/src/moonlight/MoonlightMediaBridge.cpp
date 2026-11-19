@@ -11,34 +11,6 @@
 #include <utility>
 
 namespace gateway {
-namespace {
-
-std::optional<std::string> h264SpsProfileLevelId(const DECODE_UNIT& frame)
-{
-    for (auto* entry = frame.bufferList; entry; entry = entry->next) {
-        if (entry->bufferType != BUFFER_TYPE_SPS || !entry->data || entry->length < 7) {
-            continue;
-        }
-        const auto* bytes = reinterpret_cast<const std::uint8_t*>(entry->data);
-        if (bytes[0] != 0 || bytes[1] != 0) continue;
-        // SPS syntax starts with profile_idc, constraint flags, and level_idc
-        // immediately after the NAL header. Moonlight supplies the Annex-B prefix.
-        const int header = bytes[2] == 1 ? 3 : bytes[2] == 0 && bytes[3] == 1 ? 4 : 0;
-        if (header == 0 || entry->length < header + 4 || (bytes[header] & 0x9f) != 7) {
-            continue;
-        }
-        constexpr char hex[] = "0123456789abcdef";
-        std::string value;
-        for (int i = header + 1; i <= header + 3; ++i) {
-            value.push_back(hex[bytes[i] >> 4]);
-            value.push_back(hex[bytes[i] & 0x0f]);
-        }
-        return value;
-    }
-    return std::nullopt;
-}
-
-} // namespace
 
 std::atomic<MoonlightMediaBridge*> MoonlightMediaBridge::activeVideoBridge_ = nullptr;
 std::atomic<MoonlightMediaBridge*> MoonlightMediaBridge::activeAudioBridge_ = nullptr;
@@ -291,10 +263,6 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
                 << (decodeUnit->colorspace == COLORSPACE_REC_2020 ? " (Rec.2020)" : "")
                 << ", frameType=" << decodeUnit->frameType
                 << ", RTP=" << decodeUnit->rtpTimestamp;
-        if (settings_.codec == VideoCodec::H264) {
-            message << ", H.264 SPS profile-level-id="
-                    << h264SpsProfileLevelId(*decodeUnit).value_or("unavailable");
-        }
         log(message.str());
     }
 

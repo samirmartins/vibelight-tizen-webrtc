@@ -627,10 +627,6 @@ private:
                     log("Samsung Game Mode SDP imageattr enabled");
                     log("WebRTC data-channel application section enabled");
                     log("Outgoing SDP validated");
-                    if (diagnostics_ && settings.codec == gateway::VideoCodec::H264) {
-                        log("H.264 offer profile-level-id=" + std::string(
-                            gateway::h264SdpProfileLevelId(sdp, VideoPayloadType).value_or("unavailable")));
-                    }
                     sendJson(currentSession,
                              gateway::protocol::makeOffer(sessionId, sdp));
                     log("Sent SDP offer");
@@ -2132,10 +2128,6 @@ private:
         }
 
         log("Received SDP answer");
-        if (diagnostics_ && session->settings.codec == gateway::VideoCodec::H264) {
-            log("H.264 answer profile-level-id=" + std::string(
-                gateway::h264SdpProfileLevelId(sdp, VideoPayloadType).value_or("unavailable")));
-        }
         if (!gateway::hasExpectedVideoCodec(sdp, session->settings.codec, VideoPayloadType)
             || !gateway::hasExpectedAudioLayout(sdp, session->settings, AudioPayloadType)) {
             sendSessionStatus(session, "error", "TV did not accept the selected video/audio format");

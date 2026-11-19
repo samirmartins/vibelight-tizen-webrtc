@@ -1504,13 +1504,13 @@
     },
     {
       "destination": "gateway/src/main.cpp",
-      "reason": "Advertise 10 ms stereo Opus packetization through the gateway audio SDP; surround remains host-negotiated.",
-      "sha256": "8280e6f991efa784ea1cb1594726e3c64866e0852cc836d7d2782611045a7c0a"
+      "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; no diagnostic-only profile logging.",
+      "sha256": "42c1f6d407e4af776bc705fb7fd0ece399461e60340374da91257c5041a574b8"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
-      "reason": "Request the canonical 10 ms stereo cadence while preserving surround layout selection and opaque Opus forwarding.",
-      "sha256": "f2691935650b7b15ba7ff04ae61a60baf2d5d06ac4f09064a478360a2433d966"
+      "reason": "Forward Moonlight media with HDR validation and 10 ms stereo capability; no diagnostic-only SPS extraction or timing collection.",
+      "sha256": "b77d664de85db868cc8a778b2eb8eae303fd99a534aa97d82d1fdb64394cd2b6"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1584,8 +1584,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
-      "reason": "Keep inherited media cases; add 480p30/500 kbps consumer checks, wrong-mode rejection, exact encoded bytes/RTP timestamps and diagnostic OFF. Verify audio loss timing, unchanged payloads and lifecycle with diagnostics on/off for stereo and surround. Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Require HEVC to qualify encoded colors as unverified rather than trusting host flags.",
-      "sha256": "93c2666730f38b8908c795fb96a107f52d00ec8b84895691458da55afaef7806"
+      "reason": "Verify HDR/video forwarding, keyframe handling and the stereo 10 ms capability without diagnostic-only fields.",
+      "sha256": "1f2a863a98e49d0bc4bb2da5a82814f1117c12598c5472c3b77377f74d642001"
     },
     {
       "destination": "gateway/vcpkg.json",
