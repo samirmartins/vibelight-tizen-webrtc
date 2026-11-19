@@ -1664,12 +1664,12 @@
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.h",
-      "sha256": "f234c09cfc7e80479c4d87155f56d96a1b384267adfc6f52f4e49a2c8a73d111",
+      "sha256": "98f67bc8282d70d30e9d34d359004f891a39ab28da28e635feb761069e271095",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Declare the shared gateway track factory and RTP constants."
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.cpp",
-      "sha256": "62a4f0a90374f54fc980ebb027efddafa4e531489c5dade27a8bca9a13962291",
+      "sha256": "a61cbf106312d3aeb1c4ae48b5afbcfcdcbdd53c0c9ca074f86de1fdbb29b7e3",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Return owned AV1 fragments directly, preserving RTP framing. Build the production video/audio tracks in one place for the product and native playout bench."
     },
     {
@@ -2362,8 +2362,8 @@
     },
     {
       "destination": "gateway/tests/WebRtcMediaTracksTest.cpp",
-      "note": "Check the production SDP, SSRC/payload identity and HDR color-space offer produced by the shared track factory.",
-      "sha256": "b95bb60ef992d2de6e913e1dd6d487e931f1514b2b75f6c1d254e24becec230d"
+      "note": "Check the production SDP, SSRC/payload identity, per-track stream ids and HDR color-space offer produced by the shared track factory.",
+      "sha256": "dcfaeb2e673da42e780518b11ba3beba8608268ea6393cb5a41d97dd3450bc20"
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"

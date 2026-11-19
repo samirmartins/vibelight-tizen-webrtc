@@ -51,7 +51,6 @@ WebRtcMediaTracks addWebRtcMediaTracks(rtc::PeerConnection& peerConnection,
 {
     WebRtcMediaTracks tracks;
     const std::string cname(WebRtcRtpCname);
-    const std::string streamId(WebRtcMediaStreamId);
 
     rtc::Description::Video video("video", rtc::Description::Direction::SendOnly);
     if (settings.codec == VideoCodec::HEVC) {
@@ -68,7 +67,7 @@ WebRtcMediaTracks addWebRtcMediaTracks(rtc::PeerConnection& peerConnection,
         video.addExtMap(rtc::Description::Entry::ExtMap(
             PreferredWebRtcColorSpaceExtensionId, std::string(WebRtcColorSpaceExtensionUri)));
     }
-    video.addSSRC(WebRtcVideoSsrc, cname, streamId, "video");
+    video.addSSRC(WebRtcVideoSsrc, cname, std::string(WebRtcVideoStreamId), "video");
     tracks.video = peerConnection.addTrack(video);
 
     tracks.videoRtp = std::make_shared<rtc::RtpPacketizationConfig>(
@@ -88,7 +87,7 @@ WebRtcMediaTracks addWebRtcMediaTracks(rtc::PeerConnection& peerConnection,
                             "multiopus/48000/" + std::to_string(settings.audioChannels),
                             opusFormatParameters(settings));
     }
-    audio.addSSRC(WebRtcAudioSsrc, cname, streamId, "audio");
+    audio.addSSRC(WebRtcAudioSsrc, cname, std::string(WebRtcAudioStreamId), "audio");
     tracks.audio = peerConnection.addTrack(audio);
 
     tracks.audioRtp = std::make_shared<rtc::RtpPacketizationConfig>(

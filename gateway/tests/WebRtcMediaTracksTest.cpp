@@ -21,6 +21,19 @@ bool has(const std::string& text, const std::string& part)
     return text.find(part) != std::string::npos;
 }
 
+// Stream id of the "a=msid:<stream> <track>" line that names the given track.
+std::string msidStreamId(const std::string& sdp, const std::string& track)
+{
+    const std::string suffix = " " + track;
+    for (std::size_t at = sdp.find("a=msid:"); at != std::string::npos; at = sdp.find("a=msid:", at + 1)) {
+        const auto end = sdp.find_first_of("\r\n", at);
+        const auto line = sdp.substr(at + 7, end - at - 7);
+        if (line.size() > suffix.size() && line.compare(line.size() - suffix.size(), suffix.size(), suffix) == 0)
+            return line.substr(0, line.size() - suffix.size());
+    }
+    return {};
+}
+
 std::string offerFor(const gateway::StreamSettings& settings, gateway::WebRtcMediaTracks* tracksOut = nullptr)
 {
     rtc::Configuration configuration;
@@ -64,6 +77,18 @@ int main()
         require(has(sdp, "a=ssrc:42 cname:moonlight-webrtc") && has(sdp, "a=ssrc:43 cname:moonlight-webrtc"),
                 "Offer lacks the shared CNAME for both SSRCs");
         require(!has(sdp, "a=recvonly") && !has(sdp, "a=sendrecv"), "Media tracks must stay send-only");
+
+        // Separate stream ids keep libwebrtc's A/V synchronizer from delaying
+        // video to match the audio jitter buffer; the reference clients play
+        // the two streams independently. Same CNAME stays for RTCP.
+        const auto videoStream = msidStreamId(sdp, "video");
+        const auto audioStream = msidStreamId(sdp, "audio");
+        require(!videoStream.empty() && !audioStream.empty(), "Offer lacks a stream id for a track");
+        require(videoStream != audioStream,
+                "Video and audio share a stream id and would be synchronized by the receiver");
+        require(has(sdp, "a=ssrc:42 msid:" + videoStream + " video")
+                    && has(sdp, "a=ssrc:43 msid:" + audioStream + " audio"),
+                "SSRC msid lines do not match the media stream ids");
 
         settings.codec = gateway::VideoCodec::HEVC;
         settings.hdr = true;

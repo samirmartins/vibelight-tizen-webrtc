@@ -27,7 +27,11 @@ inline constexpr std::uint32_t WebRtcVideoSsrc = 42;
 inline constexpr std::uint32_t WebRtcAudioSsrc = 43;
 inline constexpr std::uint32_t WebRtcVideoRtpClockRate = 90000;
 inline constexpr std::string_view WebRtcRtpCname = "moonlight-webrtc";
-inline constexpr std::string_view WebRtcMediaStreamId = "stream1";
+// Distinct stream ids put audio and video in separate receiver sync groups: the
+// A/V synchronizer must not delay video to the audio jitter buffer (the reference
+// clients play the streams independently). Both keep one CNAME for RTCP.
+inline constexpr std::string_view WebRtcVideoStreamId = "video-stream";
+inline constexpr std::string_view WebRtcAudioStreamId = "audio-stream";
 
 class WebRtcMediaSender final : public MediaSender {
 public:

@@ -81,6 +81,9 @@ function aggregate(runs){
   const pick=(name,get)=>{out[name]=median(runs.map(get));};
   pick('receiveToPresentP50Ms',r=>r.receiveToPresentMs.p50);pick('receiveToPresentP95Ms',r=>r.receiveToPresentMs.p95);
   pick('receiveToPresentMeanMs',r=>r.receiveToPresentMs.mean);pick('presentIntervalStddevMs',r=>r.presentIntervalMs.stddev);
+  // Estimate only: audio jitter-buffer delay minus mean video receive-to-present. Positive = picture ahead of
+  // sound; excludes audio device output latency. Chrome's estimatedPlayoutTimestamp is absent without A/V sync.
+  pick('videoAheadOfAudioEstimateMs',r=>r.audio.jitterBufferDelayMsPerSample-r.receiveToPresentMs.mean);
   pick('videoJitterBufferDelayMs',r=>r.video.jitterBufferDelayMsPerFrame);pick('videoJitterBufferTargetMs',r=>r.video.jitterBufferTargetMsPerFrame);
   pick('videoDecodeMs',r=>r.video.decodeMsPerFrame);pick('audioJitterBufferDelayMs',r=>r.audio.jitterBufferDelayMsPerSample);
   pick('audioJitterBufferTargetMs',r=>r.audio.jitterBufferTargetMsPerSample);pick('videoFramesDropped',r=>r.video.framesDropped);
