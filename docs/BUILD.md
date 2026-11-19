@@ -105,6 +105,15 @@ Forwarding backpressure checks combine the actual Moonlight queue primitive with
 the production media bridge and a deliberately blocked test sender. They verify
 FIFO/drain/shutdown, encoded bytes and audio gaps at the current queue bounds;
 they do not operate the live RTP queues, measure the network/TV or certify throughput.
+`WebRtcMediaTracks` checks the shared production track factory's SDP, SSRC/payload
+identity and HDR offer. With the loopback option, `node test/playout-bench-browser.cjs`
+runs the production tracks and `WebRtcMediaSender` against the real client in a local
+Chromium (paced 60 fps H.264, 10 ms Opus, ffmpeg-generated clips) and writes a bounded
+summary to `local-data/evidence/playout-bench/playout-<VIBELIGHT_BENCH_LABEL>.json`:
+receive-to-present p50/p95, jitter-buffer delay/target, decode time and cadence.
+Set `MOONLIGHT_TEST_CHROME` for a different browser. It is a PC loopback measurement
+(headless compositor, no TV decoder or network), useful for before/after comparison
+of the same machine in one session, not as a latency claim.
 For actual NACK retention/recovery tests on the portable build, also configure with
 `-DVIBELIGHT_RTC_TEST_SOURCES=/path/to/workspace/local-data/dependencies/windows-cache/windows-sources`.
 This reuses four unmodified libdatachannel source files from the verified offline

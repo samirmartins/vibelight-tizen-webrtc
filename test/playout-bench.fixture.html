@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Loopback playout bench</title></head>
+<body><video id="media" autoplay playsinline muted></video>
+<script type="module">
+import {WebRtcMedia} from '/client/gateway/src/webrtc-media.mjs';
+const params=new URLSearchParams(location.search);
+const WARMUP_MS=Number(params.get('warmup'))*1000,WINDOW_MS=Number(params.get('window'))*1000;
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const post=(path,body)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const percentile=(sorted,p)=>sorted.length?sorted[Math.min(sorted.length-1,Math.floor(p*sorted.length))]:null;
+const round=value=>value===null||value===undefined||!isFinite(value)?null:Math.round(value*1000)/1000;
+function summarize(values){
+  const sorted=values.slice().sort((a,b)=>a-b),n=sorted.length;
+  const mean=n?sorted.reduce((a,b)=>a+b,0)/n:null;
+  const variance=n?sorted.reduce((a,b)=>a+(b-mean)*(b-mean),0)/n:null;
+  return {n,p50:round(percentile(sorted,0.5)),p95:round(percentile(sorted,0.95)),mean:round(mean),
+    stddev:round(variance===null?null:Math.sqrt(variance)),max:round(n?sorted[n-1]:null)};
+}
+async function snapshot(peer){
+  const out={video:{},audio:{}};
+  (await peer.getStats()).forEach(report=>{
+    if(report.type==='inbound-rtp'&&!report.isRemote)out[report.kind]=report;
+  });
+  return out;
+}
+const delta=(after,before,key)=>typeof after[key]==='number'?after[key]-(before[key]||0):null;
+// Per-emitted-frame mean in ms of a cumulative seconds counter.
+const perFrame=(after,before,total,count)=>{
+  const frames=delta(after,before,count);
+  return frames>0?round(1000*delta(after,before,total)/frames):null;
+};
+(async()=>{
+  const settings={width:1280,height:720,fps:60,bitrateKbps:12000,codec:'h264',hdr:false,audioChannels:2,playHostAudio:false,optimizeGames:true};
+  let result;
+  try{
+    const video=document.getElementById('media');
+    const send=message=>post('/send',message);
+    const media=new WebRtcMedia(video,send,()=>{});
+    media.prepare(settings);
+    let ready=false,streaming=false,finished=false;
+    media.onReady=()=>{ready=true;};
+    media.onFailure=reason=>{if(!finished)post('/result',{status:'FAIL',code:'MEDIA_FAILURE',detail:String(reason)});};
+    let offerSdp='',answerSdp='';
+    const handle=async message=>{
+      if(message.type==='offer'){offerSdp=message.sdp;await media.offer({sessionId:1,sdp:message.sdp});}
+      else if(message.type==='candidate')await media.candidate({sessionId:1,candidate:message.candidate,mid:message.mid});
+      else if(message.type==='streaming')streaming=true;
+      else if(message.type==='error')throw Error('SENDER_'+message.message);
+    };
+    const pump=(async()=>{
+      while(!finished){
+        const messages=await (await fetch('/poll')).json();
+        for(const message of messages)await handle(message);
+        await delay(10);
+      }
+    })();
+    const until=async(predicate,code,limit=30000)=>{
+      const start=performance.now();
+      while(!predicate()){if(performance.now()-start>limit)throw Error(code);await delay(20);}
+    };
+    await until(()=>ready&&streaming,'MEDIA_NOT_READY');
+    answerSdp=media.peer.localDescription.sdp;
+    await delay(WARMUP_MS);
+    const frames=[];
+    let active=true;
+    const onFrame=(now,metadata)=>{
+      if(!active)return;
+      frames.push([metadata.receiveTime,metadata.presentationTime,metadata.expectedDisplayTime,metadata.rtpTimestamp,metadata.presentedFrames]);
+      video.requestVideoFrameCallback(onFrame);
+    };
+    if(!('requestVideoFrameCallback' in video))throw Error('NO_RVFC');
+    const quality0=video.getVideoPlaybackQuality();
+    const before=await snapshot(media.peer);
+    video.requestVideoFrameCallback(onFrame);
+    await delay(WINDOW_MS);
+    active=false;
+    const after=await snapshot(media.peer);
+    const quality1=video.getVideoPlaybackQuality();
+    const receiveToPresent=[],intervals=[];
+    let usable=0;
+    for(let i=0;i<frames.length;i++){
+      if(typeof frames[i][0]==='number'){receiveToPresent.push(frames[i][1]-frames[i][0]);usable++;}
+      if(i>0)intervals.push(frames[i][1]-frames[i-1][1]);
+    }
+    const v0=before.video,v1=after.video,a0=before.audio,a1=after.audio;
+    result={status:'PASS',
+      frames:frames.length,framesWithReceiveTime:usable,
+      receiveToPresentMs:summarize(receiveToPresent),
+      presentIntervalMs:summarize(intervals),
+      video:{
+        jitterBufferDelayMsPerFrame:perFrame(v1,v0,'jitterBufferDelay','jitterBufferEmittedCount'),
+        jitterBufferTargetMsPerFrame:perFrame(v1,v0,'jitterBufferTargetDelay','jitterBufferEmittedCount'),
+        jitterBufferMinimumMsPerFrame:perFrame(v1,v0,'jitterBufferMinimumDelay','jitterBufferEmittedCount'),
+        decodeMsPerFrame:perFrame(v1,v0,'totalDecodeTime','framesDecoded'),
+        framesDecoded:delta(v1,v0,'framesDecoded'),framesDropped:delta(v1,v0,'framesDropped'),
+        freezeCount:delta(v1,v0,'freezeCount'),nackCount:delta(v1,v0,'nackCount'),pliCount:delta(v1,v0,'pliCount'),
+        packetsLost:delta(v1,v0,'packetsLost'),
+        droppedVideoFrames:quality1.droppedVideoFrames-quality0.droppedVideoFrames,
+        totalVideoFrames:quality1.totalVideoFrames-quality0.totalVideoFrames
+      },
+      audio:{
+        jitterBufferDelayMsPerSample:perFrame(a1,a0,'jitterBufferDelay','jitterBufferEmittedCount'),
+        jitterBufferTargetMsPerSample:perFrame(a1,a0,'jitterBufferTargetDelay','jitterBufferEmittedCount'),
+        concealedSamples:delta(a1,a0,'concealedSamples'),
+        insertedSamplesForDeceleration:delta(a1,a0,'insertedSamplesForDeceleration'),
+        removedSamplesForAcceleration:delta(a1,a0,'removedSamplesForAcceleration'),
+        totalSamplesReceived:delta(a1,a0,'totalSamplesReceived'),packetsLost:delta(a1,a0,'packetsLost')
+      },
+      sdp:{offerMsid:(offerSdp.match(/^a=msid:.*$/gm)||[]),offerExtmap:(offerSdp.match(/^a=extmap:.*$/gm)||[]),
+        answerExtmap:(answerSdp.match(/^a=extmap:.*$/gm)||[])},
+      userAgent:navigator.userAgent};
+    finished=true;
+    try{media.close();}catch(_){}
+  }catch(error){
+    result={status:'FAIL',code:/^[A-Z0-9_]+$/.test(error.message)?error.message:'PLAYOUT_BENCH_FAILED',detail:String(error&&error.stack||error).slice(0,400)};
+  }
+  await post('/result',result);
+})();
+</script></body></html>

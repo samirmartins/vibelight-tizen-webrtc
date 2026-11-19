@@ -1,5 +1,8 @@
 #include "webrtc/WebRtcMediaSender.h"
 #include "media/Av1Payload.h"
+#include "media/OpusLayout.h"
+#include "webrtc/SamsungSdp.h"
+#include "webrtc/VideoRetransmission.h"
 
 #include <stdexcept>
 #include <utility>
@@ -40,6 +43,61 @@ void WebRtcMediaSender::sendVideoAccessUnit(VideoCodec codec,
     }
     static_assert(std::is_same_v<VideoAccessUnit, rtc::binary>);
     videoTrack_->sendFrame(std::move(accessUnit), rtc::FrameInfo(rtpTimestamp));
+}
+
+WebRtcMediaTracks addWebRtcMediaTracks(rtc::PeerConnection& peerConnection,
+                                       const StreamSettings& settings,
+                                       std::function<void()> onKeyframeRequest)
+{
+    WebRtcMediaTracks tracks;
+    const std::string cname(WebRtcRtpCname);
+    const std::string streamId(WebRtcMediaStreamId);
+
+    rtc::Description::Video video("video", rtc::Description::Direction::SendOnly);
+    if (settings.codec == VideoCodec::HEVC) {
+        video.addH265Codec(WebRtcVideoPayloadType, hevcFormatParameters(settings));
+    } else if (settings.codec == VideoCodec::AV1) {
+        video.addAV1Codec(WebRtcVideoPayloadType, "profile=0;level-idx=13;tier=0");
+    } else {
+        if (const auto parameters = h264FormatParameters(settings))
+            video.addH264Codec(WebRtcVideoPayloadType, parameters);
+        else video.addH264Codec(WebRtcVideoPayloadType);
+    }
+    video.addAttribute(samsungGameModeImageAttribute(settings, WebRtcVideoPayloadType));
+    if (settings.hdr) {
+        video.addExtMap(rtc::Description::Entry::ExtMap(
+            PreferredWebRtcColorSpaceExtensionId, std::string(WebRtcColorSpaceExtensionUri)));
+    }
+    video.addSSRC(WebRtcVideoSsrc, cname, streamId, "video");
+    tracks.video = peerConnection.addTrack(video);
+
+    tracks.videoRtp = std::make_shared<rtc::RtpPacketizationConfig>(
+        WebRtcVideoSsrc, cname, WebRtcVideoPayloadType, WebRtcVideoRtpClockRate);
+    auto packetizer = makeVideoRtpPacketizer(settings.codec, tracks.videoRtp);
+    packetizer->addToChain(std::make_shared<rtc::RtcpSrReporter>(tracks.videoRtp));
+    packetizer->addToChain(makeVideoNackResponder());
+    packetizer->addToChain(std::make_shared<rtc::PliHandler>(std::move(onKeyframeRequest)));
+    tracks.video->setMediaHandler(packetizer);
+
+    rtc::Description::Audio audio("audio", rtc::Description::Direction::SendOnly);
+    if (settings.audioChannels == 2) {
+        audio.addOpusCodec(WebRtcAudioPayloadType, opusFormatParameters(settings));
+        audio.addAttribute("ptime:" + std::to_string(opusPacketTimeMs(settings)));
+    } else {
+        audio.addAudioCodec(WebRtcAudioPayloadType,
+                            "multiopus/48000/" + std::to_string(settings.audioChannels),
+                            opusFormatParameters(settings));
+    }
+    audio.addSSRC(WebRtcAudioSsrc, cname, streamId, "audio");
+    tracks.audio = peerConnection.addTrack(audio);
+
+    tracks.audioRtp = std::make_shared<rtc::RtpPacketizationConfig>(
+        WebRtcAudioSsrc, cname, WebRtcAudioPayloadType, rtc::OpusRtpPacketizer::DefaultClockRate);
+    auto audioPacketizer = std::make_shared<rtc::OpusRtpPacketizer>(tracks.audioRtp);
+    audioPacketizer->addToChain(std::make_shared<rtc::RtcpSrReporter>(tracks.audioRtp));
+    audioPacketizer->addToChain(std::make_shared<rtc::RtcpNackResponder>());
+    tracks.audio->setMediaHandler(audioPacketizer);
+    return tracks;
 }
 
 std::shared_ptr<rtc::RtpPacketizer> makeVideoRtpPacketizer(

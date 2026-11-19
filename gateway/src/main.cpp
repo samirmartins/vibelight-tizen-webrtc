@@ -69,17 +69,12 @@ namespace {
 
 using Json = nlohmann::json;
 
-constexpr std::uint8_t VideoPayloadType = 96;
-constexpr std::uint8_t AudioPayloadType = 111;
-constexpr rtc::SSRC VideoSsrc = 42;
-constexpr rtc::SSRC AudioSsrc = 43;
+constexpr std::uint8_t VideoPayloadType = gateway::WebRtcVideoPayloadType;
+constexpr std::uint8_t AudioPayloadType = gateway::WebRtcAudioPayloadType;
 constexpr double VideoFrameRate = 60.0;
-constexpr std::uint32_t VideoRtpClockRate = 90000;
-constexpr std::uint32_t AudioRtpClockRate = 48000;
+constexpr std::uint32_t VideoRtpClockRate = gateway::WebRtcVideoRtpClockRate;
 constexpr auto VideoSamplePath = "samples/test-720p60.h264";
 constexpr auto AudioSamplePath = "samples/test-tone-48k-stereo.opus";
-constexpr auto RtpCname = "moonlight-webrtc";
-constexpr auto MediaStreamId = "stream1";
 // Artwork is capped at 8 MiB before Base64 and JSON framing expand it for WebSocket transport.
 constexpr std::size_t MaxGatewayWebSocketMessageSize = 12 * 1024 * 1024;
 volatile std::sig_atomic_t ConsoleShutdownRequested = 0;
@@ -740,40 +735,8 @@ private:
             }
         });
 
-        rtc::Description::Video video("video", rtc::Description::Direction::SendOnly);
-        if (settings.codec == gateway::VideoCodec::HEVC) {
-            video.addH265Codec(
-                VideoPayloadType, gateway::hevcFormatParameters(settings));
-        } else if (settings.codec == gateway::VideoCodec::AV1) {
-            video.addAV1Codec(VideoPayloadType, "profile=0;level-idx=13;tier=0");
-        } else {
-            if (const auto parameters = gateway::h264FormatParameters(settings))
-                video.addH264Codec(VideoPayloadType, parameters);
-            else video.addH264Codec(VideoPayloadType);
-        }
-        video.addAttribute(
-            gateway::samsungGameModeImageAttribute(settings, VideoPayloadType));
-        if (settings.hdr) {
-            video.addExtMap(rtc::Description::Entry::ExtMap(
-                gateway::PreferredWebRtcColorSpaceExtensionId,
-                std::string(gateway::WebRtcColorSpaceExtensionUri)));
-        }
-        video.addSSRC(VideoSsrc, RtpCname, MediaStreamId, "video");
-
-        session->videoTrack = peerConnection->addTrack(video);
-
-        auto rtpConfiguration = std::make_shared<rtc::RtpPacketizationConfig>(
-            VideoSsrc,
-            RtpCname,
-            VideoPayloadType,
-            VideoRtpClockRate);
-        session->videoRtpConfiguration = rtpConfiguration;
-        session->videoRtpStartTimestamp = rtpConfiguration->startTimestamp;
-        auto packetizer = gateway::makeVideoRtpPacketizer(
-            settings.codec, rtpConfiguration);
-        packetizer->addToChain(std::make_shared<rtc::RtcpSrReporter>(rtpConfiguration));
-        packetizer->addToChain(gateway::makeVideoNackResponder());
-        packetizer->addToChain(std::make_shared<rtc::PliHandler>(
+        auto mediaTracks = gateway::addWebRtcMediaTracks(
+            *peerConnection, settings,
             [this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();
                 currentSession && isCurrentSession(currentSession, sessionId)) {
@@ -799,8 +762,12 @@ private:
                         true, std::memory_order_relaxed);
                 }
             }
-        }));
-        session->videoTrack->setMediaHandler(packetizer);
+        });
+        session->videoTrack = mediaTracks.video;
+        session->videoRtpConfiguration = mediaTracks.videoRtp;
+        session->videoRtpStartTimestamp = mediaTracks.videoRtp->startTimestamp;
+        session->audioTrack = mediaTracks.audio;
+        session->audioRtpStartTimestamp = mediaTracks.audioRtp->startTimestamp;
 
         session->videoTrack->onOpen([this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();
@@ -820,31 +787,6 @@ private:
                 currentSession->requestStreamingStop();
             }
         });
-
-        rtc::Description::Audio audio("audio", rtc::Description::Direction::SendOnly);
-        if (settings.audioChannels == 2) {
-            audio.addOpusCodec(AudioPayloadType, gateway::opusFormatParameters(settings));
-            audio.addAttribute("ptime:" + std::to_string(gateway::opusPacketTimeMs(settings)));
-        } else {
-            audio.addAudioCodec(AudioPayloadType, "multiopus/48000/" + std::to_string(settings.audioChannels),
-                                gateway::opusFormatParameters(settings));
-        }
-        audio.addSSRC(AudioSsrc, RtpCname, MediaStreamId, "audio");
-
-        session->audioTrack = peerConnection->addTrack(audio);
-
-        auto audioRtpConfiguration = std::make_shared<rtc::RtpPacketizationConfig>(
-            AudioSsrc,
-            RtpCname,
-            AudioPayloadType,
-            rtc::OpusRtpPacketizer::DefaultClockRate);
-        session->audioRtpStartTimestamp = audioRtpConfiguration->startTimestamp;
-        auto audioPacketizer =
-            std::make_shared<rtc::OpusRtpPacketizer>(audioRtpConfiguration);
-        audioPacketizer->addToChain(
-            std::make_shared<rtc::RtcpSrReporter>(audioRtpConfiguration));
-        audioPacketizer->addToChain(std::make_shared<rtc::RtcpNackResponder>());
-        session->audioTrack->setMediaHandler(audioPacketizer);
 
         session->audioTrack->onOpen([this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();

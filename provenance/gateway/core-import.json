@@ -1504,8 +1504,8 @@
     },
     {
       "destination": "gateway/src/main.cpp",
-      "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; no diagnostic-only profile logging.",
-      "sha256": "42c1f6d407e4af776bc705fb7fd0ece399461e60340374da91257c5041a574b8"
+      "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared WebRTC track factory; no diagnostic-only profile logging.",
+      "sha256": "4d334c4117d4af31f50685e2eabaaad842aeb65623fe23597401b632a067427a"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -1664,13 +1664,13 @@
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.h",
-      "sha256": "cf48c0a4e00172b4d3ecad93f2ea024d9fd91b26c419e32ee14d84a68f5a8641",
-      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+      "sha256": "f234c09cfc7e80479c4d87155f56d96a1b384267adfc6f52f4e49a2c8a73d111",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Declare the shared gateway track factory and RTP constants."
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.cpp",
-      "sha256": "d36b0a2bf915553614e89d5601059396ccb6dee9cb80b44e14cc751edafbff34",
-      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Return owned AV1 fragments directly, preserving RTP framing."
+      "sha256": "62a4f0a90374f54fc980ebb027efddafa4e531489c5dade27a8bca9a13962291",
+      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Return owned AV1 fragments directly, preserving RTP framing. Build the production video/audio tracks in one place for the product and native playout bench."
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
@@ -2277,7 +2277,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "db8b823d1797dc80fb313cd42c8ae1ca124019f9264e4b1156c64ed0ddf36fc3",
+      "sha256": "ea91aa852878c093fb662e4eb9968aaecd73c45eebec7c77d1d25c1353666589",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references Register opt-in native tests using the actual pinned RTC transports."
     },
     {
@@ -2354,6 +2354,16 @@
       "destination": "packaging/webrtc-icon.png",
       "note": "Derived from the frozen VibeLight launcher icon with the approved WebRTC caption, rendered from the approved HTML/CSS layout at 512x512 with Chromium.",
       "sha256": "e5beb6711996a8c26ae79d74437ad0cae521553f8372049eb1176fce537f40a3"
+    },
+    {
+      "destination": "gateway/tests/PlayoutBenchSender.cpp",
+      "note": "Loopback bench sender: production tracks and WebRtcMediaSender with paced H.264/Opus for the browser playout bench; not a CTest case.",
+      "sha256": "9c427ca9e8dc5b3332522f1bc553232d2710f101eeba127d1be46aba07ed252f"
+    },
+    {
+      "destination": "gateway/tests/WebRtcMediaTracksTest.cpp",
+      "note": "Check the production SDP, SSRC/payload identity and HDR color-space offer produced by the shared track factory.",
+      "sha256": "b95bb60ef992d2de6e913e1dd6d487e931f1514b2b75f6c1d254e24becec230d"
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"

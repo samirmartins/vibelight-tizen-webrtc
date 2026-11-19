@@ -1,0 +1,148 @@
+// Loopback playout bench sender. It builds the production WebRTC tracks and
+// sends paced H.264 and Opus through the real WebRtcMediaSender to a browser
+// receiver. Signaling is JSON lines on stdin/stdout; it is not a test of
+// decoding quality, host capture or a physical network.
+#include "H264AnnexBReader.h"
+#include "OpusFileReader.h"
+#include "webrtc/WebRtcMediaSender.h"
+
+#include <nlohmann/json.hpp>
+#include <rtc/rtc.hpp>
+
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <mutex>
+#include <string>
+#include <thread>
+
+namespace {
+using Clock = std::chrono::steady_clock;
+using Json = nlohmann::json;
+std::mutex outputMutex;
+
+void emit(const Json& message)
+{
+    const std::lock_guard lock(outputMutex);
+    std::cout << message.dump() << std::endl;
+}
+
+struct Options {
+    std::string video;
+    std::string audio;
+    double seconds = 10;
+    std::string label = "bench";
+};
+
+Options parse(int argc, char** argv)
+{
+    Options options;
+    for (int i = 1; i + 1 < argc; i += 2) {
+        const std::string key = argv[i];
+        if (key == "--video") options.video = argv[i + 1];
+        else if (key == "--audio") options.audio = argv[i + 1];
+        else if (key == "--seconds") options.seconds = std::atof(argv[i + 1]);
+        else throw std::runtime_error("Unknown option: " + key);
+    }
+    if (options.video.empty() || options.audio.empty() || options.seconds <= 0)
+        throw std::runtime_error("Usage: PlayoutBenchSender --video f.h264 --audio f.opus --seconds N");
+    return options;
+}
+}
+
+int main(int argc, char** argv)
+{
+    try {
+        const auto options = parse(argc, argv);
+        const moonlight::H264AnnexBReader video(options.video);
+        const moonlight::OpusFileReader audio(options.audio);
+        const auto settings = gateway::defaultStreamSettings();
+
+        rtc::Configuration configuration;
+        configuration.disableAutoNegotiation = true;
+        auto peer = std::make_shared<rtc::PeerConnection>(configuration);
+        peer->onLocalDescription([](rtc::Description description) {
+            emit({{"type", "offer"}, {"sdp", std::string(description)}});
+        });
+        peer->onLocalCandidate([](rtc::Candidate candidate) {
+            emit({{"type", "candidate"}, {"candidate", candidate.candidate()}, {"mid", candidate.mid()}});
+        });
+
+        rtc::DataChannelInit control;
+        control.reliability.unordered = false;
+        auto controlChannel = peer->createDataChannel("control", control);
+        rtc::DataChannelInit gamepad;
+        gamepad.reliability.unordered = true;
+        gamepad.reliability.maxRetransmits = 0;
+        auto gamepadChannel = peer->createDataChannel("gamepad", gamepad);
+
+        auto tracks = gateway::addWebRtcMediaTracks(*peer, settings, [] {});
+        gateway::WebRtcMediaSender sender(tracks.video, tracks.audio, settings.codec);
+        peer->setLocalDescription();
+
+        auto quit = std::make_shared<std::atomic<bool>>(false);
+        std::thread([peer, quit] {
+            std::string line;
+            while (std::getline(std::cin, line)) {
+                const auto message = Json::parse(line, nullptr, false);
+                if (message.is_discarded()) continue;
+                if (message["type"] == "answer") {
+                    peer->setRemoteDescription(rtc::Description(message["sdp"].get<std::string>(), "answer"));
+                } else if (message["type"] == "candidate") {
+                    peer->addRemoteCandidate(rtc::Candidate(
+                        message["candidate"].get<std::string>(), message["mid"].get<std::string>()));
+                } else if (message["type"] == "quit") {
+                    break;
+                }
+            }
+            quit->store(true);
+        }).detach();
+
+        const auto deadline = Clock::now() + std::chrono::seconds(20);
+        while (!(tracks.video->isOpen() && tracks.audio->isOpen())) {
+            if (Clock::now() > deadline) throw std::runtime_error("Tracks did not open");
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        emit({{"type", "streaming"}});
+
+        const auto start = Clock::now();
+        const auto total = std::chrono::duration<double>(options.seconds);
+        const auto& units = video.accessUnits();
+        const auto& packets = audio.packets();
+        std::size_t videoCount = 0, audioCount = 0, audioSamples = 0;
+        const auto videoBase = tracks.videoRtp->startTimestamp;
+        const auto audioBase = tracks.audioRtp->startTimestamp;
+        std::chrono::duration<double> audioElapsed{0};
+        for (;;) {
+            const std::chrono::duration<double> videoTime(videoCount / 60.0);
+            const bool sendVideo = videoTime <= audioElapsed;
+            const auto due = sendVideo ? videoTime : audioElapsed;
+            if (due >= total) break;
+            std::this_thread::sleep_until(start + std::chrono::duration_cast<Clock::duration>(due));
+            if (sendVideo) {
+                const auto& unit = units[videoCount % units.size()];
+                const auto* begin = reinterpret_cast<const std::byte*>(unit.data());
+                sender.sendVideoAccessUnit(gateway::VideoCodec::H264,
+                    gateway::VideoAccessUnit(begin, begin + unit.size()),
+                    videoBase + static_cast<std::uint32_t>(videoCount * 1500));
+                ++videoCount;
+            } else {
+                const auto index = audioCount % packets.size();
+                sender.sendOpusPacket(packets[index], audioBase + static_cast<std::uint32_t>(audioSamples));
+                audioElapsed += audio.packetDuration(index);
+                audioSamples += audio.packetSampleCounts()[index];
+                ++audioCount;
+            }
+        }
+        emit({{"type", "done"}, {"videoFrames", videoCount}, {"audioPackets", audioCount}});
+        // Keep the connection until the orchestrator finishes measuring.
+        for (int i = 0; i < 3000 && !quit->load(); ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        peer->close();
+        return 0;
+    } catch (const std::exception& error) {
+        emit({{"type", "error"}, {"message", error.what()}});
+        return 1;
+    }
+}

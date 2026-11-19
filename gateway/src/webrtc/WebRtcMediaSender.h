@@ -1,12 +1,15 @@
 #pragma once
 
 #include "media/MediaSender.h"
+#include "session/StreamSettings.h"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string_view>
 
 namespace rtc {
+class PeerConnection;
 class RtpPacketizationConfig;
 class RtpPacketizer;
 class Track;
@@ -17,6 +20,14 @@ namespace gateway {
 inline constexpr std::string_view WebRtcColorSpaceExtensionUri =
     "http://www.webrtc.org/experiments/rtp-hdrext/color-space";
 inline constexpr int PreferredWebRtcColorSpaceExtensionId = 9;
+
+inline constexpr std::uint8_t WebRtcVideoPayloadType = 96;
+inline constexpr std::uint8_t WebRtcAudioPayloadType = 111;
+inline constexpr std::uint32_t WebRtcVideoSsrc = 42;
+inline constexpr std::uint32_t WebRtcAudioSsrc = 43;
+inline constexpr std::uint32_t WebRtcVideoRtpClockRate = 90000;
+inline constexpr std::string_view WebRtcRtpCname = "moonlight-webrtc";
+inline constexpr std::string_view WebRtcMediaStreamId = "stream1";
 
 class WebRtcMediaSender final : public MediaSender {
 public:
@@ -35,6 +46,20 @@ private:
     std::shared_ptr<rtc::Track> audioTrack_;
     VideoCodec videoCodec_;
 };
+
+struct WebRtcMediaTracks {
+    std::shared_ptr<rtc::Track> video;
+    std::shared_ptr<rtc::Track> audio;
+    std::shared_ptr<rtc::RtpPacketizationConfig> videoRtp;
+    std::shared_ptr<rtc::RtpPacketizationConfig> audioRtp;
+};
+
+// Adds the gateway's send-only video and audio tracks, with their SDP
+// description, packetizers and RTCP handlers, to a peer connection. Both the
+// product and the native playout tests build their tracks here.
+WebRtcMediaTracks addWebRtcMediaTracks(rtc::PeerConnection& peerConnection,
+                                       const StreamSettings& settings,
+                                       std::function<void()> onKeyframeRequest);
 
 std::shared_ptr<rtc::RtpPacketizer> makeVideoRtpPacketizer(
     VideoCodec codec,
