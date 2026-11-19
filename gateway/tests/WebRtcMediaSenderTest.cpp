@@ -106,17 +106,18 @@ int main()
                     answerHead + "a=extmap:10 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n"
                                  "m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"),
                 "A negotiated playout-delay extension was not applied");
-        require(playoutConfiguration->playoutDelayId == 10 && playoutConfiguration->playoutDelayMin == 0
-                    && playoutConfiguration->playoutDelayMax == 0,
-                "Playout delay is not min=max=0 under the answered id");
+        require(playoutConfiguration->playoutDelayId == 10 && playoutConfiguration->playoutDelayMin == 1
+                    && playoutConfiguration->playoutDelayMax == 1,
+                "Playout delay is not min=max=10 ms (one 10 ms unit) under the answered id");
+        static_assert(gateway::WebRtcPlayoutDelayMs == 10);
         const auto withExtension = playoutDelayPacket(playoutConfiguration);
         // RTP header (12 bytes) + one-byte extension profile 0xBEDE, one 4-byte word.
         require(withExtension.size() > 12 + 4 + 4 && (withExtension[0] & 0x10) != 0
                     && withExtension[12] == 0xBE && withExtension[13] == 0xDE
                     && withExtension[14] == 0 && withExtension[15] == 1
-                    && withExtension[16] == ((10 << 4) | 2) && withExtension[17] == 0
-                    && withExtension[18] == 0 && withExtension[19] == 0,
-                "RTP packet does not carry playout-delay min=max=0");
+                    && withExtension[16] == ((10 << 4) | 2) && withExtension[17] == 0x00
+                    && withExtension[18] == 0x10 && withExtension[19] == 0x01,
+                "RTP packet does not carry playout-delay min=max=10 ms (0x001001)");
         auto outOfRange = std::make_shared<rtc::RtpPacketizationConfig>(46, "test", 96, 90000);
         require(!gateway::configureVideoPlayoutDelay(
                     outOfRange, answerHead + "a=extmap:15 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n")

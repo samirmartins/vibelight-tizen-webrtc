@@ -15,6 +15,8 @@ const config={
   videoKbps:Number(env.VIBELIGHT_BENCH_VIDEO_KBPS||12000),splitThreads:!!env.VIBELIGHT_BENCH_SPLIT_THREADS,
   // Temporal noise makes frames incompressible, so keyframes approach the VBV size like busy game content.
   noise:Number(env.VIBELIGHT_BENCH_NOISE||0),
+  // Headed Chrome uses the real compositor at the display refresh, where frames can be dropped at vsync (headless cannot).
+  headed:!!env.VIBELIGHT_BENCH_HEADED,hints:env.VIBELIGHT_BENCH_HINTS!=='0',
   paceMbps:Number(env.VIBELIGHT_BENCH_PACE_MBPS||0),paceIntervalMs:Number(env.VIBELIGHT_BENCH_PACE_INTERVAL_MS||1),playoutMaxMs:Number(env.VIBELIGHT_BENCH_PLAYOUT_MAX_MS||0),
   jitter:Number(env.VIBELIGHT_BENCH_JITTER_MS||0),
   // Optional bottleneck link shared by audio and video (bench model, not a real network).
@@ -72,10 +74,10 @@ async function once(dir,clip){
       try{const parsed=JSON.parse(line);if(parsed.type==='link')linkStats=parsed;if(parsed.type==='send-timing')sendTiming=parsed;if(parsed.type==='frame-delivery')frameDelivery=parsed;outbox.push(parsed);}catch(_){}}});
     sender.on('error',()=>done({status:'FAIL',code:'SENDER_UNAVAILABLE'}));
     sender.on('exit',code=>{if(code)done({status:'FAIL',code:'SENDER_EXIT_'+code});});
-    child=cp.spawn(config.chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--no-default-browser-check',
+    child=cp.spawn(config.chrome,[...(config.headed?[]:['--headless=new']),'--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--no-default-browser-check',
       '--disable-background-networking','--disable-extensions','--disable-component-update','--disable-sync','--no-proxy-server',
       '--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns',
-      '--user-data-dir='+profile,`http://127.0.0.1:${server.address().port}/?warmup=${config.warmup}&window=${config.window}`],{stdio:'ignore',detached:true});
+      '--user-data-dir='+profile,`http://127.0.0.1:${server.address().port}/?warmup=${config.warmup}&window=${config.window}&hints=${config.hints?1:0}`],{stdio:'ignore',detached:true});
     child.on('error',()=>done({status:'FAIL',code:'CHROMIUM_UNAVAILABLE'}));
     timer=setTimeout(()=>done({status:'FAIL',code:'BROWSER_TIMEOUT'}),(config.warmup+config.window+30)*1000);
     result=await completed;
@@ -109,7 +111,7 @@ function aggregate(runs){
   pick('videoJitterBufferDelayMs',r=>r.video.jitterBufferDelayMsPerFrame);pick('videoJitterBufferTargetMs',r=>r.video.jitterBufferTargetMsPerFrame);
   pick('videoDecodeMs',r=>r.video.decodeMsPerFrame);pick('audioJitterBufferDelayMs',r=>r.audio.jitterBufferDelayMsPerSample);
   pick('audioJitterBufferTargetMs',r=>r.audio.jitterBufferTargetMsPerSample);pick('videoFramesDropped',r=>r.video.framesDropped);
-  pick('framesPresented',r=>r.frames);pick('videoFreezeCount',r=>r.video.freezeCount);pick('audioConcealedSamples',r=>r.audio.concealedSamples);
+  pick('framesPresented',r=>r.frames);pick('playbackDroppedFrames',r=>r.video.droppedVideoFrames);pick('playbackTotalFrames',r=>r.video.totalVideoFrames);pick('framesDecoded',r=>r.video.framesDecoded);pick('videoFreezeCount',r=>r.video.freezeCount);pick('audioConcealedSamples',r=>r.audio.concealedSamples);
   // Audio stutter and recovery under a shaped link: NetEq stretch, RTP interarrival jitter (RFC 3550) and loss/repair counters.
   pick('audioInsertedSamples',r=>r.audio.insertedSamplesForDeceleration);pick('audioRemovedSamples',r=>r.audio.removedSamplesForAcceleration);
   pick('audioRtpJitterMs',r=>r.audio.rtpJitterMs);pick('videoRtpJitterMs',r=>r.video.rtpJitterMs);pick('audioPacketsLost',r=>r.audio.packetsLost);
@@ -133,7 +135,7 @@ function aggregate(runs){
     }
     if(!report){
       const revision=cp.spawnSync('git',['-C',root,'rev-parse','--short','HEAD'],{encoding:'utf8'}).stdout.trim();
-      report={status:'PASS',label:config.label,videoSendJitterMs:config.jitter,pacing:config.paceMbps>0?{mbps:config.paceMbps,intervalMs:config.paceIntervalMs}:null,playoutMaxMs:config.playoutMaxMs||null,clip:clip.source,sourceVideoKbps:config.videoKbps,link:config.linkMbps>0?{mbps:config.linkMbps,lossPercent:config.linkLoss,queueLimitMs:config.linkQueueMs}:null,sourceRevision:revision,warmupSeconds:config.warmup,windowSeconds:config.window,
+      report={status:'PASS',label:config.label,videoSendJitterMs:config.jitter,headed:config.headed,receiverHints:config.hints,pacing:config.paceMbps>0?{mbps:config.paceMbps,intervalMs:config.paceIntervalMs}:null,playoutMaxMs:config.playoutMaxMs||null,clip:clip.source,sourceVideoKbps:config.videoKbps,link:config.linkMbps>0?{mbps:config.linkMbps,lossPercent:config.linkLoss,queueLimitMs:config.linkQueueMs}:null,sourceRevision:revision,warmupSeconds:config.warmup,windowSeconds:config.window,
         userAgent:runs[0].userAgent,summary:aggregate(runs),sdp:runs[0].sdp,
         runs:runs.map(({userAgent,sdp,...rest})=>rest)};
     }

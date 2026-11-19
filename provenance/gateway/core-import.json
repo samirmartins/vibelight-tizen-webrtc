@@ -1470,12 +1470,12 @@
     {
       "destination": "client/gateway/src/webrtc-media.mjs",
       "reason": "Set feature-detected receiver playout hints to zero for the lowest requested delay; best-effort hint, not an adaptive ceiling.",
-      "sha256": "44258797fa621df5f9f5b68390d4a31b2f75cbe1596621c7040d9647c3f024e2"
+      "sha256": "1d1840e26abe40e7341e70ceea8a9089c11e3596e739f5cd7685d206dac37afe"
     },
     {
       "destination": "client/gateway/tests/client.test.mjs",
       "reason": "Cover receiver playout hint application and integration with track events.",
-      "sha256": "1a0502c6f93c1804c27561eefadd95c6f0675e881429a8e397cd3792e55a9814"
+      "sha256": "9ff24872994251b98f637a9afecd65ed469b78c8e085d79e2ce7dd3862cfb8af"
     },
     {
       "destination": "client/gateway/tests/gameplay.test.mjs",
@@ -1664,12 +1664,12 @@
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.h",
-      "sha256": "9c7bdad92e862857a527e573c56e4bc6305b5645ddd01260aea50f5ca5c3c153",
+      "sha256": "66b2ba145711b69af1859cf2d1a2a0e2ede2989d4c9fd1c72bf045d4f8386dc0",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Declare the shared gateway track factory, RTP constants and negotiated playout-delay helper."
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.cpp",
-      "sha256": "f7cd8c8dbf0a3fd2611be23eaef3e2d2f620dc94ab7a8cdfcc47707d070572c3",
+      "sha256": "0bf2c529e48b3cc39012cd1830b5f4f5c33971c3216ebb806139be5c0d399ae2",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Return owned AV1 fragments directly, preserving RTP framing. Build the production tracks in one place, offer and apply the playout-delay extension."
     },
     {
@@ -1690,7 +1690,7 @@
     {
       "destination": "gateway/tests/WebRtcMediaSenderTest.cpp",
       "reason": "Check actual RTP output and allocations for full AV1 fragments; verify the negotiated playout-delay extension bytes.",
-      "sha256": "eef5c4efbb7b47e4a349fc83a7ff4aa0d7ec4a285f9d7dd6667dd9f314d8f402"
+      "sha256": "bc5507571100f216cb1518b42abda6abc39e28901450bd0162743ece934afdae"
     },
     {
       "destination": "gateway/src/media/Av1Payload.cpp",

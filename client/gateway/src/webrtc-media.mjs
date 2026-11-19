@@ -3,21 +3,23 @@ import {verifyMediaSdp,requestSurroundAnswer} from './media-negotiation.mjs';
 // A receiver hint, not an adaptive jitter ceiling. Zero asks the browser for
 // the lowest playout delay it is willing to honor; a browser may clamp or ignore it.
 export const LOW_LATENCY_PLAYOUT_HINT=0;
-export function applyLowLatencyPlayout(receiver){
+// The video receiver keeps this floor (matches the gateway's playout-delay extension); audio keeps the lowest hint.
+export const VIDEO_PLAYOUT_FLOOR_MS=10;
+export function applyLowLatencyPlayout(receiver,floorMs=LOW_LATENCY_PLAYOUT_HINT){
   if(!receiver)return false;
   let applied=false;
   try{
-    if('jitterBufferTarget' in receiver){receiver.jitterBufferTarget=LOW_LATENCY_PLAYOUT_HINT;applied=true;}
+    if('jitterBufferTarget' in receiver){receiver.jitterBufferTarget=floorMs;applied=true;}
   }catch(_){/* Unsupported or read-only on this engine. */}
   try{
     // Legacy Chrome name uses seconds; zero has the same meaning in both units.
-    if('playoutDelayHint' in receiver){receiver.playoutDelayHint=LOW_LATENCY_PLAYOUT_HINT/1000;applied=true;}
+    if('playoutDelayHint' in receiver){receiver.playoutDelayHint=floorMs/1000;applied=true;}
   }catch(_){/* Unsupported or read-only on this engine. */}
   return applied;
 }
 function configureReceivers(peer){
   let applied=false;
-  try{for(const receiver of peer?.getReceivers?.()??[])if(applyLowLatencyPlayout(receiver))applied=true;}catch(_){/* Optional API. */}
+  try{for(const receiver of peer?.getReceivers?.()??[])if(applyLowLatencyPlayout(receiver,receiver.track?.kind==='video'?VIDEO_PLAYOUT_FLOOR_MS:LOW_LATENCY_PLAYOUT_HINT))applied=true;}catch(_){/* Optional API. */}
   return applied;
 }
 // Media uses the browser directly: no WASM decoder, AudioWorklet or second pacer.
@@ -49,7 +51,7 @@ export class WebRtcMedia {
     };
     peer.ontrack=event=>{
       if(!current()){event.track.stop();return;}
-      applyLowLatencyPlayout(event.receiver);
+      applyLowLatencyPlayout(event.receiver,event.track?.kind==='video'?VIDEO_PLAYOUT_FLOOR_MS:LOW_LATENCY_PLAYOUT_HINT);
       if(!['video','audio'].includes(event.track.kind)||stream.getTracks().some(t=>t.kind===event.track.kind)) {
         this.onFailure('Unexpected media track');this.close();return;
       }

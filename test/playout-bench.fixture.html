@@ -4,6 +4,9 @@
 <script type="module">
 import {WebRtcMedia} from '/client/gateway/src/webrtc-media.mjs';
 const params=new URLSearchParams(location.search);
+// Arm without the receiver hints (jitterBufferTarget/playoutDelayHint): the engine ignores writes to them.
+if(params.get('hints')==='0'&&window.RTCRtpReceiver)for(const name of ['jitterBufferTarget','playoutDelayHint'])
+  Object.defineProperty(RTCRtpReceiver.prototype,name,{configurable:true,get(){return null;},set(){}});
 const WARMUP_MS=Number(params.get('warmup'))*1000,WINDOW_MS=Number(params.get('window'))*1000;
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const post=(path,body)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

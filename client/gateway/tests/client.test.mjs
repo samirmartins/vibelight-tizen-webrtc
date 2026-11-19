@@ -4,7 +4,7 @@ import {Preferences,defaults,streamRequest} from '../src/preferences.mjs';
 import {NetworkWorker} from '../src/network-worker.mjs';
 import {GatewayClient} from '../src/gateway-client.mjs';
 import {WebRtcMedia} from '../src/webrtc-media.mjs';
-import {applyLowLatencyPlayout} from '../src/webrtc-media.mjs';
+import {applyLowLatencyPlayout,VIDEO_PLAYOUT_FLOOR_MS} from '../src/webrtc-media.mjs';
 import {SessionController} from '../src/session-controller.mjs';
 import {WakeService} from '../src/wake-service.mjs';
 
@@ -176,6 +176,10 @@ test('receiver playout hints request the lowest delay when the engine exposes th
   assert.equal(applyLowLatencyPlayout(receiver),true);
   assert.equal(receiver.jitterBufferTarget,0);
   assert.equal(receiver.playoutDelayHint,0);
+  // Video keeps a 10 ms floor so decoded frames are spaced by their timestamps instead of one dropped per vsync.
+  const video={jitterBufferTarget:180,playoutDelayHint:.25};
+  assert.equal(applyLowLatencyPlayout(video,VIDEO_PLAYOUT_FLOOR_MS),true);
+  assert.equal(video.jitterBufferTarget,10);assert.equal(video.playoutDelayHint,0.01);
   const readOnly={get jitterBufferTarget(){return 120;},set jitterBufferTarget(_){throw new Error('read-only');},
     get playoutDelayHint(){return .1;},set playoutDelayHint(_){throw new Error('read-only');}};
   assert.doesNotThrow(()=>applyLowLatencyPlayout(readOnly));
@@ -190,8 +194,8 @@ for(const first of ['video','audio']) test(`media keeps native A/V grouping when
   peer.ontrack({track:first==='video'?image:audio,receiver:first==='video'?videoReceiver:audioReceiver});
   assert.equal(video.srcObject,null);
   peer.ontrack({track:first==='video'?audio:image,receiver:first==='video'?audioReceiver:videoReceiver});
-  assert.equal(videoReceiver.jitterBufferTarget,0);
-  assert.equal(audioReceiver.jitterBufferTarget,0);
+  assert.equal(videoReceiver.jitterBufferTarget,10);assert.equal(videoReceiver.playoutDelayHint,0.01);
+  assert.equal(audioReceiver.jitterBufferTarget,0);assert.equal(audioReceiver.playoutDelayHint,0);
   assert.equal(video.srcObject,result.stream);
   assert.deepEqual(video.srcObject.getVideoTracks(),[image]);
   assert.deepEqual(video.srcObject.getAudioTracks(),[audio]);
