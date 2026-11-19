@@ -1550,7 +1550,7 @@
     {
       "destination": "gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp",
       "reason": "Forward UTF-8 text and high-resolution scroll, parse bounded tuning configuration, apply shaping/inversion/swap and detect families by vendor id.",
-      "sha256": "24594118a92045f780ad5e26e628a3d136a863865b6cf200ea2bb0703e8c432c"
+      "sha256": "5e9dac0c46965e4b37d08418f475cfccede87044b5fcbfab49ea27e8b388adbb"
     },
     {
       "destination": "gateway/src/session/StreamSettings.cpp",

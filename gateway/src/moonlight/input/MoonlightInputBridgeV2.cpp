@@ -870,6 +870,7 @@ void MoonlightInputBridge::announceControllerLocked(Controller& controller)
         controller.capabilities);
     if (result == 0) {
         controller.announced = true;
+        if (controller.mouseMode && !controlSender_) workerCondition_.notify_one();
         queueControlMessageLocked(Json{
             {"v", GamepadProtocolVersion},
             {"type", "controller-status"},
@@ -1027,6 +1028,10 @@ void MoonlightInputBridge::queueControlMessageLocked(std::string message)
 
 void MoonlightInputBridge::queueMouseModeStatusLocked(const Controller& controller)
 {
+    if (!controlSender_) {
+        workerCondition_.notify_one();
+        return;
+    }
     queueControlMessageLocked(Json{
         {"v", GamepadProtocolVersion},
         {"type", "mouse-mode"},
@@ -1058,19 +1063,29 @@ void MoonlightInputBridge::workerLoop(std::stop_token stopToken)
         std::vector<std::pair<std::int16_t, std::int16_t>> movements;
         {
             std::unique_lock lock(mutex_);
-            workerCondition_.wait_until(lock, nextMouseTick, [&] {
-                return shutdown_ || !pendingControlMessages_.empty()
-                    || stopToken.stop_requested();
-            });
+            const auto mouseActive = [&] {
+                return moonlightSessionActive_ && std::ranges::any_of(controllers_, [](const auto& item) {
+                    return item.second.announced && item.second.mouseMode;
+                });
+            };
+            const auto workReady = [&] {
+                return shutdown_ || !pendingControlMessages_.empty() || stopToken.stop_requested();
+            };
+            // Only analog mouse emulation needs a clock. Rumble, releases and
+            // other control messages always wake this worker on demand.
+            if (mouseActive()) {
+                workerCondition_.wait_until(lock, nextMouseTick, [&] { return workReady() || !mouseActive(); });
+            } else {
+                workerCondition_.wait(lock, [&] { return workReady() || mouseActive(); });
+            }
             if (shutdown_ || stopToken.stop_requested()) {
                 break;
             }
             messages.swap(pendingControlMessages_);
             const auto now = Clock::now();
-            if (now >= nextMouseTick) {
+            if (now >= nextMouseTick && mouseActive()) {
                 for (const auto& [clientControllerId, controller] : controllers_) {
-                    if (moonlightSessionActive_ && controller.announced
-                        && controller.mouseMode) {
+                    if (controller.announced && controller.mouseMode) {
                         const auto delta = mouseDelta(controller.latestState);
                         if (delta.first != 0 || delta.second != 0) {
                             movements.push_back(delta);
