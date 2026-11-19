@@ -190,11 +190,72 @@ std::vector<std::uint8_t> syntheticMain10Sps()
     return nal;
 }
 
+
+// A WebRTC PLI is satisfied by the next IDR forwarded after it. Returning
+// DR_NEED_IDR for that IDR would make Moonlight flush its queue and request a
+// second keyframe (a needless bitrate spike and extra freeze).
+void checkKeyframeRequestCoalescing(bool diagnosticsEnabled)
+{
+    RecordingMediaSender sender;
+    gateway::MoonlightMediaBridge::Logger logger;
+    if (diagnosticsEnabled) logger = [](const std::string&) {};
+    gateway::MoonlightMediaBridge bridge(sender, gateway::defaultStreamSettings(), std::move(logger));
+    auto* callbacks = bridge.videoCallbacks();
+    require(callbacks->setup(VIDEO_FORMAT_H264, 1280, 720, 60, &bridge, 0) == 0, "Keyframe-test setup failed");
+    callbacks->start();
+
+    std::array<char, 6> sps = {0, 0, 0, 1, 0x67, 0x01};
+    std::array<char, 6> pps = {0, 0, 0, 1, 0x68, 0x02};
+    std::array<char, 7> idr = {0, 0, 0, 1, 0x65, 0x03, 0x04};
+    LENTRY idrEntry{nullptr, idr.data(), static_cast<int>(idr.size()), BUFFER_TYPE_PICDATA};
+    LENTRY ppsEntry{&idrEntry, pps.data(), static_cast<int>(pps.size()), BUFFER_TYPE_PPS};
+    LENTRY spsEntry{&ppsEntry, sps.data(), static_cast<int>(sps.size()), BUFFER_TYPE_SPS};
+    DECODE_UNIT idrUnit{};
+    idrUnit.frameType = FRAME_TYPE_IDR;
+    idrUnit.fullLength = static_cast<int>(sps.size() + pps.size() + idr.size());
+    idrUnit.bufferList = &spsEntry;
+    std::array<char, 7> pframe = {0, 0, 0, 1, 0x41, 0x05, 0x06};
+    LENTRY pframeEntry{nullptr, pframe.data(), static_cast<int>(pframe.size()), BUFFER_TYPE_PICDATA};
+    DECODE_UNIT pframeUnit{};
+    pframeUnit.frameType = FRAME_TYPE_PFRAME;
+    pframeUnit.fullLength = static_cast<int>(pframe.size());
+    pframeUnit.bufferList = &pframeEntry;
+    const auto submit = [&](DECODE_UNIT& unit) { return callbacks->submitDecodeUnit(&unit); };
+
+    // Repeated PLIs before the next frame are one request.
+    for (int i = 0; i < 3; ++i) bridge.onWebRtcKeyframeRequest();
+    require(submit(pframeUnit) == DR_NEED_IDR, "A PLI did not request an IDR");
+    require(submit(pframeUnit) == DR_OK, "Repeated PLIs produced more than one IDR request");
+
+    // PLIs that arrive while the requested IDR is outstanding do not request another.
+    bridge.onWebRtcKeyframeRequest();
+    bridge.onWebRtcKeyframeRequest();
+    require(submit(idrUnit) == DR_OK, "The IDR that satisfies pending PLIs requested a second IDR");
+    require(!bridge.hasPendingIdrRequest(), "A forwarded IDR left a keyframe request pending");
+    require(submit(pframeUnit) == DR_OK, "A satisfied PLI requested another IDR on the next frame");
+    require(sender.video.size() == 4 && sender.video[2].data.size() == 6 + 6 + 7,
+            "The satisfying IDR was not forwarded intact");
+
+    // A PLI answered directly by an IDR (no intermediate request) needs no request at all.
+    bridge.onWebRtcKeyframeRequest();
+    require(submit(idrUnit) == DR_OK, "An IDR following a PLI requested another IDR");
+    require(!bridge.hasPendingIdrRequest(), "The IDR did not consume the PLI");
+    require(submit(pframeUnit) == DR_OK, "The satisfied PLI leaked to the next frame");
+
+    // A PLI that arrives after the IDR was forwarded is a new loss event.
+    bridge.onWebRtcKeyframeRequest();
+    require(submit(pframeUnit) == DR_NEED_IDR, "A later PLI did not request a new IDR");
+    callbacks->stop();
+    callbacks->cleanup();
+}
+
 } // namespace
 
 int main()
 {
     try {
+        checkKeyframeRequestCoalescing(false);
+        checkKeyframeRequestCoalescing(true);
         RecordingMediaSender sender;
         std::vector<std::string> logs;
         gateway::MoonlightMediaBridge bridge(

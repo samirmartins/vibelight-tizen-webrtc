@@ -1510,7 +1510,7 @@
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
       "reason": "Forward Moonlight media with HDR validation and 10 ms stereo capability; no diagnostic-only SPS extraction or timing collection.",
-      "sha256": "b77d664de85db868cc8a778b2eb8eae303fd99a534aa97d82d1fdb64394cd2b6"
+      "sha256": "04423804ec338ad3c7e756e78fcc59c5ce69bc3173fa2fc75b26841cc539f38b"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1584,8 +1584,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
-      "reason": "Verify HDR/video forwarding, keyframe handling and the stereo 10 ms capability without diagnostic-only fields.",
-      "sha256": "1f2a863a98e49d0bc4bb2da5a82814f1117c12598c5472c3b77377f74d642001"
+      "reason": "Verify HDR/video forwarding, keyframe handling and the stereo 10 ms capability without diagnostic-only fields; a forwarded IDR satisfies a pending WebRTC keyframe request.",
+      "sha256": "22b5317824011225b5454f10818d45a891373ae1c78bbae564b12d36c403bfa2"
     },
     {
       "destination": "gateway/vcpkg.json",
