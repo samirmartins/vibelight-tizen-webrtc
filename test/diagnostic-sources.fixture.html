@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Diagnostic sources — opt-in native media</title></head>
+<html lang="en"><head><meta charset="utf-8"><title>Diagnostic sources — opt-in native media</title><link rel="stylesheet" href="/ui/static/css/style.css"></head>
 <body><video id="media" autoplay playsinline></video><canvas id="source" width="128" height="72"></canvas>
 <script type="module">
 import {WebRtcMedia} from '/client/gateway/src/webrtc-media.mjs';
@@ -80,14 +80,14 @@ function samsungOffer(sdp){
     const sampler=diagnostics.sampler;
     await delay(1100);
     verify(statsCalls===0&&callbackCalls===0,'off_no_stats_or_callbacks');
-    verify(!document.getElementById('streamStatistics'),'off_no_diagnostic_dom');
+    verify(!document.getElementById('performance-stats'),'off_no_diagnostic_dom');
     verify(media.peer.getReceivers().every(r=>!r.transform),'off_no_transform');
     diagnostics.toggle();
     await delay(3300);
     verify(diagnostics.isVisible(),'overlay_visible');
-    const box=document.getElementById('streamStatistics').getBoundingClientRect();
+    const box=document.getElementById('performance-stats').getBoundingClientRect();
     verify(box.left>=0&&box.right<=innerWidth&&box.bottom<=innerHeight,'compact_overlay_fits');
-    verify(document.getElementById('streamStatistics').textContent.includes('Last diagnosis'),'overlay_history_hint');
+    verify(document.getElementById('performance-stats').textContent.includes('Last diagnosis'),'overlay_history_hint');
     diagnostics.toggle();const beforeHidden=statsCalls;
     await delay(1200);
     verify(statsCalls>beforeHidden,'hidden_overlay_keeps_recording');

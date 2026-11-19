@@ -5,7 +5,7 @@
 // input-to-photon latency. Composition/RTP windows have separate source labels.
 import {PresentationDiagnostics,EncodedDiagnostics} from './diagnostic-frames.mjs';
 import {DiagnosticTrend} from './diagnostic-trend.mjs';
-const KINDS=['framesDecoded','bytesReceived','packetsReceived','packetsLost','freezeCount',
+const KINDS=['framesReceived','framesDecoded','bytesReceived','packetsReceived','packetsLost','freezeCount',
   'totalFreezesDuration','jitterBufferDelay','jitterBufferEmittedCount','totalDecodeTime',
   'totalSamplesReceived','concealedSamples'];
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
@@ -27,7 +27,7 @@ export class WebRtcDiagnosticsSampler {
   start(){
     if(this.active)return false;
     this.active=true;this.suspended=false;++this.epoch;this.samples=0;this.failures=0;
-    this.lastTimestamp=null;this.previous=new Map();this.previousQuality=null;this.channels=new Map();
+    this.live={};this.lastTimestamp=null;this.previous=new Map();this.previousQuality=null;this.channels=new Map();
     this.present=new Set();
     this.totals={duration:0,decoded:0,rendered:0,dropped:0,freezes:0,freezeSeconds:0,bytes:0,
       received:0,lost:0,videoDelay:0,videoEmitted:0,audioDelay:0,audioEmitted:0,decodeSeconds:0,
@@ -51,7 +51,7 @@ export class WebRtcDiagnosticsSampler {
     if(!this.active)return false;
     ++this.epoch;this.suspended=paused;
     this.clock.clearTimeout(this.timer);this.timer=null;
-    this.previous=new Map();this.previousQuality=null;this.channels=new Map();this.lastTimestamp=null;
+    this.live={};this.previous=new Map();this.previousQuality=null;this.channels=new Map();this.lastTimestamp=null;
     this.presentation.pause();this.encoded.stop();
     if(!paused){this.presentation.start();this.encoded.start();this.schedule();}
     return true;
@@ -76,6 +76,7 @@ export class WebRtcDiagnosticsSampler {
     this.consume(stats);
     this.samples++;
     this.schedule();
+    this.onSample?.();
   }
   reports(stats){
     try{
@@ -108,18 +109,23 @@ export class WebRtcDiagnosticsSampler {
       if(decoded!==null)this.rateSeconds.decoded+=elapsed;
       if(bytes!==null)this.rateSeconds.bytes+=elapsed;
     }
-    add('received',delta(videoStats,beforeVideo,'packetsReceived'));
-    add('lost',delta(videoStats,beforeVideo,'packetsLost'));
+    const received=delta(videoStats,beforeVideo,'packetsReceived');
+    const lost=delta(videoStats,beforeVideo,'packetsLost');
+    add('received',received);
+    add('lost',lost);
     add('freezes',delta(videoStats,beforeVideo,'freezeCount'));
     add('freezeSeconds',delta(videoStats,beforeVideo,'totalFreezesDuration'));
-    add('decodeSeconds',delta(videoStats,beforeVideo,'totalDecodeTime'));
+    const decodeSeconds=delta(videoStats,beforeVideo,'totalDecodeTime');
+    add('decodeSeconds',decodeSeconds);
     const videoEmitted=delta(videoStats,beforeVideo,'jitterBufferEmittedCount');
     const videoDelay=delta(videoStats,beforeVideo,'jitterBufferDelay');
     if(finite(videoEmitted)&&videoEmitted>0&&finite(videoDelay)){
       add('videoEmitted',videoEmitted);add('videoDelay',videoDelay);
     }
-    add('audioSamples',delta(audioStats,beforeAudio,'totalSamplesReceived'));
-    add('concealed',delta(audioStats,beforeAudio,'concealedSamples'));
+    const audioSamples=delta(audioStats,beforeAudio,'totalSamplesReceived');
+    const concealed=delta(audioStats,beforeAudio,'concealedSamples');
+    add('audioSamples',audioSamples);
+    add('concealed',concealed);
     add('audioLost',delta(audioStats,beforeAudio,'packetsLost'));
     const audioEmitted=delta(audioStats,beforeAudio,'jitterBufferEmittedCount');
     const audioDelay=delta(audioStats,beforeAudio,'jitterBufferDelay');
@@ -142,8 +148,23 @@ export class WebRtcDiagnosticsSampler {
         presentedFps=(rendered-dropped)/elapsed;
       }
     }
-    if(elapsed!==null)this.trend.add(elapsed,{decodedFps:decoded===null?null:decoded/elapsed,
-      bitrateMbps:bytes===null?null:8*bytes/elapsed/1e6,presentedFps});
+    const receivedFrames=delta(videoStats,beforeVideo,'framesReceived');
+    const ratio=(num,den)=>num!==null&&den>0?num/den:null;
+    this.live={
+      receivedFps:ratio(receivedFrames,elapsed),
+      decodedFps:ratio(decoded,elapsed),
+      presentedFps,
+      bitrateMbps:ratio(bytes===null?null:8*bytes/1e6,elapsed),
+      rttMs:finite(pair?.currentRoundTripTime)&&pair.currentRoundTripTime>=0?1000*pair.currentRoundTripTime:null,
+      lossPercent:received!==null&&lost!==null?ratio(100*lost,received+lost):null,
+      decodeMs:ratio(decodeSeconds===null?null:1000*decodeSeconds,decoded),
+      videoBufferMs:ratio(videoDelay===null?null:1000*videoDelay,videoEmitted),
+      audioBufferMs:ratio(audioDelay===null?null:1000*audioDelay,audioEmitted),
+      concealPercent:ratio(concealed===null?null:100*concealed,audioSamples),
+    };
+    if(elapsed!==null)this.trend.add(elapsed,{
+      decodedFps:this.live.decodedFps,bitrateMbps:this.live.bitrateMbps,presentedFps,
+    });
     this.previousQuality=quality;
     const width=this.readDimension('videoWidth')??(dimension(videoStats?.frameWidth)?videoStats.frameWidth:null);
     const height=this.readDimension('videoHeight')??(dimension(videoStats?.frameHeight)?videoStats.frameHeight:null);
@@ -233,7 +254,7 @@ export class WebRtcDiagnosticsSampler {
   }
   snapshot(){
     if(!this.active)return null;
-    return {groups:this.groups(),samples:this.samples,failures:this.failures,
+    return {groups:this.groups(),live:this.live,samples:this.samples,failures:this.failures,
       durationMs:Math.round((this.totals?.duration??0)*1000)};
   }
   notes(){

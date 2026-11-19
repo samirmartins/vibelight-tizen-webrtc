@@ -1861,7 +1861,7 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-sampler.mjs",
-      "sha256": "4ed6b9789b522493cd6be41d8dfc392eb7daf26822430986f0bff188b02a267a",
+      "sha256": "a5c264194cfa232dbfec711f3aec0089d40df6cb91ecaf84387ff966412c7747",
       "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines and conditional encoded source. No raw stats/payload/addresses stored; not input-to-photon latency.",
       "reference_source": "client/src/diagnostics.mjs",
       "derived_from": [
@@ -1999,12 +1999,12 @@
     },
     {
       "destination": "client/gateway/tests/diagnostics-sampler.test.mjs",
-      "sha256": "ed463b283a92be8239ecd69268842c78894f2b8fdf7f4c2c3e2db06ded929a24",
+      "sha256": "75ef817701a61b1436a423985e06045cba5103e42abe235170294fa8bb9a2031",
       "note": "Diagnostic source consumers: OFF, known windows, RTP wrap, passthrough identity, missing counters/quality, bounded memory, stale callbacks and unavailable encoded sources."
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "e4439a512eb042462acf75209785737cc5ef37fd70e44f81436c6bb4f264c52a",
+      "sha256": "59ef17df53192c8633a79805b31f4c801b02c4725c1f589a687f57d3a7a5d2af",
       "note": "Compact opt-in live summary, complete local records and recovery observer lifecycle; hiding keeps recording."
     },
     {
@@ -2024,7 +2024,7 @@
     },
     {
       "destination": "test/diagnostic-sources.fixture.html",
-      "sha256": "4aa033b5e9ebb80ff3d3dbe254d65008e045b5f18a833f5363b2ab560945d6e3",
+      "sha256": "f9166920ba628d642e5e5224496c7a978e652c3883ae71fea4361f662d7010f3",
       "note": "Native synthetic Chromium media proves OFF, composition/RTP/trend, hidden recording/recovery/finish and current summary visible in a pre-existing history store; optional encoded source limits remain explicit."
     },
     {
@@ -2049,7 +2049,7 @@
     },
     {
       "destination": "test/game-screen.fixture.html",
-      "sha256": "c5ca1e88eb106615bed4e312d162f9964c1fbbcb789b3937f8d791d8691f1d85",
+      "sha256": "469105908a7fd3780801bf3026658ce39a9f2bfa4c25e482f8cd65e82a79e9bd",
       "note": "Canonical gameplay/recovery/Recent consumers plus long-lived history created before play, actual fresh Last diagnosis and hidden-recording label."
     },
     {
@@ -2163,7 +2163,7 @@
     },
     {
       "destination": "client/gateway/tests/batch-two.test.mjs",
-      "sha256": "049908ed40e96c0ba34b7351f9839e923b782d70cf05072b75c0465b31ff0c9e",
+      "sha256": "a4b80af33204f23a587e5cb8979b0cb822d45f75aa2a19e7efbe5ba9bdf740c3",
       "note": "Ten behavioral consumers for independent stale stores, real opt-in sessions, last-ten retention, comparison, quota/security/read failures, compatible save, retryable deletion and OFF/visible/hidden recording labels without extra work."
     },
     {

@@ -89,18 +89,20 @@ test('malformed or unsupported storage cannot be overwritten by a stale add/remo
 function diagnosis(){
   const timers=new Map();let serial=0,starts=0,stops=0,snapshots=0;
   const clock={now:()=>1000,setTimeout(fn){timers.set(++serial,fn);return serial;},clearTimeout:id=>timers.delete(id)};
-  const view={visible:false,isVisible(){return this.visible;},hide(){this.visible=false;},show(){this.visible=true;},toggle(){this.visible=!this.visible;},render(){}};
+  const view={visible:false,isVisible(){return this.visible;},hide(){this.visible=false;},destroy(){this.hide();},show(){this.visible=true;},render(){}};
   const overlay=new StreamOverlay({clock}),sampler={start(){starts++;},stop(){stops++;return {groups:record(1).groups};},snapshot(){snapshots++;return null;},resetTransport(){}};
   const game=new GameDiagnostics({document:{},storage:memory(),clock,scope:{},overlay,view,samplerFactory:()=>sampler});
   const menu=new StreamMenu({document:{},overlay});game.bind({appId:'7',title:'Test',settings:{fps:60}});
-  return {game,overlay,menu,timers,get starts(){return starts;},get stops(){return stops;},get snapshots(){return snapshots;}};
+  return {game,overlay,menu,timers,sampler,get starts(){return starts;},get stops(){return stops;},get snapshots(){return snapshots;}};
 }
 
 test('statistics label distinguishes OFF, visible and hidden-recording without activating diagnostics or scheduling more work',()=>{
   const f=diagnosis();assert.equal(f.menu.statsLabel(),'Statistics: Off');assert.equal(f.starts,0);assert.equal(f.snapshots,0);assert.equal(f.timers.size,0);
-  f.overlay.toggleStatistics();assert.equal(f.menu.statsLabel(),'Statistics: On');assert.equal(f.starts,1);assert.equal(f.timers.size,1);
+  f.overlay.toggleStatistics();assert.equal(f.menu.statsLabel(),'Statistics: On');assert.equal(f.starts,1);assert.equal(f.timers.size,0);
+  assert.equal(f.snapshots,1);f.sampler.onSample();assert.equal(f.snapshots,2);
   f.overlay.toggleStatistics();assert.equal(f.menu.statsLabel(),'Statistics: hidden · recording');assert.equal(f.game.isRecording(),true);assert.equal(f.timers.size,0);
-  const snapshots=f.snapshots;for(let i=0;i<10;i++)f.menu.statsLabel();assert.equal(f.snapshots,snapshots);
+  const snapshots=f.snapshots;f.sampler.onSample();
+  for(let i=0;i<10;i++)f.menu.statsLabel();assert.equal(f.snapshots,snapshots);
   f.game.beforeRecovery();f.game.afterRecovery();assert.equal(f.menu.statsLabel(),'Statistics: hidden · recording');assert.equal(f.timers.size,0);
   assert.equal(f.game.finish().saved,true);assert.equal(f.menu.statsLabel(),'Statistics: Off');assert.equal(f.stops,1);
   f.game.bind({appId:'8',title:'Next',settings:{fps:60}});assert.equal(f.menu.statsLabel(),'Statistics: Off');assert.equal(f.starts,1);assert.equal(f.timers.size,0);f.game.finish();

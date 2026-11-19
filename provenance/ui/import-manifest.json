@@ -242,7 +242,7 @@
     {
       "destination": "ui/index.html",
       "base_sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd",
-      "sha256": "a7e60675688062cd2ceb4dc1915a8f18cf9ac91da1f7c56a67da67ff024a75ca",
+      "sha256": "695642fdbf899eee9eb329a0be64321ec69aa06b3bf050ca6f2a9f80e4d2b42a",
       "insertion": "  <script type=\"text/javascript\" src=\"../client/gateway/ui/app.bundle.js\"></script>\n",
       "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash."
     },
@@ -267,6 +267,16 @@
       "destination": "ui/static/css/console-library.css",
       "sha256": "df5aea6a3c5e0e576056a4b47be1d4642ac00a983de4c77b2f8dab352b4879cb",
       "note": "Keep visible library controls within small and standard viewports."
+    },
+    {
+      "destination": "ui/static/css/style.css",
+      "reason": "Keep the reference statistics appearance and fit the native video viewport.",
+      "sha256": "e3f9a49c6a6bd44a6ed2df50587b71b48bfe65e26bfa1643ddd6e5c1db346225"
+    },
+    {
+      "destination": "ui/platform/menu-translations.js",
+      "reason": "Translate source-specific live WebRTC diagnostic rows.",
+      "sha256": "64f421f1df14043de7bf0ac9158738c2b4cc82b742c32ac245edc99fdf73c181"
     }
   ],
   "wired_surfaces": [

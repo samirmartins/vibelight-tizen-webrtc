@@ -7106,34 +7106,24 @@ Fingerprint: ${entry.fingerprint}`;
           this.visible = false;
         }
         el() {
-          return this.document.getElementById("streamStatistics");
+          return this.document.getElementById("performance-stats");
         }
-        mount() {
-          if (this.el()) return this;
-          const root = this.document.createElement("div");
-          root.id = "streamStatistics";
-          root.hidden = true;
-          root.style.cssText = "position:fixed;left:2vw;top:2vh;z-index:9000;max-width:46vw;max-height:80vh;overflow:auto;padding:14px 18px;border:1px solid #3b4a61;border-radius:12px;background:rgba(20,27,38,.94);color:#eaf1fb;font:13px/1.35 monospace;white-space:pre-wrap;pointer-events:none";
-          root.textContent = "";
-          this.document.body.appendChild(root);
-          return this;
-        }
-        show(snapshot) {
-          this.mount();
+        show(snapshot, settings) {
+          this.settings = settings;
+          let root = this.el();
+          if (!root) {
+            root = this.document.createElement("div");
+            root.id = "performance-stats";
+            this.document.body.appendChild(root);
+          }
           this.visible = true;
-          const root = this.el();
           root.hidden = false;
           this.render(snapshot);
-          return true;
         }
         hide() {
           this.visible = false;
           const root = this.el();
           if (root) root.hidden = true;
-          return true;
-        }
-        toggle(snapshot) {
-          return this.visible ? this.hide() : this.show(snapshot);
         }
         isVisible() {
           return this.visible;
@@ -7142,40 +7132,33 @@ Fingerprint: ${entry.fingerprint}`;
           var _a, _b;
           const root = this.el();
           if (!root) return;
-          if (!snapshot) {
-            root.textContent = "Statistics: recording · waiting for the first sample";
-            return;
-          }
-          const tr = (text) => {
+          const tr = (text2) => {
             var _a2, _b2, _c;
-            return (_c = (_b2 = (_a2 = this.scope.MenuI18n) == null ? void 0 : _a2.text) == null ? void 0 : _b2.call(_a2, text)) != null ? _c : text;
+            return (_c = (_b2 = (_a2 = this.scope.MenuI18n) == null ? void 0 : _a2.text) == null ? void 0 : _b2.call(_a2, text2)) != null ? _c : text2;
           };
-          const lines = [tr("Statistics"), tr("Statistics stay on this TV. Nothing is sent. Last 10 session records.")];
-          const selected = {
-            Video: ["decodedFps", "presentedFps", "droppedFrames", "decodeMsPerFrame"],
-            Network: ["bitrateMbps", "lossPercent", "rttMs"],
-            Audio: ["bufferMs", "concealPercent"],
-            Composition: ["worstWindowP95", "max"],
-            CompositionRtp: ["mean"],
-            HostRtp: ["mean"],
-            EncodedFrames: ["mean"]
+          const fmt = (value2, decimals = 1) => Number.isFinite(value2) ? value2.toFixed(decimals) : "--";
+          const { width, height, fps, codec, hdr, bitrateKbps } = (_a = this.settings) != null ? _a : {};
+          const codecs = { h264: "H.264", hevc: "HEVC", av1: "AV1" };
+          const config = codecs[codec] ? `${width}×${height} @ ${fps} · ${codecs[codec]}${hdr ? " HDR" : ""}` : "--";
+          const live = (_b = snapshot == null ? void 0 : snapshot.live) != null ? _b : {};
+          const groups = snapshot == null ? void 0 : snapshot.groups;
+          const value = (group, key) => {
+            var _a2, _b2;
+            return (_b2 = (_a2 = groups == null ? void 0 : groups[group]) == null ? void 0 : _a2[key]) == null ? void 0 : _b2.value;
           };
-          for (const [group, names] of Object.entries(selected)) {
-            const rows = names.flatMap((name) => {
-              var _a2, _b2;
-              const entry = (_b2 = (_a2 = snapshot.groups) == null ? void 0 : _a2[group]) == null ? void 0 : _b2[name];
-              if ((entry == null ? void 0 : entry.value) == null) return [];
-              const value = typeof entry.value === "number" ? Math.round(entry.value * 100) / 100 : entry.value;
-              const label = group === "Network" && name === "lossPercent" ? "packetLossPercent" : name;
-              return [`${label}: ${value}${entry.unit ? " " + entry.unit : ""}`];
-            });
-            if (rows.length) lines.push(group + " · " + rows.join(" · "));
-          }
-          const cadence = (_a = snapshot.groups) == null ? void 0 : _a.Composition;
-          if (((_b = cadence == null ? void 0 : cadence.missedCallbacks) == null ? void 0 : _b.value) > 0) lines.push("rVFC missed callbacks: " + cadence.missedCallbacks.value);
-          if (snapshot.durationMs !== void 0) lines.push("", `recording: ${Math.round(snapshot.durationMs / 1e3)}s`);
-          lines.push(tr("Last diagnosis") + " · " + tr("Settings"));
-          root.textContent = lines.join("\n");
+          const rows = [
+            ["Transmission", `${config} · ${fmt(bitrateKbps / 1e3)}/${fmt(live.bitrateMbps)} Mbps cfg/rx`],
+            ["FPS", `Rx/Decode/Browser ${[live.receivedFps, live.decodedFps, live.presentedFps].map((n) => fmt(n)).join("/")}`],
+            ["Smoothness", `Browser worst p95/max ${fmt(value("Composition", "worstWindowP95"))}/${fmt(value("Composition", "max"))} ms`],
+            ["Network", `RTT ${fmt(live.rttMs)} ms · video packet loss ${fmt(live.lossPercent, 2)}%`],
+            ["Frames", `browser drops ${fmt(value("Video", "droppedFrames"), 0)} · encoded mean ${fmt(value("EncodedFrames", "mean"))} KiB`],
+            ["PC", `processing mean/max --/-- ms · gateway RTP interval ${fmt(value("HostRtp", "mean"))} ms`],
+            ["TV work", `decode ${fmt(live.decodeMs, 2)} ms · video buffer ${fmt(live.videoBufferMs)} ms`],
+            ["Audio", `buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent, 2)}%`],
+            ["Events", `freezes ${fmt(value("Video", "freezes"), 0)} · missed compositor callbacks ${fmt(value("Composition", "missedCallbacks"), 0)}`]
+          ];
+          const text = rows.map(([label, detail]) => tr(label) + ": " + tr(detail)).join("\n") + "\n" + tr("Only on this TV · Settings → Last diagnosis");
+          if (root.textContent !== text) root.textContent = text;
         }
         destroy() {
           var _a;
@@ -7198,7 +7181,6 @@ Fingerprint: ${entry.fingerprint}`;
           this.store = new DiagnosticsStore(storage);
           this.session = null;
           this.sampler = null;
-          this.timer = null;
           this.startedAt = 0;
         }
         bind({ title, appId, settings, getStats, getPeer, video }) {
@@ -7212,6 +7194,9 @@ Fingerprint: ${entry.fingerprint}`;
             clock: this.clock,
             fps: (_e = settings == null ? void 0 : settings.fps) != null ? _e : 60
           });
+          this.sampler.onSample = () => {
+            if (this.isVisible() && this.isRecording()) this.view.render(this.sampler.snapshot());
+          };
           this.session = new DiagnosticsSession({
             store: this.store,
             context: {
@@ -7237,18 +7222,14 @@ Fingerprint: ${entry.fingerprint}`;
           var _a, _b, _c;
           if (!this.isRecording()) return;
           (_a = this.recoverVisible) != null ? _a : this.recoverVisible = this.isVisible();
-          this.stopRefresh();
           this.view.hide();
-          (_c = (_b = this.sampler) == null ? void 0 : _b.resetTransport) == null ? void 0 : _c.call(_b, true);
+          (_c = (_b = this.sampler).resetTransport) == null ? void 0 : _c.call(_b, true);
         }
         afterRecovery() {
-          var _a, _b, _c, _d, _e;
+          var _a, _b;
           if (!this.isRecording() || this.recoverVisible === void 0) return;
           (_b = (_a = this.sampler) == null ? void 0 : _a.resetTransport) == null ? void 0 : _b.call(_a, false);
-          if (this.recoverVisible) {
-            this.view.show((_e = (_d = (_c = this.sampler) == null ? void 0 : _c.snapshot) == null ? void 0 : _d.call(_c)) != null ? _e : null);
-            this.schedule();
-          }
+          if (this.recoverVisible) this.view.show(this.sampler.snapshot(), this.session.context.settings);
           this.recoverVisible = void 0;
         }
         isVisible() {
@@ -7258,44 +7239,23 @@ Fingerprint: ${entry.fingerprint}`;
           return this.view.isVisible();
         }
         toggle() {
-          var _a, _b, _c, _d, _e, _f;
           if (!this.session) return false;
-          if (!this.session.isActive()) {
-            this.session.activate();
-            this.view.show((_c = (_b = (_a = this.sampler) == null ? void 0 : _a.snapshot) == null ? void 0 : _b.call(_a)) != null ? _c : null);
-            this.schedule();
+          if (this.isVisible()) {
+            this.view.hide();
             return true;
           }
-          this.view.toggle((_f = (_e = (_d = this.sampler) == null ? void 0 : _d.snapshot) == null ? void 0 : _e.call(_d)) != null ? _f : null);
-          if (this.view.isVisible()) this.schedule();
-          else this.stopRefresh();
+          this.session.activate();
+          this.view.show(this.sampler.snapshot(), this.session.context.settings);
           return true;
-        }
-        schedule() {
-          this.stopRefresh();
-          const tick = () => {
-            var _a, _b, _c;
-            this.timer = null;
-            if (!this.view.isVisible() || !this.isRecording()) return;
-            this.view.render((_c = (_b = (_a = this.sampler) == null ? void 0 : _a.snapshot) == null ? void 0 : _b.call(_a)) != null ? _c : null);
-            this.timer = this.clock.setTimeout(tick, 1e3);
-          };
-          this.timer = this.clock.setTimeout(tick, 1e3);
-        }
-        stopRefresh() {
-          if (this.timer !== null) {
-            this.clock.clearTimeout(this.timer);
-            this.timer = null;
-          }
         }
         finish() {
           var _a, _b, _c;
           this.recoverVisible = void 0;
-          this.stopRefresh();
-          this.view.hide();
+          this.view.destroy();
           if (!this.session) return null;
           const session = this.session;
           this.session = null;
+          this.sampler.onSample = null;
           session.context.durationMs = Math.max(0, ((_c = (_b = (_a = this.clock).now) == null ? void 0 : _b.call(_a)) != null ? _c : Date.now()) - this.startedAt);
           const result = session.finish();
           if (this.overlay && this.overlay.diagnostics === this) this.overlay.diagnostics = null;
@@ -7303,7 +7263,6 @@ Fingerprint: ${entry.fingerprint}`;
         }
         destroy() {
           this.finish();
-          this.view.destroy();
         }
       }
       __exports.StatisticsView = StatisticsView;
@@ -7313,6 +7272,7 @@ Fingerprint: ${entry.fingerprint}`;
       const { PresentationDiagnostics, EncodedDiagnostics } = __require2("client/gateway/src/diagnostic-frames.mjs");
       const { DiagnosticTrend } = __require2("client/gateway/src/diagnostic-trend.mjs");
       const KINDS = [
+        "framesReceived",
         "framesDecoded",
         "bytesReceived",
         "packetsReceived",
@@ -7359,6 +7319,7 @@ Fingerprint: ${entry.fingerprint}`;
           ++this.epoch;
           this.samples = 0;
           this.failures = 0;
+          this.live = {};
           this.lastTimestamp = null;
           this.previous = /* @__PURE__ */ new Map();
           this.previousQuality = null;
@@ -7418,6 +7379,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.suspended = paused;
           this.clock.clearTimeout(this.timer);
           this.timer = null;
+          this.live = {};
           this.previous = /* @__PURE__ */ new Map();
           this.previousQuality = null;
           this.channels = /* @__PURE__ */ new Map();
@@ -7432,7 +7394,7 @@ Fingerprint: ${entry.fingerprint}`;
           return true;
         }
         async tick() {
-          var _a, _b, _c;
+          var _a, _b, _c, _d;
           this.timer = null;
           const epoch = this.epoch;
           if (!this.active || this.suspended) return;
@@ -7455,6 +7417,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.consume(stats);
           this.samples++;
           this.schedule();
+          (_d = this.onSample) == null ? void 0 : _d.call(this);
         }
         reports(stats) {
           try {
@@ -7502,19 +7465,24 @@ Fingerprint: ${entry.fingerprint}`;
             if (decoded !== null) this.rateSeconds.decoded += elapsed;
             if (bytes !== null) this.rateSeconds.bytes += elapsed;
           }
-          add("received", delta(videoStats, beforeVideo, "packetsReceived"));
-          add("lost", delta(videoStats, beforeVideo, "packetsLost"));
+          const received = delta(videoStats, beforeVideo, "packetsReceived");
+          const lost = delta(videoStats, beforeVideo, "packetsLost");
+          add("received", received);
+          add("lost", lost);
           add("freezes", delta(videoStats, beforeVideo, "freezeCount"));
           add("freezeSeconds", delta(videoStats, beforeVideo, "totalFreezesDuration"));
-          add("decodeSeconds", delta(videoStats, beforeVideo, "totalDecodeTime"));
+          const decodeSeconds = delta(videoStats, beforeVideo, "totalDecodeTime");
+          add("decodeSeconds", decodeSeconds);
           const videoEmitted = delta(videoStats, beforeVideo, "jitterBufferEmittedCount");
           const videoDelay = delta(videoStats, beforeVideo, "jitterBufferDelay");
           if (finite(videoEmitted) && videoEmitted > 0 && finite(videoDelay)) {
             add("videoEmitted", videoEmitted);
             add("videoDelay", videoDelay);
           }
-          add("audioSamples", delta(audioStats, beforeAudio, "totalSamplesReceived"));
-          add("concealed", delta(audioStats, beforeAudio, "concealedSamples"));
+          const audioSamples = delta(audioStats, beforeAudio, "totalSamplesReceived");
+          const concealed = delta(audioStats, beforeAudio, "concealedSamples");
+          add("audioSamples", audioSamples);
+          add("concealed", concealed);
           add("audioLost", delta(audioStats, beforeAudio, "packetsLost"));
           const audioEmitted = delta(audioStats, beforeAudio, "jitterBufferEmittedCount");
           const audioDelay = delta(audioStats, beforeAudio, "jitterBufferDelay");
@@ -7544,9 +7512,23 @@ Fingerprint: ${entry.fingerprint}`;
               presentedFps = (rendered - dropped) / elapsed;
             }
           }
+          const receivedFrames = delta(videoStats, beforeVideo, "framesReceived");
+          const ratio = (num, den) => num !== null && den > 0 ? num / den : null;
+          this.live = {
+            receivedFps: ratio(receivedFrames, elapsed),
+            decodedFps: ratio(decoded, elapsed),
+            presentedFps,
+            bitrateMbps: ratio(bytes === null ? null : 8 * bytes / 1e6, elapsed),
+            rttMs: finite(pair == null ? void 0 : pair.currentRoundTripTime) && pair.currentRoundTripTime >= 0 ? 1e3 * pair.currentRoundTripTime : null,
+            lossPercent: received !== null && lost !== null ? ratio(100 * lost, received + lost) : null,
+            decodeMs: ratio(decodeSeconds === null ? null : 1e3 * decodeSeconds, decoded),
+            videoBufferMs: ratio(videoDelay === null ? null : 1e3 * videoDelay, videoEmitted),
+            audioBufferMs: ratio(audioDelay === null ? null : 1e3 * audioDelay, audioEmitted),
+            concealPercent: ratio(concealed === null ? null : 100 * concealed, audioSamples)
+          };
           if (elapsed !== null) this.trend.add(elapsed, {
-            decodedFps: decoded === null ? null : decoded / elapsed,
-            bitrateMbps: bytes === null ? null : 8 * bytes / elapsed / 1e6,
+            decodedFps: this.live.decodedFps,
+            bitrateMbps: this.live.bitrateMbps,
             presentedFps
           });
           this.previousQuality = quality;
@@ -7665,6 +7647,7 @@ Fingerprint: ${entry.fingerprint}`;
           if (!this.active) return null;
           return {
             groups: this.groups(),
+            live: this.live,
             samples: this.samples,
             failures: this.failures,
             durationMs: Math.round(((_b = (_a = this.totals) == null ? void 0 : _a.duration) != null ? _b : 0) * 1e3)

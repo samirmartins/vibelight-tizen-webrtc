@@ -37,7 +37,7 @@ function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
   verify(el('streamOverlay').hidden&&!game.diagnostics.isVisible(),'no overlapping menu/statistics '+mode);
   verify(game.session.disposed&&!game.input.running,'failed media/input disposed '+mode);
   verify(shell.menuGamepad.timer!==null&&game.recoveryUi,'controller can leave failed stream '+mode);
-  verify(game.diagnostics.timer===null&&!game.diagnostics.isRecording(),'diagnosis stopped immediately '+mode);
+  verify(!game.diagnostics.isVisible()&&!game.diagnostics.isRecording(),'diagnosis stopped immediately '+mode);
   verify(stops===previousStops+(mode==='media-off'?0:1),'only opted-in diagnosis finalized '+mode);
   if(mode==='pointer')d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'GoBack',keyCode:10009,bubbles:true,cancelable:true}));
   else if(mode==='media'){

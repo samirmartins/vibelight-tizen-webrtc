@@ -575,8 +575,8 @@ body {
 }
 #performance-stats {
     color: #fff;
-    background: transparent;
-    position: absolute;
+    background: rgba(0, 0, 0, 0.5);
+    position: fixed;
     top: 10px;
     left: 10px;
     z-index: 3;
@@ -586,7 +586,11 @@ body {
     font-size: 1.35rem;
     font-weight: 500;
     line-height: 1.2;
-    white-space: pre;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    max-width: calc(100vw - 20px);
+    box-sizing: border-box;
+    pointer-events: none;
 }
 /* =============================
    Settings Section

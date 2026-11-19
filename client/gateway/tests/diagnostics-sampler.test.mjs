@@ -260,6 +260,24 @@ test('session aggregates use allowlisted counters with honest units and no inven
     assert.equal(text.includes(forbidden),false,forbidden);
 });
 
+test('the live window follows the latest sample while history retains weighted session rates',async()=>{
+  const clock=new FakeClock();
+  const samples=[videoReport({timestamp:1000,framesReceived:0}),
+    videoReport({timestamp:2000,framesReceived:62,framesDecoded:60,bytesReceived:3750000}),
+    videoReport({timestamp:3000,framesReceived:95,framesDecoded:90,bytesReceived:5000000})];
+  const sampler=new WebRtcDiagnosticsSampler({clock,getStats:()=>report({video:samples.shift()})});
+  const windows=[];sampler.onSample=()=>windows.push(sampler.snapshot().live);
+  sampler.start();
+  for(let i=0;i<3;i++)await clock.advance(1000);
+  assert.deepEqual(windows.map(window=>window.receivedFps),[null,62,33]);
+  assert.deepEqual(windows.map(window=>window.decodedFps),[null,60,30]);
+  assert.deepEqual(windows.map(window=>window.bitrateMbps),[null,30,10]);
+  assert.equal(count(sampler.snapshot().groups,'Video','decodedFps'),45);
+  sampler.resetTransport(true);
+  assert.deepEqual(sampler.snapshot().live,{},'recovery clears stale live values');
+  assert.equal(count(sampler.stop().groups,'Video','decodedFps'),45);
+});
+
 test('missing audio never becomes zero and absent counters stay null',async()=>{
   const clock=new FakeClock();
   const samples=[report({video:videoReport({timestamp:1000})}),

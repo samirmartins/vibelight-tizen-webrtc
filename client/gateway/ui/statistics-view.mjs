@@ -7,50 +7,45 @@ export class StatisticsView {
   constructor({document=globalThis.document,scope=globalThis}={}){
     Object.assign(this,{document,scope});this.visible=false;
   }
-  el(){return this.document.getElementById('streamStatistics');}
-  mount(){
-    if(this.el())return this;
-    const root=this.document.createElement('div');
-    root.id='streamStatistics';root.hidden=true;
-    root.style.cssText='position:fixed;left:2vw;top:2vh;z-index:9000;max-width:46vw;max-height:80vh;overflow:auto;'+
-      'padding:14px 18px;border:1px solid #3b4a61;border-radius:12px;background:rgba(20,27,38,.94);'+
-      'color:#eaf1fb;font:13px/1.35 monospace;white-space:pre-wrap;pointer-events:none';
-    root.textContent='';
-    this.document.body.appendChild(root);
-    return this;
-  }
-  show(snapshot){
-    this.mount();this.visible=true;
-    const root=this.el();root.hidden=false;
+  el(){return this.document.getElementById('performance-stats');}
+  show(snapshot,settings){
+    this.settings=settings;
+    let root=this.el();
+    if(!root){
+      root=this.document.createElement('div');
+      root.id='performance-stats';
+      this.document.body.appendChild(root);
+    }
+    this.visible=true;
+    root.hidden=false;
     this.render(snapshot);
-    return true;
   }
-  hide(){this.visible=false;const root=this.el();if(root)root.hidden=true;return true;}
-  toggle(snapshot){return this.visible?this.hide():this.show(snapshot);}
+  hide(){this.visible=false;const root=this.el();if(root)root.hidden=true;}
   isVisible(){return this.visible;}
   render(snapshot){
     const root=this.el();if(!root)return;
-    if(!snapshot){root.textContent='Statistics: recording · waiting for the first sample';return;}
     const tr=text=>this.scope.MenuI18n?.text?.(text)??text;
-    const lines=[tr('Statistics'),tr('Statistics stay on this TV. Nothing is sent. Last 10 session records.')];
-    // A readable live summary; the complete scalar record remains in Settings.
-    const selected={Video:['decodedFps','presentedFps','droppedFrames','decodeMsPerFrame'],
-      Network:['bitrateMbps','lossPercent','rttMs'],Audio:['bufferMs','concealPercent'],
-      Composition:['worstWindowP95','max'],CompositionRtp:['mean'],HostRtp:['mean'],EncodedFrames:['mean']};
-    for(const [group,names] of Object.entries(selected)){
-      const rows=names.flatMap(name=>{
-        const entry=snapshot.groups?.[group]?.[name];if(entry?.value==null)return [];
-        const value=typeof entry.value==='number'?Math.round(entry.value*100)/100:entry.value;
-        const label=group==='Network'&&name==='lossPercent'?'packetLossPercent':name;
-        return [`${label}: ${value}${entry.unit?' '+entry.unit:''}`];
-      });
-      if(rows.length)lines.push(group+' · '+rows.join(' · '));
-    }
-    const cadence=snapshot.groups?.Composition;
-    if(cadence?.missedCallbacks?.value>0)lines.push('rVFC missed callbacks: '+cadence.missedCallbacks.value);
-    if(snapshot.durationMs!==undefined)lines.push('',`recording: ${Math.round(snapshot.durationMs/1000)}s`);
-    lines.push(tr('Last diagnosis')+' · '+tr('Settings'));
-    root.textContent=lines.join('\n');
+    const fmt=(value,decimals=1)=>Number.isFinite(value)?value.toFixed(decimals):'--';
+    const {width,height,fps,codec,hdr,bitrateKbps}=this.settings??{};
+    const codecs={h264:'H.264',hevc:'HEVC',av1:'AV1'};
+    const config=codecs[codec]?`${width}×${height} @ ${fps} · ${codecs[codec]}${hdr?' HDR':''}`:'--';
+    const live=snapshot?.live??{};
+    const groups=snapshot?.groups;
+    const value=(group,key)=>groups?.[group]?.[key]?.value;
+    const rows=[
+      ['Transmission',`${config} · ${fmt(bitrateKbps/1000)}/${fmt(live.bitrateMbps)} Mbps cfg/rx`],
+      ['FPS',`Rx/Decode/Browser ${[live.receivedFps,live.decodedFps,live.presentedFps].map(n=>fmt(n)).join('/')}`],
+      ['Smoothness',`Browser worst p95/max ${fmt(value('Composition','worstWindowP95'))}/${fmt(value('Composition','max'))} ms`],
+      ['Network',`RTT ${fmt(live.rttMs)} ms · video packet loss ${fmt(live.lossPercent,2)}%`],
+      ['Frames',`browser drops ${fmt(value('Video','droppedFrames'),0)} · encoded mean ${fmt(value('EncodedFrames','mean'))} KiB`],
+      ['PC',`processing mean/max --/-- ms · gateway RTP interval ${fmt(value('HostRtp','mean'))} ms`],
+      ['TV work',`decode ${fmt(live.decodeMs,2)} ms · video buffer ${fmt(live.videoBufferMs)} ms`],
+      ['Audio',`buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent,2)}%`],
+      ['Events',`freezes ${fmt(value('Video','freezes'),0)} · missed compositor callbacks ${fmt(value('Composition','missedCallbacks'),0)}`],
+    ];
+    const text=rows.map(([label,detail])=>tr(label)+': '+tr(detail)).join('\n')+
+      '\n'+tr('Only on this TV · Settings → Last diagnosis');
+    if(root.textContent!==text)root.textContent=text;
   }
   destroy(){this.hide();this.el()?.remove();}
 }
@@ -61,13 +56,16 @@ export class GameDiagnostics {
     Object.assign(this,{document,storage,clock,scope,overlay,view,samplerFactory});
     this.view=view??new StatisticsView({document,scope});
     this.store=new DiagnosticsStore(storage);
-    this.session=null;this.sampler=null;this.timer=null;this.startedAt=0;
+    this.session=null;this.sampler=null;this.startedAt=0;
   }
   bind({title,appId,settings,getStats,getPeer,video}){
     this.finish();
     this.startedAt=this.clock.now?.()??Date.now();
     this.sampler=this.samplerFactory?.()??new WebRtcDiagnosticsSampler({
       getStats,getPeer,video,clock:this.clock,fps:settings?.fps??60});
+    this.sampler.onSample=()=>{
+      if(this.isVisible()&&this.isRecording())this.view.render(this.sampler.snapshot());
+    };
     this.session=new DiagnosticsSession({store:this.store,
       context:{version:this.scope.vibelightInfo?.version??'Unavailable',
         build:this.scope.vibelightInfo?.build??'Unavailable',
@@ -81,46 +79,33 @@ export class GameDiagnostics {
   isRecording(){return this.session?.isActive()===true;}
   beforeRecovery(){
     if(!this.isRecording())return;
-    this.recoverVisible??=this.isVisible();this.stopRefresh();this.view.hide();this.sampler?.resetTransport?.(true);
+    this.recoverVisible??=this.isVisible();this.view.hide();this.sampler.resetTransport?.(true);
   }
   afterRecovery(){
     if(!this.isRecording()||this.recoverVisible===undefined)return;
     this.sampler?.resetTransport?.(false);
-    if(this.recoverVisible){this.view.show(this.sampler?.snapshot?.()??null);this.schedule();}
+    if(this.recoverVisible)this.view.show(this.sampler.snapshot(),this.session.context.settings);
     this.recoverVisible=undefined;
   }
   isVisible(){return this.view.isVisible();}
   statistics(){return this.view.isVisible();}
   toggle(){
     if(!this.session)return false;
-    if(!this.session.isActive()){
-      this.session.activate();this.view.show(this.sampler?.snapshot?.()??null);
-      this.schedule();return true;
-    }
-    this.view.toggle(this.sampler?.snapshot?.()??null);
-    if(this.view.isVisible())this.schedule();else this.stopRefresh();
+    if(this.isVisible()){this.view.hide();return true;}
+    this.session.activate();
+    this.view.show(this.sampler.snapshot(),this.session.context.settings);
     return true;
   }
-  schedule(){
-    this.stopRefresh();
-    const tick=()=>{
-      this.timer=null;
-      if(!this.view.isVisible()||!this.isRecording())return;
-      this.view.render(this.sampler?.snapshot?.()??null);
-      this.timer=this.clock.setTimeout(tick,1000);
-    };
-    this.timer=this.clock.setTimeout(tick,1000);
-  }
-  stopRefresh(){if(this.timer!==null){this.clock.clearTimeout(this.timer);this.timer=null;}}
   finish(){
     this.recoverVisible=undefined;
-    this.stopRefresh();this.view.hide();
+    this.view.destroy();
     if(!this.session)return null;
     const session=this.session;this.session=null;
+    this.sampler.onSample=null;
     session.context.durationMs=Math.max(0,(this.clock.now?.()??Date.now())-this.startedAt);
     const result=session.finish();
     if(this.overlay&&this.overlay.diagnostics===this)this.overlay.diagnostics=null;
     return result;
   }
-  destroy(){this.finish();this.view.destroy();}
+  destroy(){this.finish();}
 }

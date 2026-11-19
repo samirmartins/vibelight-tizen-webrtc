@@ -32,7 +32,7 @@ function check(name,value){checks.push({name,value});}
       sampler:()=>({active:false,
         start(){this.active=true;samplerStarts++;},
         stop(){this.active=false;samplerStops++;return {groups:{Video:{decodedFps:{value:60,unit:'fps',coverage:'session'}}},notes:['fake sampler']};},
-        snapshot(){return {groups:{Video:{decodedFps:{value:60,unit:'fps',coverage:'session'}}},samples:1,durationMs:1000};}}),
+        snapshot(){return {live:{decodedFps:60},groups:{Video:{decodedFps:{value:60,unit:'fps',coverage:'session'}}},samples:1,durationMs:1000};}}),
       media:()=>({}),
       input:()=>({attach(){},channel(){},prepare(){},start(){},stop(){},suppress(){}}),
       session:(gw,media,input,onState)=>{stateCb=onState;return {
@@ -84,10 +84,31 @@ function check(name,value){checks.push({name,value});}
     assert(byId('connection-warnings').style.display==='none','okay hides the banner');
     check('warnings','poor/okay/switch');
 
+    assert(!byId('performance-stats'),'no statistics node before opting in');
     assert(shell.game.overlay.statisticsAvailable()===true,'Statistics is available once the sampler is bound');
     shell.game.overlay.select(2);shell.game.overlay.accept();await wait(30);
     assert(shell.game.diagnostics.isVisible()===true,'Statistics panel shows');
-    assert(byId('streamStatistics').textContent.includes('decodedFps: 60 fps'),'snapshot values rendered');
+    const panel=byId('performance-stats');
+    assert(panel&&panel.textContent.includes('FPS: Rx/Decode/Browser --/60.0/--'),'localized rows render source-backed values');
+    assert(panel.textContent.split('\n').map(row=>row.split(':')[0]).slice(0,9).join('|')===
+      'Transmission|FPS|Smoothness|Network|Frames|PC|TV work|Audio|Events','reference row order');
+    assert(panel.textContent.includes('Last diagnosis')&&panel.textContent.includes('Only on this TV'),'history and privacy hint');
+    const style=w.getComputedStyle(panel);
+    assert(style.top==='10px'&&style.left==='10px'&&style.backgroundColor==='rgba(0, 0, 0, 0.5)'&&
+      style.pointerEvents==='none','reference panel appearance');
+    for(const [locale,label] of [['pt-BR','Transmissão:'],['es','Transmisión:'],['en','Transmission:']]){
+      w.MenuI18n.choose(locale);
+      shell.game.diagnostics.view.render(shell.game.diagnostics.sampler.snapshot());
+      assert(panel.textContent.startsWith(label),'diagnostic labels translated in '+locale);
+      assert(!panel.textContent.includes('decodedFps'),'no raw counter names');
+    }
+    for(const [width,height] of [[800,600],[1280,720],[1920,1080],[3840,2160]]){
+      frame.style.width=width+'px';frame.style.height=height+'px';
+      await wait(25);
+      const rect=panel.getBoundingClientRect();
+      assert(rect.width>0&&rect.right<=w.innerWidth&&rect.bottom<=w.innerHeight,'statistics fit '+width+'x'+height);
+    }
+    frame.style.width='1280px';frame.style.height='720px';
     assert(samplerStarts===1,'sampling starts only on explicit activation');
     shell.game.overlay.accept();await wait(20);
     assert(shell.game.diagnostics.isVisible()===false,'hiding the panel works');
