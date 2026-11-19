@@ -2163,8 +2163,8 @@
     },
     {
       "destination": "client/gateway/tests/batch-two.test.mjs",
-      "sha256": "a4b80af33204f23a587e5cb8979b0cb822d45f75aa2a19e7efbe5ba9bdf740c3",
-      "note": "Ten behavioral consumers for independent stale stores, real opt-in sessions, last-ten retention, comparison, quota/security/read failures, compatible save, retryable deletion and OFF/visible/hidden recording labels without extra work."
+      "sha256": "382da7ce02790c609514e10cdab1b6c726cd96cb786d9f14ee682bf47477df04",
+      "note": "Behavioral consumers for independent stale stores, real opt-in sessions, last diagnosis and the advisory decoder row."
     },
     {
       "destination": "test/batch-two.fixture.html",
