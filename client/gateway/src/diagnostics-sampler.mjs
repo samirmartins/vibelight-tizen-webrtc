@@ -45,16 +45,18 @@ export class WebRtcDiagnosticsSampler {
     this.live={};this.lastTimestamp=null;this.previous=new Map();this.previousQuality=null;this.channels=new Map();
     this.present=new Set();
     this.totals={duration:0,decoded:0,rendered:0,dropped:0,freezes:0,freezeSeconds:0,bytes:0,
-      received:0,lost:0,videoDelay:0,videoEmitted:0,audioDelay:0,audioEmitted:0,decodeSeconds:0,
+      received:0,receivedFrames:0,lost:0,videoDelay:0,videoEmitted:0,audioDelay:0,audioEmitted:0,decodeSeconds:0,
       audioSamples:0,concealed:0,audioLost:0,messages:0,rttSum:0,rttN:0,jitterSum:0,jitterN:0,
       interDelay:0,interDelaySq:0,interFrames:0,engineDropped:0,nack:0,pli:0,inserted:0,removed:0,
       width:null,height:null};
     this.legacy={failed:false,sum:{},count:{},counters:{}};
-    this.rateSeconds={decoded:0,bytes:0,presented:0};this.trend=new DiagnosticTrend();
+    this.rateSeconds={decoded:0,received:0,bytes:0,presented:0};
+    this.resources={freeFirst:null,freeLast:null,cpuSum:0,cpuN:0,cpuMax:null,cpuPending:false};this.trend=new DiagnosticTrend();
     this.heap={first:null,last:null,max:null};this.timerDelayMax=null;this.rttMin=null;this.rttMax=null;
     this.presentation=new PresentationDiagnostics(this.video,this.fps);
     this.encoded=new EncodedDiagnostics({getPeer:this.getPeer,scope:this.clock,fps:this.fps});
     this.presentation.start();this.encoded.start();
+    this.readResources();
     this.schedule();
     return true;
   }
@@ -94,6 +96,7 @@ export class WebRtcDiagnosticsSampler {
     if(!this.active||epoch!==this.epoch)return;
     this.consume(stats,legacy);
     this.samples++;
+    if(this.samples%5===0)this.readResources();
     this.schedule();
     this.onSample?.();
   }
@@ -140,6 +143,25 @@ export class WebRtcDiagnosticsSampler {
     }
     return out;
   }
+  // TV-wide values from tizen.systeminfo, as the WASM report shows them: never the app's CPU, never invented.
+  readResources(){
+    const info=this.clock.tizen?.systeminfo;if(!info)return;
+    const resources=this.resources,epoch=this.epoch;
+    try{
+      const free=info.getAvailableMemory?.();
+      if(finite(free)&&free>0){const mb=free/1048576;resources.freeFirst??=mb;resources.freeLast=mb;}
+    }catch(_){/* Capability unavailable: stays unavailable. */}
+    try{
+      if(!resources.cpuPending&&typeof info.getPropertyValue==='function'){
+        resources.cpuPending=true;
+        info.getPropertyValue('CPU',cpu=>{
+          resources.cpuPending=false;
+          if(!this.active||epoch!==this.epoch||!finite(cpu?.load))return;
+          const load=cpu.load*100;resources.cpuSum+=load;resources.cpuN++;resources.cpuMax=Math.max(resources.cpuMax??0,load);
+        },()=>{resources.cpuPending=false;});
+      }
+    }catch(_){resources.cpuPending=false;}
+  }
   // A cumulative legacy counter contributes only its forward movement; a drop (peer replaced) rebases it.
   legacyCounter(name,value){
     const counter=this.legacy.counters[name]??(this.legacy.counters[name]={last:value,total:0});
@@ -168,6 +190,9 @@ export class WebRtcDiagnosticsSampler {
       add('decoded',decoded);add('bytes',bytes);
       if(decoded!==null)this.rateSeconds.decoded+=elapsed;
       if(bytes!==null)this.rateSeconds.bytes+=elapsed;
+      const receivedFrames=delta(videoStats,beforeVideo,'framesReceived');
+      add('receivedFrames',receivedFrames);
+      if(receivedFrames!==null)this.rateSeconds.received+=elapsed;
     }
     const interDelay=delta(videoStats,beforeVideo,'totalInterFrameDelay');
     const interSquared=delta(videoStats,beforeVideo,'totalSquaredInterFrameDelay');
@@ -280,6 +305,7 @@ export class WebRtcDiagnosticsSampler {
     return {
       Video:{
         decodedFps:field(this.rateSeconds.decoded>0?totals.decoded/this.rateSeconds.decoded:null,'fps','valid counter intervals'),
+        receivedFps:field(this.rateSeconds.received>0?totals.receivedFrames/this.rateSeconds.received:null,'fps','valid counter intervals'),
         presentedFps:field(this.rateSeconds.presented>0?(totals.rendered-totals.dropped)/this.rateSeconds.presented:null,'fps','valid quality intervals'),
         droppedFrames:field(has('dropped')?totals.dropped:null,'frames','session'),
         renderedFrames:field(has('rendered')?totals.rendered:null,'frames','session'),
@@ -322,6 +348,7 @@ export class WebRtcDiagnosticsSampler {
           ?100*(totals.inserted+totals.removed)/totals.audioSamples:null,'%','session'),
       },
       LegacyDelay:this.legacyFields(),
+      Resources:this.resourceFields(),
       Input:{
         messagesSent:field(has('messages')?totals.messages:null,'messages','session'),
       },
@@ -338,6 +365,11 @@ export class WebRtcDiagnosticsSampler {
         heapEndMiB:field(this.heap.last,'MiB','JS heap estimate'),heapMaxMiB:field(this.heap.max,'MiB','JS heap estimate'),
         timerDelayMaxMs:field(this.timerDelayMax,'ms','sampler timer')},
     };
+  }
+  resourceFields(){
+    const r=this.resources,coverage='TV-wide, not the app';
+    return {cpuMean:field(r&&r.cpuN>0?r.cpuSum/r.cpuN:null,'%',coverage+', sample mean'),cpuMax:field(r?.cpuMax??null,'%',coverage+', sample max'),
+      freeFirstMb:field(r?.freeFirst??null,'MB',coverage+', first sample'),freeLastMb:field(r?.freeLast??null,'MB',coverage+', last sample')};
   }
   legacyFields(){
     const out={};

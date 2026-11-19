@@ -495,3 +495,32 @@ test('legacy stats that never answer cannot stall sampling, and OFF never reads 
   assert.equal(legacyCalls,1,'a silent legacy callback is not retried');
   sampler.stop();legacyCalls=0;await clock.advance(5000);assert.equal(legacyCalls,0);
 });
+
+// WASM saved reports show received FPS and the TV-wide CPU load and free memory (tizen.systeminfo).
+test('received frame rate is its own session counter',async()=>{
+  const clock=new FakeClock();let t=0;
+  const sampler=new WebRtcDiagnosticsSampler({clock,video:video(),getStats:()=>report({
+    video:videoReport({timestamp:++t*1000,framesDecoded:t*60,framesReceived:t*61,bytesReceived:t*125000})})});
+  sampler.start();for(let i=0;i<5;i++)await clock.advance(1000);
+  const g=sampler.stop().groups;
+  assert.equal(count(g,'Video','receivedFps'),61);assert.equal(count(g,'Video','decodedFps'),60);
+});
+test('TV CPU load and free memory are read only while recording and stay unavailable without the API',async()=>{
+  const clock=new FakeClock();let memory=0,cpu=0,calls=0;
+  clock.tizen={systeminfo:{getAvailableMemory:()=>{calls++;return (2000-++memory*100)*1048576;},
+    getPropertyValue:(name,ok)=>{calls++;ok({load:[0.1,0.5,0.3][cpu++%3]});}}};
+  let t=0;
+  const sampler=new WebRtcDiagnosticsSampler({clock,video:video(),getStats:()=>report({
+    video:videoReport({timestamp:++t*1000,framesDecoded:t*60})})});
+  assert.equal(calls,0,'nothing is read before recording');
+  sampler.start();for(let i=0;i<10;i++)await clock.advance(1000);
+  const g=sampler.stop().groups.Resources;
+  assert.equal(g.freeFirstMb.value,1900);assert.ok(g.freeLastMb.value<1900);
+  assert.equal(g.cpuMax.value,50);assert.ok(g.cpuMean.value>20&&g.cpuMean.value<40);
+  assert.match(g.cpuMean.coverage,/TV-wide/);
+  const bare=new FakeClock();let u=0;
+  const none=new WebRtcDiagnosticsSampler({clock:bare,video:video(),getStats:()=>report({video:videoReport({timestamp:++u*1000,framesDecoded:u*60})})});
+  none.start();for(let i=0;i<3;i++)await bare.advance(1000);
+  const unavailable=none.stop().groups.Resources;
+  assert.equal(unavailable.cpuMean.value,null);assert.equal(unavailable.freeFirstMb.value,null);
+});
