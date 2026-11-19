@@ -131,6 +131,35 @@ test('trend and JS heap are opt-in bounded summaries, with coverage and source-s
   assert.ok(result.notes.some(note=>/heap.*TV RAM/i.test(note)));
 });
 
+test('decoder capability is queried only after diagnostics opt-in and preserves unknown honestly',async()=>{
+  const clock=new FakeClock();let calls=0;
+  const sampler=new WebRtcDiagnosticsSampler({clock,getStats:()=>report(),
+    decoderSettings:{codec:'hevc',width:1920,height:1080,fps:60,bitrateKbps:30000},
+    auditDecoder:async(settings,options)=>{
+      calls++;assert.equal(settings.codec,'hevc');assert.equal(options.clock,clock);
+      return {status:'unknown',reason:'api-unavailable'};
+    }});
+  assert.equal(calls,0);assert.equal(sampler.snapshot(),null);
+  sampler.start();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls,1);
+  const groups=sampler.groups();
+  assert.equal(count(groups,'Decoder','status'),'unknown');
+  assert.equal(count(groups,'Decoder','reason'),'api-unavailable');
+  assert.equal(count(groups,'Decoder','powerEfficient'),null);
+  assert.ok(sampler.notes().some(note=>/decoder capability is unknown/i.test(note)));
+  sampler.stop();await new Promise(resolve=>setImmediate(resolve));assert.equal(calls,1);
+});
+
+test('a decoder query that settles after diagnostics stop cannot change the summary',async()=>{
+  const clock=new FakeClock();let release;
+  const sampler=new WebRtcDiagnosticsSampler({clock,getStats:()=>report(),
+    decoderSettings:{codec:'h264',width:1920,height:1080,fps:60,bitrateKbps:30000},
+    auditDecoder:()=>new Promise(resolve=>{release=resolve;})});
+  sampler.start();sampler.stop();release({status:'supported',smooth:true,powerEfficient:true});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sampler.decoder,null);
+});
+
 test('missing counters do not dilute rate denominators or invent trends and heap',async()=>{
   const clock=new FakeClock();const rows=[videoReport({timestamp:1000}),
     videoReport({timestamp:2000,framesDecoded:60,bytesReceived:1000}),

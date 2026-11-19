@@ -7209,6 +7209,9 @@ Fingerprint: ${entry.fingerprint}`;
             var _a2, _b2;
             return (_b2 = (_a2 = groups == null ? void 0 : groups[group]) == null ? void 0 : _a2[key]) == null ? void 0 : _b2.value;
           };
+          const decoderStatus = value("Decoder", "status");
+          const decoderPower = value("Decoder", "powerEfficient");
+          const decoderDetail = decoderStatus ? `${decoderStatus}${decoderPower === true ? " · hardware" : decoderPower === false ? " · software" : ""}` : "not audited";
           const rows = [
             ["Transmission", `${config} · ${fmt(bitrateKbps / 1e3)}/${fmt(live.bitrateMbps)} Mbps cfg/rx`],
             ["FPS", `Rx/Decode/Browser ${[live.receivedFps, live.decodedFps, live.presentedFps].map((n) => fmt(n)).join("/")}`],
@@ -7217,6 +7220,7 @@ Fingerprint: ${entry.fingerprint}`;
             ["Frames", `browser drops ${fmt(value("Video", "droppedFrames"), 0)} · encoded mean ${fmt(value("EncodedFrames", "mean"))} KiB`],
             ["PC", `processing mean/max --/-- ms · gateway RTP interval ${fmt(value("HostRtp", "mean"))} ms`],
             ["TV work", `decode ${fmt(live.decodeMs, 2)} ms · video buffer ${fmt(live.videoBufferMs)} ms`],
+            ["Decoder", decoderDetail],
             ["Audio", `buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent, 2)}%`],
             ["Events", `freezes ${fmt(value("Video", "freezes"), 0)} · missed compositor callbacks ${fmt(value("Composition", "missedCallbacks"), 0)}`]
           ];
@@ -7255,7 +7259,9 @@ Fingerprint: ${entry.fingerprint}`;
             getPeer,
             video,
             clock: this.clock,
-            fps: (_e = settings == null ? void 0 : settings.fps) != null ? _e : 60
+            fps: (_e = settings == null ? void 0 : settings.fps) != null ? _e : 60,
+            decoderSettings: settings != null ? settings : null,
+            navigator: this.scope.navigator
           });
           this.sampler.onSample = () => {
             if (this.isVisible() && this.isRecording()) this.view.render(this.sampler.snapshot());
@@ -7334,6 +7340,7 @@ Fingerprint: ${entry.fingerprint}`;
     __defs.set("client/gateway/src/diagnostics-sampler.mjs", function(__exports, __require2) {
       const { PresentationDiagnostics, EncodedDiagnostics } = __require2("client/gateway/src/diagnostic-frames.mjs");
       const { DiagnosticTrend } = __require2("client/gateway/src/diagnostic-trend.mjs");
+      const { auditDecoderCapabilities } = __require2("client/gateway/src/decoder-capabilities.mjs");
       const KINDS = [
         "framesReceived",
         "framesDecoded",
@@ -7353,13 +7360,29 @@ Fingerprint: ${entry.fingerprint}`;
       const field = (value, unit, coverage) => ({ value, unit, coverage });
       const dimension = (value) => Number.isInteger(value) && value > 0 && value <= 16384;
       class WebRtcDiagnosticsSampler {
-        constructor({ peer = null, getPeer = null, getStats = null, video = null, clock = globalThis, interval = 1e3, fps = 60 } = {}) {
+        constructor({
+          peer = null,
+          getPeer = null,
+          getStats = null,
+          video = null,
+          clock = globalThis,
+          interval = 1e3,
+          fps = 60,
+          decoderSettings = null,
+          auditDecoder = auditDecoderCapabilities,
+          navigator = globalThis.navigator
+        } = {}) {
           this.clock = clock;
           this.interval = interval;
           this.video = video;
           this.getPeer = getPeer != null ? getPeer : peer ? () => peer : null;
           this.fps = fps;
           this.getStats = getStats != null ? getStats : typeof (peer == null ? void 0 : peer.getStats) === "function" ? () => peer.getStats() : null;
+          this.decoderSettings = decoderSettings;
+          this.auditDecoder = auditDecoder;
+          this.navigator = navigator;
+          this.decoder = null;
+          this.decoderPending = null;
           this.active = false;
           this.epoch = 0;
           this.timer = null;
@@ -7376,12 +7399,16 @@ Fingerprint: ${entry.fingerprint}`;
           return this.active;
         }
         start() {
+          var _a, _b;
           if (this.active) return false;
           this.active = true;
           this.suspended = false;
           ++this.epoch;
           this.samples = 0;
           this.failures = 0;
+          this.decoder = null;
+          (_b = (_a = this.decoderPending) == null ? void 0 : _a.cancel) == null ? void 0 : _b.call(_a);
+          this.decoderPending = null;
           this.live = {};
           this.lastTimestamp = null;
           this.previous = /* @__PURE__ */ new Map();
@@ -7424,8 +7451,28 @@ Fingerprint: ${entry.fingerprint}`;
           this.encoded = new EncodedDiagnostics({ getPeer: this.getPeer, scope: this.clock, fps: this.fps });
           this.presentation.start();
           this.encoded.start();
+          this.queryDecoder(this.epoch);
           this.schedule();
           return true;
+        }
+        queryDecoder(epoch) {
+          if (!this.decoderSettings || typeof this.auditDecoder !== "function") return;
+          let pending;
+          try {
+            pending = this.auditDecoder(this.decoderSettings, { navigator: this.navigator, clock: this.clock });
+          } catch (_) {
+            this.decoder = { status: "unknown", reason: "query-failed" };
+            return;
+          }
+          this.decoderPending = pending;
+          Promise.resolve(pending).then((result) => {
+            if (this.decoderPending === pending) this.decoderPending = null;
+            if (this.active && epoch === this.epoch)
+              this.decoder = result && typeof result === "object" ? result : { status: "unknown", reason: "invalid-result" };
+          }, () => {
+            if (this.decoderPending === pending) this.decoderPending = null;
+            if (this.active && epoch === this.epoch) this.decoder = { status: "unknown", reason: "query-failed" };
+          });
         }
         schedule() {
           var _a, _b;
@@ -7651,7 +7698,7 @@ Fingerprint: ${entry.fingerprint}`;
           }
         }
         groups() {
-          var _a;
+          var _a, _b, _c, _d, _e, _f, _g, _h, _i;
           const totals = this.totals, has = (name) => this.present.has(name), seconds = (_a = totals == null ? void 0 : totals.duration) != null ? _a : 0;
           return {
             Video: {
@@ -7695,6 +7742,12 @@ Fingerprint: ${entry.fingerprint}`;
             },
             Composition: this.presentation.groups(),
             CompositionRtp: this.presentation.rtp.fields("ms"),
+            ...this.decoderSettings ? { Decoder: {
+              status: field((_c = (_b = this.decoder) == null ? void 0 : _b.status) != null ? _c : null, "state", "opt-in MediaCapabilities query"),
+              smooth: field((_e = (_d = this.decoder) == null ? void 0 : _d.smooth) != null ? _e : null, "boolean", "opt-in MediaCapabilities query"),
+              powerEfficient: field((_g = (_f = this.decoder) == null ? void 0 : _f.powerEfficient) != null ? _g : null, "boolean", "opt-in MediaCapabilities query"),
+              reason: field((_i = (_h = this.decoder) == null ? void 0 : _h.reason) != null ? _i : null, "text", "opt-in MediaCapabilities query")
+            } } : {},
             ...this.encoded.groups(),
             Trend: this.trend.fields(),
             JavaScript: {
@@ -7717,6 +7770,7 @@ Fingerprint: ${entry.fingerprint}`;
           };
         }
         notes() {
+          var _a;
           const notes = [
             "WebRTC engine stats; RTT and jitter buffer are not input-to-photon latency.",
             "Decoded width/height describe received pixels, not the TV panel.",
@@ -7736,12 +7790,25 @@ Fingerprint: ${entry.fingerprint}`;
           if (this.encoded.failed) notes.push("Encoded observation failed; browser passthrough restored.");
           if (!this.samples) notes.push("No WebRTC stats sample was collected.");
           if (this.failures) notes.push(this.failures + " stats sample(s) unavailable; the previous summary was retained.");
+          if (this.decoderSettings) {
+            const decoder = this.decoder;
+            if (!decoder) notes.push("Decoder capability query has not completed.");
+            else if (decoder.status === "unsupported")
+              notes.push("MediaCapabilities reports the selected decoder unsupported; the negotiated SDP remains authoritative.");
+            else if (decoder.status === "unknown")
+              notes.push("Decoder capability is unknown (" + ((_a = decoder.reason) != null ? _a : "no reason") + "); the negotiated SDP remains authoritative.");
+            else if (decoder.powerEfficient === false)
+              notes.push("MediaCapabilities does not confirm power-efficient decoding; decode time may be higher.");
+          }
           return notes;
         }
         stop() {
+          var _a, _b;
           if (!this.active) return null;
           this.active = false;
           ++this.epoch;
+          (_b = (_a = this.decoderPending) == null ? void 0 : _a.cancel) == null ? void 0 : _b.call(_a);
+          this.decoderPending = null;
           if (this.timer !== null) this.clock.clearTimeout(this.timer);
           this.timer = null;
           this.presentation.pause();
@@ -8148,6 +8215,84 @@ Fingerprint: ${entry.fingerprint}`;
         }
       }
       __exports.DiagnosticTrend = DiagnosticTrend;
+    });
+    __defs.set("client/gateway/src/decoder-capabilities.mjs", function(__exports, __require2) {
+      const CONTENT_TYPES = Object.freeze({ h264: "video/H264", hevc: "video/H265", av1: "video/AV1" });
+      const TIMEOUT = Symbol("decoder-audit-timeout");
+      const CANCELLED = Symbol("decoder-audit-cancelled");
+      const unknown = (reason) => ({ status: "unknown", reason });
+      const optionalBoolean = (value) => typeof value === "boolean" ? value : null;
+      function decoderConfiguration(settings) {
+        var _a;
+        const contentType = CONTENT_TYPES[String((_a = settings == null ? void 0 : settings.codec) != null ? _a : "").toLowerCase()];
+        const { width, height, fps, bitrateKbps } = settings != null ? settings : {};
+        if (!contentType || !Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0 || !Number.isFinite(fps) || fps <= 0 || !Number.isFinite(bitrateKbps) || bitrateKbps <= 0) return null;
+        return { type: "webrtc", video: {
+          contentType,
+          width,
+          height,
+          bitrate: Math.round(bitrateKbps * 1e3),
+          framerate: fps
+        } };
+      }
+      function normalize(result) {
+        if (!result || typeof result !== "object" || typeof result.supported !== "boolean")
+          return unknown("invalid-result");
+        const smooth = optionalBoolean(result.smooth), powerEfficient = optionalBoolean(result.powerEfficient);
+        if (!result.supported) return { status: "unsupported", reason: "decoder-unsupported", smooth, powerEfficient };
+        return { status: "supported", smooth, powerEfficient };
+      }
+      function auditDecoderCapabilities(settings, {
+        navigator = globalThis.navigator,
+        clock = globalThis,
+        timeoutMs = 2e3
+      } = {}) {
+        const configuration = decoderConfiguration(settings);
+        if (!configuration) return Promise.resolve(unknown("invalid-settings"));
+        const capabilities = navigator == null ? void 0 : navigator.mediaCapabilities, query = capabilities == null ? void 0 : capabilities.decodingInfo;
+        if (typeof query !== "function") return Promise.resolve(unknown("api-unavailable"));
+        let timer = null, finished = false, cancelResolve = null;
+        const cancelled = new Promise((resolve) => {
+          cancelResolve = resolve;
+        });
+        const clear = () => {
+          var _a;
+          if (timer === null) return;
+          try {
+            (_a = clock.clearTimeout) == null ? void 0 : _a.call(clock, timer);
+          } catch (_) {
+          }
+          timer = null;
+        };
+        const promise = (async () => {
+          try {
+            const pending = Promise.resolve(query.call(capabilities, configuration));
+            const candidates = [pending, cancelled];
+            if (timeoutMs > 0 && typeof (clock == null ? void 0 : clock.setTimeout) === "function")
+              candidates.push(new Promise((resolve) => {
+                timer = clock.setTimeout(() => resolve(TIMEOUT), timeoutMs);
+              }));
+            const result = await Promise.race(candidates);
+            if (result === TIMEOUT) return unknown("timeout");
+            if (result === CANCELLED) return unknown("cancelled");
+            return normalize(result);
+          } catch (error) {
+            const rejected = (error == null ? void 0 : error.name) === "TypeError" || (error == null ? void 0 : error.name) === "NotSupportedError";
+            return unknown(rejected ? "query-rejected" : "query-failed");
+          } finally {
+            finished = true;
+            clear();
+          }
+        })();
+        promise.cancel = () => {
+          if (finished) return;
+          clear();
+          cancelResolve(CANCELLED);
+        };
+        return promise;
+      }
+      __exports.decoderConfiguration = decoderConfiguration;
+      __exports.auditDecoderCapabilities = auditDecoderCapabilities;
     });
     __defs.set("client/gateway/src/pairing-controller.mjs", function(__exports, __require2) {
       const { endpoint, isHex } = __require2("client/gateway/src/trust-store.mjs");

@@ -1861,8 +1861,8 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-sampler.mjs",
-      "sha256": "a5c264194cfa232dbfec711f3aec0089d40df6cb91ecaf84387ff966412c7747",
-      "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines and conditional encoded source. No raw stats/payload/addresses stored; not input-to-photon latency.",
+      "sha256": "510c6c8192570f5ae169127edff71bb4879149b2698616a56d1b7d53ca5513b3",
+      "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines, conditional encoded source and a cancellable MediaCapabilities decoder audit. No raw stats/payload/addresses stored; not input-to-photon latency.",
       "reference_source": "client/src/diagnostics.mjs",
       "derived_from": [
         {
@@ -1999,13 +1999,13 @@
     },
     {
       "destination": "client/gateway/tests/diagnostics-sampler.test.mjs",
-      "sha256": "75ef817701a61b1436a423985e06045cba5103e42abe235170294fa8bb9a2031",
-      "note": "Diagnostic source consumers: OFF, known windows, RTP wrap, passthrough identity, missing counters/quality, bounded memory, stale callbacks and unavailable encoded sources."
+      "sha256": "2864aec9bc27a9cd72612c36e582e03cb24a3ae9e4b1e95a59d5efdbb55abf99",
+      "note": "Diagnostic source consumers: OFF, known windows, RTP wrap, passthrough identity, plus opt-in decoder audit timing/cancellation."
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "59ef17df53192c8633a79805b31f4c801b02c4725c1f589a687f57d3a7a5d2af",
-      "note": "Compact opt-in live summary, complete local records and recovery observer lifecycle; hiding keeps recording."
+      "sha256": "143e08f4da30695364befef80f721a8c077fb420b299ce384d3f3d607ebefeca",
+      "note": "Compact opt-in live summary including the advisory decoder audit, complete local records and recovery observer lifecycle."
     },
     {
       "destination": "client/gateway/ui/statistics-history.mjs",
@@ -2354,6 +2354,16 @@
       "destination": "packaging/webrtc-icon.png",
       "note": "Derived from the frozen VibeLight launcher icon with the approved WebRTC caption, rendered from the approved HTML/CSS layout at 512x512 with Chromium.",
       "sha256": "e5beb6711996a8c26ae79d74437ad0cae521553f8372049eb1176fce537f40a3"
+    },
+    {
+      "destination": "client/gateway/src/decoder-capabilities.mjs",
+      "sha256": "b9c1bf8abd0a313951061140173a424cd8bf435dd33204aee9d0b76d0610676b",
+      "note": "Feature-detected MediaCapabilities WebRTC decoder audit; supported, unsupported, unknown, timeout and cancellation are distinct; the negotiated SDP remains authoritative."
+    },
+    {
+      "destination": "client/gateway/tests/decoder-capabilities.test.mjs",
+      "sha256": "24c6f111531f1fdd5fac4e36e40972cc355a6d5735465e363aa1cd1d76589337",
+      "note": "Decoder audit configuration, supported/unsupported/unknown distinction, old-engine rejection, timeout and cancellation."
     }
   ],
   "validation_scope": "Selected unit/consumer checks, actual parser/configuration/shared host-query builders and synthetic media forwarding; no Windows build, host transport, TV result or full WASM parity approval"
