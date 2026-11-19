@@ -1510,7 +1510,7 @@
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
       "reason": "Forward Moonlight media with HDR validation and 10 ms stereo capability; no diagnostic-only SPS extraction or timing collection.",
-      "sha256": "04423804ec338ad3c7e756e78fcc59c5ce69bc3173fa2fc75b26841cc539f38b"
+      "sha256": "139d819fc1c83207fa6138dbc374f4a756850b11e89e5e1125eb36aa40ba9ba7"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1525,12 +1525,12 @@
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.cpp",
       "reason": "Reuse the original launch/resume decision through a tested policy; recovery requires the same running application and can never choose launch.",
-      "sha256": "4124abbb27be5e6e06243e72a23067ccca94eafff9b4385024e08b8e7e0a8907"
+      "sha256": "3dd0f7bacb430ea8c1c6e17e852153ef784e23eda315da4c7fdfd3d2a41f2c95"
     },
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.h",
       "reason": "Carry a default-false resumeOnly policy into the actual Moonlight host session.",
-      "sha256": "482221e2e91f1047da451e6503c2a78f74820d893cdb2277dc3608d70128133a"
+      "sha256": "1c7646a93d42acfec3ef4fb19260526c62177e678981b564fcda38d50b716c09"
     },
     {
       "destination": "gateway/src/moonlight/control/SunshineHttpClient.cpp",
@@ -1584,8 +1584,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
-      "reason": "Verify HDR/video forwarding, keyframe handling and the stereo 10 ms capability without diagnostic-only fields; a forwarded IDR satisfies a pending WebRTC keyframe request.",
-      "sha256": "22b5317824011225b5454f10818d45a891373ae1c78bbae564b12d36c403bfa2"
+      "reason": "Verify HDR/video forwarding, keyframe handling and the stereo 10 ms capability without diagnostic-only fields; a WebRTC keyframe request asks Moonlight for an IDR at once and a forwarded IDR answers it.",
+      "sha256": "bd354d47c1fd915a309d53bbb50a70c6413916548034f0bb6179417ff201e5e4"
     },
     {
       "destination": "gateway/vcpkg.json",
@@ -1674,7 +1674,7 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
-      "sha256": "48c0f72da9f2b5b79ac139d9d8e15d7ad00a209df6e9ba2f8ae60e30ed657bbd",
+      "sha256": "25398512340ea58f66a5bad3ac02ff2484e01b9f39712717ef8b59a24b8dc69a",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Store the initial video-thread color verification result without gameplay diagnostics collection."
     },
     {

@@ -312,6 +312,7 @@ void MoonlightSession::start()
                 }
             });
 
+        mediaBridge_->setKeyframeRequester([] { LiRequestIdrFrame(); });
         activeSession_.store(this, std::memory_order_release);
         const int result = LiStartConnection(serverInformation_->get(),
                                              &streamConfiguration_,
@@ -354,7 +355,13 @@ void MoonlightSession::start()
 
 void MoonlightSession::stop()
 {
-    const State previous = state_.exchange(State::Stopped, std::memory_order_acq_rel);
+    // Serialized with onWebRtcKeyframeRequest so no IDR request reaches Moonlight's
+    // control stream while LiStopConnection tears its events down.
+    State previous;
+    {
+        const std::lock_guard lock(keyframeMutex_);
+        previous = state_.exchange(State::Stopped, std::memory_order_acq_rel);
+    }
     if (previous == State::Starting) {
         LiInterruptConnection();
     } else if (previous == State::Connected) {
@@ -364,7 +371,8 @@ void MoonlightSession::stop()
 
 void MoonlightSession::onWebRtcKeyframeRequest()
 {
-    if (mediaBridge_) {
+    const std::lock_guard lock(keyframeMutex_);
+    if (state_.load(std::memory_order_acquire) == State::Connected && mediaBridge_) {
         mediaBridge_->onWebRtcKeyframeRequest();
     }
 }

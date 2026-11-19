@@ -50,8 +50,17 @@ public:
     DECODER_RENDERER_CALLBACKS* videoCallbacks();
     AUDIO_RENDERER_CALLBACKS* audioCallbacks();
 
+    using KeyframeRequester = std::function<void()>;
+    using Clock = std::function<std::chrono::steady_clock::time_point()>;
+    // Set once, before Moonlight starts delivering frames. Without a requester a
+    // WebRTC keyframe request has nothing to ask and changes no state.
+    void setKeyframeRequester(KeyframeRequester requester, Clock clock = {});
+    // Asks the host for an IDR at once, from the receiving thread. A repeat inside
+    // KeyframeRearmWindow is the same loss event; later ones ask a stalled host again.
     void onWebRtcKeyframeRequest();
+    // True from a keyframe request until an IDR is forwarded.
     [[nodiscard]] bool hasPendingIdrRequest() const;
+    static constexpr std::chrono::milliseconds KeyframeRearmWindow{500};
     [[nodiscard]] std::optional<MoonlightVideoDiagnostics> lastVideoFrame() const;
 
 private:
@@ -97,8 +106,10 @@ private:
     std::atomic<bool> videoStarted_ = false;
     std::atomic<bool> audioConfigured_ = false;
     std::atomic<bool> audioStarted_ = false;
+    KeyframeRequester keyframeRequester_;
+    Clock clock_;
     std::atomic<bool> moonlightIdrRequested_ = false;
-    std::atomic<bool> waitingForMoonlightIdr_ = false;
+    std::atomic<std::int64_t> keyframeRequestedAtNs_ = 0;
     std::atomic<int> audioSamplesPerFrame_ = 0;
     std::atomic<std::uint32_t> audioRtpTimestamp_ = 0;
     std::atomic<std::uint64_t> videoFrames_ = 0;

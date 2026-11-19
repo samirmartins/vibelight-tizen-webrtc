@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <iostream>
 #include <span>
@@ -191,9 +192,10 @@ std::vector<std::uint8_t> syntheticMain10Sps()
 }
 
 
-// A WebRTC PLI is satisfied by the next IDR forwarded after it. Returning
-// DR_NEED_IDR for that IDR would make Moonlight flush its queue and request a
-// second keyframe (a needless bitrate spike and extra freeze).
+// A WebRTC PLI asks Moonlight for an IDR at once, without waiting for the next
+// frame and without DR_NEED_IDR, which would make Moonlight flush its queue. The
+// request stays outstanding until an IDR is forwarded; a repeat PLI inside the
+// re-arm window is the same loss event, but a stalled host is asked again.
 void checkKeyframeRequestCoalescing(bool diagnosticsEnabled)
 {
     RecordingMediaSender sender;
@@ -203,6 +205,10 @@ void checkKeyframeRequestCoalescing(bool diagnosticsEnabled)
     auto* callbacks = bridge.videoCallbacks();
     require(callbacks->setup(VIDEO_FORMAT_H264, 1280, 720, 60, &bridge, 0) == 0, "Keyframe-test setup failed");
     callbacks->start();
+
+    int requests = 0;
+    auto now = std::chrono::steady_clock::time_point{} + std::chrono::seconds(10);
+    bridge.setKeyframeRequester([&requests] { ++requests; }, [&now] { return now; });
 
     std::array<char, 6> sps = {0, 0, 0, 1, 0x67, 0x01};
     std::array<char, 6> pps = {0, 0, 0, 1, 0x68, 0x02};
@@ -222,29 +228,38 @@ void checkKeyframeRequestCoalescing(bool diagnosticsEnabled)
     pframeUnit.bufferList = &pframeEntry;
     const auto submit = [&](DECODE_UNIT& unit) { return callbacks->submitDecodeUnit(&unit); };
 
-    // Repeated PLIs before the next frame are one request.
-    for (int i = 0; i < 3; ++i) bridge.onWebRtcKeyframeRequest();
-    require(submit(pframeUnit) == DR_NEED_IDR, "A PLI did not request an IDR");
-    require(submit(pframeUnit) == DR_OK, "Repeated PLIs produced more than one IDR request");
+    // The request leaves with the PLI, before any further frame arrives.
+    bridge.onWebRtcKeyframeRequest();
+    require(requests == 1, "A PLI did not request an IDR immediately");
+    require(bridge.hasPendingIdrRequest(), "An outstanding IDR request was not recorded");
 
-    // PLIs that arrive while the requested IDR is outstanding do not request another.
+    // The frame in hand is forwarded untouched; Moonlight is not told to flush.
+    require(submit(pframeUnit) == DR_OK, "A PLI made the next frame return DR_NEED_IDR");
+    require(sender.video.size() == 1, "The frame after a PLI was not forwarded");
+    require(bridge.hasPendingIdrRequest(), "The request was cleared before an IDR was forwarded");
+
+    // Repeats of the same loss event are one request, until the re-arm window passes.
     bridge.onWebRtcKeyframeRequest();
+    now += std::chrono::milliseconds(499);
     bridge.onWebRtcKeyframeRequest();
-    require(submit(idrUnit) == DR_OK, "The IDR that satisfies pending PLIs requested a second IDR");
+    require(requests == 1, "Repeated PLIs inside the window produced more IDR requests");
+    now += std::chrono::milliseconds(1);
+    bridge.onWebRtcKeyframeRequest();
+    require(requests == 2, "A stalled host was not asked for the IDR again");
+
+    // The forwarded IDR answers the request; the next PLI is a new loss event.
+    require(submit(idrUnit) == DR_OK, "The IDR that satisfies a PLI was rejected");
     require(!bridge.hasPendingIdrRequest(), "A forwarded IDR left a keyframe request pending");
-    require(submit(pframeUnit) == DR_OK, "A satisfied PLI requested another IDR on the next frame");
-    require(sender.video.size() == 4 && sender.video[2].data.size() == 6 + 6 + 7,
+    require(sender.video.size() == 2 && sender.video[1].data.size() == 6 + 6 + 7,
             "The satisfying IDR was not forwarded intact");
-
-    // A PLI answered directly by an IDR (no intermediate request) needs no request at all.
+    require(submit(pframeUnit) == DR_OK, "A satisfied PLI leaked to the next frame");
     bridge.onWebRtcKeyframeRequest();
-    require(submit(idrUnit) == DR_OK, "An IDR following a PLI requested another IDR");
-    require(!bridge.hasPendingIdrRequest(), "The IDR did not consume the PLI");
-    require(submit(pframeUnit) == DR_OK, "The satisfied PLI leaked to the next frame");
+    require(requests == 3, "A PLI after the IDR was not a new request");
 
-    // A PLI that arrives after the IDR was forwarded is a new loss event.
-    bridge.onWebRtcKeyframeRequest();
-    require(submit(pframeUnit) == DR_NEED_IDR, "A later PLI did not request a new IDR");
+    // Without a requester (before a Moonlight session exists) a PLI changes nothing.
+    gateway::MoonlightMediaBridge idle(sender, gateway::defaultStreamSettings(), {});
+    idle.onWebRtcKeyframeRequest();
+    require(!idle.hasPendingIdrRequest(), "A PLI without a requester left a request pending");
     callbacks->stop();
     callbacks->cleanup();
 }
@@ -320,19 +335,20 @@ int main()
         pframeUnit.fullLength = static_cast<int>(pframe.size());
         pframeUnit.bufferList = &pframeEntry;
 
+        int idrRequests = 0;
+        bridge.setKeyframeRequester([&idrRequests] { ++idrRequests; });
         bridge.onWebRtcKeyframeRequest();
-        require(bridge.hasPendingIdrRequest(), "IDR request flag was not set");
-        require(videoCallbacks->submitDecodeUnit(&pframeUnit) == DR_NEED_IDR,
-                "WebRTC keyframe request did not produce DR_NEED_IDR");
-        require(!bridge.hasPendingIdrRequest(), "IDR request flag was not consumed");
+        require(bridge.hasPendingIdrRequest() && idrRequests == 1, "IDR request was not issued");
         require(videoCallbacks->submitDecodeUnit(&pframeUnit) == DR_OK,
-                "IDR request flag was consumed more than once");
+                "WebRTC keyframe request made the next frame return DR_NEED_IDR");
+        require(bridge.hasPendingIdrRequest(), "IDR request cleared before an IDR was forwarded");
 
         const auto pframeDiagnostics = bridge.lastVideoFrame();
         require(pframeDiagnostics && pframeDiagnostics->frameType == FRAME_TYPE_PFRAME,
                 "P-frame diagnostics were not preserved");
         require(videoCallbacks->submitDecodeUnit(&idrUnit) == DR_OK,
                 "Moonlight IDR after keyframe request was not accepted");
+        require(!bridge.hasPendingIdrRequest(), "The forwarded IDR did not answer the keyframe request");
 
         auto* audioCallbacks = bridge.audioCallbacks();
         OPUS_MULTISTREAM_CONFIGURATION unsupportedAudio{};
@@ -372,7 +388,7 @@ int main()
         for (const auto& message : logs) {
             keyframeLogFound |= message == "WebRTC keyframe request forwarded to Moonlight";
             idrObservedLogFound |=
-                message == "Moonlight IDR frame observed after keyframe request";
+                message == "Forwarded IDR frame answered the WebRTC keyframe request";
         }
         require(keyframeLogFound, "Keyframe forwarding diagnostic was not logged");
         require(idrObservedLogFound, "Moonlight IDR observation was not logged");
@@ -465,11 +481,12 @@ int main()
         hevcPframeUnit.rtpTimestamp = 91500;
         hevcPframeUnit.fullLength = static_cast<int>(hevcPframe.size());
         hevcPframeUnit.bufferList = &hevcPframeEntry;
+        int hevcIdrRequests = 0;
+        hevcBridge.setKeyframeRequester([&hevcIdrRequests] { ++hevcIdrRequests; });
         hevcBridge.onWebRtcKeyframeRequest();
-        require(hevcVideoCallbacks->submitDecodeUnit(&hevcPframeUnit) == DR_NEED_IDR,
-                "HEVC PLI did not produce one DR_NEED_IDR");
+        require(hevcIdrRequests == 1, "HEVC PLI did not request one IDR");
         require(hevcVideoCallbacks->submitDecodeUnit(&hevcPframeUnit) == DR_OK,
-                "HEVC PLI produced more than one DR_NEED_IDR");
+                "HEVC PLI made a frame return DR_NEED_IDR");
         require(hevcVideoCallbacks->submitDecodeUnit(&hevcIdrUnit) == DR_OK,
                 "HEVC keyframe after PLI was rejected");
         hevcVideoCallbacks->stop();

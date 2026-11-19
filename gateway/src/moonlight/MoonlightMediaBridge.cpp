@@ -66,9 +66,28 @@ AUDIO_RENDERER_CALLBACKS* MoonlightMediaBridge::audioCallbacks()
     return &audioCallbacks_;
 }
 
+void MoonlightMediaBridge::setKeyframeRequester(KeyframeRequester requester, Clock clock)
+{
+    keyframeRequester_ = std::move(requester);
+    clock_ = clock ? std::move(clock) : Clock([] { return std::chrono::steady_clock::now(); });
+}
+
 void MoonlightMediaBridge::onWebRtcKeyframeRequest()
 {
+    if (!keyframeRequester_) {
+        return;
+    }
+    const auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        clock_().time_since_epoch()).count();
+    if (moonlightIdrRequested_.load(std::memory_order_acquire)
+        && now - keyframeRequestedAtNs_.load(std::memory_order_acquire)
+            < std::chrono::duration_cast<std::chrono::nanoseconds>(KeyframeRearmWindow).count()) {
+        return;
+    }
+    keyframeRequestedAtNs_.store(now, std::memory_order_release);
     moonlightIdrRequested_.store(true, std::memory_order_release);
+    log("WebRTC keyframe request forwarded to Moonlight");
+    keyframeRequester_();
 }
 
 bool MoonlightMediaBridge::hasPendingIdrRequest() const
@@ -341,18 +360,14 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
     }
 
     if (hdrValidationFailed_.load(std::memory_order_acquire)) return DR_OK;
-    // A pending WebRTC keyframe request that is already followed by this IDR is
-    // answered by forwarding it. Returning DR_NEED_IDR would make Moonlight
+    // The request already left with the PLI. Forwarding an IDR answers it; the
+    // frame in hand is never turned into DR_NEED_IDR, which would make Moonlight
     // flush its queue and wait for a second keyframe.
     const bool idrAnswersRequest = decodeUnit->frameType == FRAME_TYPE_IDR
         && moonlightIdrRequested_.exchange(false, std::memory_order_acq_rel);
     const auto frameBytes = flattened->size();
     sender_.sendVideoAccessUnit(settings_.codec, std::move(*flattened), decodeUnit->rtpTimestamp);
 
-    if (decodeUnit->frameType == FRAME_TYPE_IDR
-        && waitingForMoonlightIdr_.exchange(false, std::memory_order_acq_rel)) {
-        log("Moonlight IDR frame observed after keyframe request");
-    }
     if (idrAnswersRequest && logger_) log("Forwarded IDR frame answered the WebRTC keyframe request");
 
     if (logger_) {
@@ -396,12 +411,6 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
                     << " bytes, last RTP=" << decodeUnit->rtpTimestamp;
             log(message.str());
         }
-    }
-
-    if (moonlightIdrRequested_.exchange(false, std::memory_order_acq_rel)) {
-        waitingForMoonlightIdr_.store(true, std::memory_order_release);
-        log("WebRTC keyframe request forwarded to Moonlight");
-        return DR_NEED_IDR;
     }
 
     return DR_OK;

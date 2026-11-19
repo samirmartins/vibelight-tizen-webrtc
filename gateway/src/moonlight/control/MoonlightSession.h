@@ -10,6 +10,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -130,6 +131,7 @@ private:
     RumbleHandler triggerRumbleHandler_;
     ConnectionStatusHandler connectionStatusHandler_;
     std::atomic<State> state_ = State::Idle;
+    std::mutex keyframeMutex_;
     CONNECTION_LISTENER_CALLBACKS connectionCallbacks_{};
     std::unique_ptr<MoonlightMediaBridge> mediaBridge_;
     STREAM_CONFIGURATION streamConfiguration_{};
