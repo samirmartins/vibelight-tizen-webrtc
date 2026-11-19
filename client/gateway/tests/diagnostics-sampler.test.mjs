@@ -370,3 +370,91 @@ test('the store saves sampler groups and compares them without touching the engi
   assert.equal(store.list().length,1);
   assert.equal(clock.size,0,'finish leaves no diagnostic timer behind');
 });
+
+// Cadence, recovery and audio-stretch sources. Each value comes from one named
+// engine counter; a missing counter is null, never a fabricated zero.
+test('cadence stddev, engine drops, NACK/PLI and audio stretch come from their own counters',async()=>{
+  const clock=new FakeClock();let t=0;
+  // 60 decoded frames per second alternating 15 ms and 18 ms apart: mean 16.5 ms, stddev 1.5 ms.
+  const sampler=new WebRtcDiagnosticsSampler({clock,getStats:()=>{t++;return report({
+    video:videoReport({timestamp:t*1000,framesDecoded:t*60,totalInterFrameDelay:t*0.99,totalSquaredInterFrameDelay:t*0.01647,
+      framesDropped:t*2,nackCount:t*3,pliCount:t}),
+    audio:audioReport({timestamp:t*1000,totalSamplesReceived:t*48000,insertedSamplesForDeceleration:t*480,removedSamplesForAcceleration:t*240})});}});
+  sampler.start();for(let i=0;i<4;i++)await clock.advance(1000);
+  const g=sampler.stop().groups;
+  assert.ok(Math.abs(count(g,'Video','frameIntervalStddevMs')-1.5)<0.01,String(count(g,'Video','frameIntervalStddevMs')));
+  assert.ok(Math.abs(count(g,'Video','frameIntervalMeanMs')-16.5)<0.01);
+  assert.equal(count(g,'Video','engineDroppedFrames'),6);
+  assert.equal(count(g,'Network','nackCount'),9);assert.equal(count(g,'Network','pliCount'),3);
+  assert.equal(count(g,'Audio','insertedSamples'),1440);assert.equal(count(g,'Audio','removedSamples'),720);
+  assert.ok(Math.abs(count(g,'Audio','timeStretchPercent')-1.5)<0.0001);
+  assert.equal(g.Video.frameIntervalStddevMs.unit,'ms');
+  assert.match(g.Video.frameIntervalStddevMs.coverage,/decoded/);
+});
+test('engines without those counters report unavailable instead of zero',async()=>{
+  const clock=new FakeClock();let t=0;
+  const sampler=new WebRtcDiagnosticsSampler({clock,getStats:()=>report({
+    video:videoReport({timestamp:++t*1000,framesDecoded:t*60}),audio:audioReport({timestamp:t*1000,totalSamplesReceived:t*48000})})});
+  sampler.start();for(let i=0;i<3;i++)await clock.advance(1000);
+  const g=sampler.stop().groups;
+  for(const [group,name] of [['Video','frameIntervalStddevMs'],['Video','frameIntervalMeanMs'],['Video','engineDroppedFrames'],
+    ['Network','nackCount'],['Network','pliCount'],['Audio','insertedSamples'],['Audio','removedSamples'],['Audio','timeStretchPercent']])
+    assert.equal(count(g,group,name),null,group+'.'+name);
+});
+
+// Legacy Chromium (Tizen 5.5, Chrome 69) lacks the standard jitter-buffer and decode
+// counters but answers the callback form of getStats with goog* statistics.
+function legacyResponse(rows){
+  return {result:()=>rows.map(row=>({type:'ssrc',id:'ssrc_'+row.mediaType,names:()=>Object.keys(row),stat:name=>row[name]}))};
+}
+// Chrome 69 inbound-rtp has no jitter-buffer or decode counters at all (not zero).
+const oldEngineVideo=extra=>{const row=videoReport(extra);delete row.jitterBufferDelay;delete row.jitterBufferEmittedCount;delete row.totalDecodeTime;return row;};
+const oldEngineAudio=extra=>{const row=audioReport(extra);delete row.jitterBufferDelay;delete row.jitterBufferEmittedCount;return row;};
+const legacyRows=[
+  {mediaType:'video',googJitterBufferMs:'30',googCurrentDelayMs:'50',googTargetDelayMs:'45',googDecodeMs:'4',googRenderDelayMs:'10',googMinPlayoutDelayMs:'0'},
+  {mediaType:'audio',googJitterBufferMs:'60',googCurrentDelayMs:'70'}];
+test('legacy goog delay stats fill in only when the standard counters are absent',async()=>{
+  const clock=new FakeClock();let t=0,legacyCalls=0;
+  const peer={getStats(callback){legacyCalls++;callback(legacyResponse(legacyRows));}};
+  const sampler=new WebRtcDiagnosticsSampler({clock,getPeer:()=>peer,getStats:()=>report({
+    video:oldEngineVideo({timestamp:++t*1000,framesDecoded:t*60}),audio:oldEngineAudio({timestamp:t*1000,totalSamplesReceived:t*48000})})});
+  sampler.start();assert.equal(legacyCalls,0,'nothing is requested before the first sample');
+  for(let i=0;i<3;i++)await clock.advance(1000);
+  const result=sampler.stop(),g=result.groups;
+  assert.ok(legacyCalls>=2);
+  assert.equal(count(g,'LegacyDelay','videoJitterBufferMs'),30);assert.equal(count(g,'LegacyDelay','videoCurrentDelayMs'),50);
+  assert.equal(count(g,'LegacyDelay','videoTargetDelayMs'),45);assert.equal(count(g,'LegacyDelay','videoDecodeMs'),4);
+  assert.equal(count(g,'LegacyDelay','videoRenderDelayMs'),10);assert.equal(count(g,'LegacyDelay','audioJitterBufferMs'),60);
+  assert.equal(count(g,'LegacyDelay','audioCurrentDelayMs'),70);
+  assert.match(g.LegacyDelay.videoJitterBufferMs.coverage,/legacy goog/);
+  assert.ok(result.notes.some(note=>/goog/i.test(note)));
+});
+test('modern stats never trigger the legacy API, and it is not retried after it fails',async()=>{
+  let clock=new FakeClock();let t=0,legacyCalls=0;
+  const peer={getStats(){legacyCalls++;}};
+  let sampler=new WebRtcDiagnosticsSampler({clock,getPeer:()=>peer,getStats:()=>report({
+    video:videoReport({timestamp:++t*1000,framesDecoded:t*60,totalDecodeTime:t*0.2,jitterBufferDelay:t*3,jitterBufferEmittedCount:t*60})})});
+  sampler.start();for(let i=0;i<3;i++)await clock.advance(1000);
+  assert.equal(legacyCalls,0);assert.equal(count(sampler.stop().groups,'LegacyDelay','videoJitterBufferMs'),null);
+  clock=new FakeClock();t=0;legacyCalls=0;
+  const broken={getStats(){legacyCalls++;throw new Error('removed');}};
+  sampler=new WebRtcDiagnosticsSampler({clock,getPeer:()=>broken,getStats:()=>report({video:oldEngineVideo({timestamp:++t*1000,framesDecoded:t*60})})});
+  sampler.start();for(let i=0;i<4;i++)await clock.advance(1000);
+  const result=sampler.stop();
+  assert.equal(legacyCalls,1);assert.equal(sampler.samples,4);
+  assert.equal(count(result.groups,'LegacyDelay','videoJitterBufferMs'),null);
+  assert.ok(result.notes.some(note=>/legacy/i.test(note)&&/unavailable/i.test(note)));
+});
+test('legacy stats that never answer cannot stall sampling, and OFF never reads them',async()=>{
+  const clock=new FakeClock();let t=0,legacyCalls=0;
+  const peer={getStats(){legacyCalls++;}};
+  const sampler=new WebRtcDiagnosticsSampler({clock,getPeer:()=>peer,getStats:()=>report({video:oldEngineVideo({timestamp:++t*1000,framesDecoded:t*60})})});
+  assert.equal(legacyCalls,0);
+  sampler.start();
+  const first=clock.advance(1000);await Promise.resolve();   // the tick now waits for the silent legacy callback
+  await clock.advance(1000);await first;                       // its timeout fires and the sample completes
+  for(let i=0;i<3;i++)await clock.advance(1000);
+  assert.ok(sampler.samples>=4,'a silent legacy callback must not block the timer chain: '+sampler.samples);
+  assert.equal(legacyCalls,1,'a silent legacy callback is not retried');
+  sampler.stop();legacyCalls=0;await clock.advance(5000);assert.equal(legacyCalls,0);
+});

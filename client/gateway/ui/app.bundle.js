@@ -7346,8 +7346,27 @@ Fingerprint: ${entry.fingerprint}`;
         "jitterBufferEmittedCount",
         "totalDecodeTime",
         "totalSamplesReceived",
-        "concealedSamples"
+        "concealedSamples",
+        "totalInterFrameDelay",
+        "totalSquaredInterFrameDelay",
+        "framesDropped",
+        "nackCount",
+        "pliCount",
+        "insertedSamplesForDeceleration",
+        "removedSamplesForAcceleration"
       ];
+      const LEGACY_TIMEOUT_MS = 500;
+      const LEGACY_FIELDS = {
+        video: {
+          videoJitterBufferMs: "googJitterBufferMs",
+          videoCurrentDelayMs: "googCurrentDelayMs",
+          videoTargetDelayMs: "googTargetDelayMs",
+          videoDecodeMs: "googDecodeMs",
+          videoRenderDelayMs: "googRenderDelayMs",
+          videoMinPlayoutDelayMs: "googMinPlayoutDelayMs"
+        },
+        audio: { audioJitterBufferMs: "googJitterBufferMs", audioCurrentDelayMs: "googCurrentDelayMs" }
+      };
       const finite = (value) => typeof value === "number" && Number.isFinite(value);
       const delta = (now, before, name) => finite(now == null ? void 0 : now[name]) && finite(before == null ? void 0 : before[name]) && now[name] >= before[name] ? now[name] - before[name] : null;
       const field = (value, unit, coverage) => ({ value, unit, coverage });
@@ -7411,9 +7430,18 @@ Fingerprint: ${entry.fingerprint}`;
             rttN: 0,
             jitterSum: 0,
             jitterN: 0,
+            interDelay: 0,
+            interDelaySq: 0,
+            interFrames: 0,
+            engineDropped: 0,
+            nack: 0,
+            pli: 0,
+            inserted: 0,
+            removed: 0,
             width: null,
             height: null
           };
+          this.legacy = { failed: false, sum: {}, count: {} };
           this.rateSeconds = { decoded: 0, bytes: 0, presented: 0 };
           this.trend = new DiagnosticTrend();
           this.heap = { first: null, last: null, max: null };
@@ -7477,7 +7505,9 @@ Fingerprint: ${entry.fingerprint}`;
             return;
           }
           if (!this.active || epoch !== this.epoch) return;
-          this.consume(stats);
+          const legacy = this.wantsLegacy(stats) ? await this.readLegacy() : null;
+          if (!this.active || epoch !== this.epoch) return;
+          this.consume(stats, legacy);
           this.samples++;
           this.schedule();
           (_d = this.onSample) == null ? void 0 : _d.call(this);
@@ -7491,8 +7521,56 @@ Fingerprint: ${entry.fingerprint}`;
           }
           return [];
         }
-        consume(stats) {
-          var _a, _b, _c, _d, _e;
+        // Only engines whose standard stats lack both jitter-buffer and decode counters need the legacy API.
+        wantsLegacy(stats) {
+          var _a, _b;
+          if (this.legacy.failed || typeof ((_b = (_a = this.getPeer) == null ? void 0 : _a.call(this)) == null ? void 0 : _b.getStats) !== "function") return false;
+          const video = this.reports(stats).find((row) => {
+            var _a2;
+            return (row == null ? void 0 : row.type) === "inbound-rtp" && ((_a2 = row.kind) != null ? _a2 : row.mediaType) === "video" && !row.isRemote;
+          });
+          return !!video && !finite(video.jitterBufferDelay) && !finite(video.totalDecodeTime);
+        }
+        readLegacy() {
+          return new Promise((resolve) => {
+            let settled = false, timer = null;
+            const finish = (value) => {
+              if (settled) return;
+              settled = true;
+              if (timer !== null) this.clock.clearTimeout(timer);
+              if (value === null) this.legacy.failed = true;
+              resolve(value);
+            };
+            try {
+              this.getPeer().getStats((response) => {
+                try {
+                  finish(this.parseLegacy(response));
+                } catch (_) {
+                  finish(null);
+                }
+              }, () => finish(null));
+            } catch (_) {
+              finish(null);
+              return;
+            }
+            if (!settled) timer = this.clock.setTimeout(() => finish(null), LEGACY_TIMEOUT_MS);
+          });
+        }
+        parseLegacy(response) {
+          const out = {};
+          for (const row of response.result()) {
+            if (row.type !== "ssrc") continue;
+            const kind = row.stat("mediaType"), fields = LEGACY_FIELDS[kind];
+            if (!fields || row.stat("googJitterBufferMs") === void 0) continue;
+            for (const [name, source] of Object.entries(fields)) {
+              const raw = row.stat(source), value = raw === void 0 || raw === "" ? NaN : Number(raw);
+              if (Number.isFinite(value) && value >= 0) out[name] = value;
+            }
+          }
+          return out;
+        }
+        consume(stats, legacy = null) {
+          var _a, _b, _c, _d, _e, _f, _g;
           const reports = this.reports(stats);
           const videoStats = reports.find((row) => {
             var _a2;
@@ -7528,6 +7606,22 @@ Fingerprint: ${entry.fingerprint}`;
             if (decoded !== null) this.rateSeconds.decoded += elapsed;
             if (bytes !== null) this.rateSeconds.bytes += elapsed;
           }
+          const interDelay = delta(videoStats, beforeVideo, "totalInterFrameDelay");
+          const interSquared = delta(videoStats, beforeVideo, "totalSquaredInterFrameDelay");
+          if (elapsed !== null && decoded > 0 && interDelay !== null && interSquared !== null) {
+            add("interDelay", interDelay);
+            add("interDelaySq", interSquared);
+            add("interFrames", decoded);
+          }
+          add("engineDropped", delta(videoStats, beforeVideo, "framesDropped"));
+          add("nack", delta(videoStats, beforeVideo, "nackCount"));
+          add("pli", delta(videoStats, beforeVideo, "pliCount"));
+          add("inserted", delta(audioStats, beforeAudio, "insertedSamplesForDeceleration"));
+          add("removed", delta(audioStats, beforeAudio, "removedSamplesForAcceleration"));
+          if (legacy) for (const [name, value] of Object.entries(legacy)) {
+            this.legacy.sum[name] = ((_a = this.legacy.sum[name]) != null ? _a : 0) + value;
+            this.legacy.count[name] = ((_b = this.legacy.count[name]) != null ? _b : 0) + 1;
+          }
           const received = delta(videoStats, beforeVideo, "packetsReceived");
           const lost = delta(videoStats, beforeVideo, "packetsLost");
           add("received", received);
@@ -7557,8 +7651,8 @@ Fingerprint: ${entry.fingerprint}`;
             if (finite(pair == null ? void 0 : pair.currentRoundTripTime) && pair.currentRoundTripTime >= 0) {
               this.totals.rttSum += pair.currentRoundTripTime;
               this.totals.rttN++;
-              this.rttMin = Math.min((_a = this.rttMin) != null ? _a : Infinity, pair.currentRoundTripTime);
-              this.rttMax = Math.max((_b = this.rttMax) != null ? _b : 0, pair.currentRoundTripTime);
+              this.rttMin = Math.min((_c = this.rttMin) != null ? _c : Infinity, pair.currentRoundTripTime);
+              this.rttMax = Math.max((_d = this.rttMax) != null ? _d : 0, pair.currentRoundTripTime);
             }
             if (finite(audioStats == null ? void 0 : audioStats.jitter)) {
               this.totals.jitterSum += audioStats.jitter;
@@ -7595,8 +7689,8 @@ Fingerprint: ${entry.fingerprint}`;
             presentedFps
           });
           this.previousQuality = quality;
-          const width = (_c = this.readDimension("videoWidth")) != null ? _c : dimension(videoStats == null ? void 0 : videoStats.frameWidth) ? videoStats.frameWidth : null;
-          const height = (_d = this.readDimension("videoHeight")) != null ? _d : dimension(videoStats == null ? void 0 : videoStats.frameHeight) ? videoStats.frameHeight : null;
+          const width = (_e = this.readDimension("videoWidth")) != null ? _e : dimension(videoStats == null ? void 0 : videoStats.frameWidth) ? videoStats.frameWidth : null;
+          const height = (_f = this.readDimension("videoHeight")) != null ? _f : dimension(videoStats == null ? void 0 : videoStats.frameHeight) ? videoStats.frameHeight : null;
           if (width !== null) {
             this.totals.width = width;
             this.present.add("width");
@@ -7606,7 +7700,7 @@ Fingerprint: ${entry.fingerprint}`;
             this.present.add("height");
           }
           for (const row of reports) if ((row == null ? void 0 : row.type) === "data-channel" && finite(row.messagesSent)) {
-            const id = String((_e = row.id) != null ? _e : "");
+            const id = String((_g = row.id) != null ? _g : "");
             const before = this.channels.get(id);
             if (finite(before) && row.messagesSent >= before) add("messages", row.messagesSent - before);
             this.channels.set(id, row.messagesSent);
@@ -7665,6 +7759,17 @@ Fingerprint: ${entry.fingerprint}`;
               bufferMs: field(totals && totals.videoEmitted > 0 ? 1e3 * totals.videoDelay / totals.videoEmitted : null, "ms", "session"),
               width: field(has("width") ? totals.width : null, "px", "sample"),
               height: field(has("height") ? totals.height : null, "px", "sample"),
+              frameIntervalMeanMs: field(
+                has("interFrames") && totals.interFrames > 1 ? 1e3 * totals.interDelay / totals.interFrames : null,
+                "ms",
+                "decoded frames (engine), session"
+              ),
+              frameIntervalStddevMs: field(
+                has("interFrames") && totals.interFrames > 1 ? 1e3 * Math.sqrt(Math.max(0, totals.interDelaySq / totals.interFrames - (totals.interDelay / totals.interFrames) ** 2)) : null,
+                "ms",
+                "decoded frames (engine), session"
+              ),
+              engineDroppedFrames: field(has("engineDropped") ? totals.engineDropped : null, "frames", "session"),
               dropsPerMinute: field(this.rateSeconds.presented > 0 ? 60 * totals.dropped / this.rateSeconds.presented : null, "frames/min", "valid quality intervals")
             },
             Network: {
@@ -7673,7 +7778,9 @@ Fingerprint: ${entry.fingerprint}`;
               rttMs: field(totals && totals.rttN > 0 ? 1e3 * totals.rttSum / totals.rttN : null, "ms", "sample"),
               rttRangeMs: field(this.rttMax !== null ? 1e3 * (this.rttMax - this.rttMin) : null, "ms", "sample range"),
               packetsReceived: field(has("received") ? totals.received : null, "packets", "session"),
-              packetsLost: field(has("lost") ? totals.lost : null, "packets", "session")
+              packetsLost: field(has("lost") ? totals.lost : null, "packets", "session"),
+              nackCount: field(has("nack") ? totals.nack : null, "count", "video, session"),
+              pliCount: field(has("pli") ? totals.pli : null, "count", "video, session")
             },
             Audio: {
               bufferMs: field(totals && totals.audioEmitted > 0 ? 1e3 * totals.audioDelay / totals.audioEmitted : null, "ms", "session"),
@@ -7681,8 +7788,12 @@ Fingerprint: ${entry.fingerprint}`;
               concealPercent: field(has("concealed") && has("audioSamples") && totals.audioSamples > 0 ? 100 * totals.concealed / totals.audioSamples : null, "%", "session"),
               packetsLost: field(has("audioLost") ? totals.audioLost : null, "packets", "session"),
               samplesReceived: field(has("audioSamples") ? totals.audioSamples : null, "samples", "session"),
-              concealedSamples: field(has("concealed") ? totals.concealed : null, "samples", "session")
+              concealedSamples: field(has("concealed") ? totals.concealed : null, "samples", "session"),
+              insertedSamples: field(has("inserted") ? totals.inserted : null, "samples", "session"),
+              removedSamples: field(has("removed") ? totals.removed : null, "samples", "session"),
+              timeStretchPercent: field(has("inserted") && has("removed") && has("audioSamples") && totals.audioSamples > 0 ? 100 * (totals.inserted + totals.removed) / totals.audioSamples : null, "%", "session")
             },
+            LegacyDelay: this.legacyFields(),
             Input: {
               messagesSent: field(has("messages") ? totals.messages : null, "messages", "session")
             },
@@ -7705,6 +7816,15 @@ Fingerprint: ${entry.fingerprint}`;
             }
           };
         }
+        legacyFields() {
+          var _a, _b;
+          const out = {};
+          for (const names of Object.values(LEGACY_FIELDS)) for (const name of Object.keys(names)) {
+            const n = (_b = (_a = this.legacy) == null ? void 0 : _a.count[name]) != null ? _b : 0;
+            out[name] = field(n > 0 ? this.legacy.sum[name] / n : null, "ms", "legacy goog stats, sample mean");
+          }
+          return out;
+        }
         snapshot() {
           var _a, _b;
           if (!this.active) return null;
@@ -7717,6 +7837,7 @@ Fingerprint: ${entry.fingerprint}`;
           };
         }
         notes() {
+          var _a, _b, _c;
           const notes = [
             "WebRTC engine stats; RTT and jitter buffer are not input-to-photon latency.",
             "Decoded width/height describe received pixels, not the TV panel.",
@@ -7734,6 +7855,12 @@ Fingerprint: ${entry.fingerprint}`;
           if (!this.presentation.available) notes.push("Composition callbacks unavailable on this browser.");
           if (!this.encoded.host.n) notes.push("Encoded frame source unavailable or no complete observation window.");
           if (this.encoded.failed) notes.push("Encoded observation failed; browser passthrough restored.");
+          notes.push(
+            "Video cadence is the spread between consecutive decoded frames (engine counters), not compositor or panel timing.",
+            "Audio time stretch is inserted plus removed samples over received samples."
+          );
+          if (Object.keys((_b = (_a = this.legacy) == null ? void 0 : _a.count) != null ? _b : {}).length) notes.push("LegacyDelay: Chromium goog* delays, instantaneous values averaged per sample; the standard jitter-buffer and decode counters are absent on this engine.");
+          if ((_c = this.legacy) == null ? void 0 : _c.failed) notes.push("Legacy goog stats unavailable or unresponsive on this engine.");
           if (!this.samples) notes.push("No WebRTC stats sample was collected.");
           if (this.failures) notes.push(this.failures + " stats sample(s) unavailable; the previous summary was retained.");
           return notes;

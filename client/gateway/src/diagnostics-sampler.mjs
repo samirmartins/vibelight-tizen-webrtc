@@ -7,7 +7,15 @@ import {PresentationDiagnostics,EncodedDiagnostics} from './diagnostic-frames.mj
 import {DiagnosticTrend} from './diagnostic-trend.mjs';
 const KINDS=['framesReceived','framesDecoded','bytesReceived','packetsReceived','packetsLost','freezeCount',
   'totalFreezesDuration','jitterBufferDelay','jitterBufferEmittedCount','totalDecodeTime',
-  'totalSamplesReceived','concealedSamples'];
+  'totalSamplesReceived','concealedSamples','totalInterFrameDelay','totalSquaredInterFrameDelay','framesDropped',
+  'nackCount','pliCount','insertedSamplesForDeceleration','removedSamplesForAcceleration'];
+// Chromium's callback getStats() (Tizen 5.5 / Chrome 69) reports instantaneous goog* delays when the
+// standard jitter-buffer and decode counters are absent. A silent callback must not stall sampling.
+const LEGACY_TIMEOUT_MS=500;
+const LEGACY_FIELDS={video:{videoJitterBufferMs:'googJitterBufferMs',videoCurrentDelayMs:'googCurrentDelayMs',
+  videoTargetDelayMs:'googTargetDelayMs',videoDecodeMs:'googDecodeMs',videoRenderDelayMs:'googRenderDelayMs',
+  videoMinPlayoutDelayMs:'googMinPlayoutDelayMs'},
+  audio:{audioJitterBufferMs:'googJitterBufferMs',audioCurrentDelayMs:'googCurrentDelayMs'}};
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
 const delta=(now,before,name)=>finite(now?.[name])&&finite(before?.[name])&&now[name]>=before[name]
   ?now[name]-before[name]:null;
@@ -32,7 +40,9 @@ export class WebRtcDiagnosticsSampler {
     this.totals={duration:0,decoded:0,rendered:0,dropped:0,freezes:0,freezeSeconds:0,bytes:0,
       received:0,lost:0,videoDelay:0,videoEmitted:0,audioDelay:0,audioEmitted:0,decodeSeconds:0,
       audioSamples:0,concealed:0,audioLost:0,messages:0,rttSum:0,rttN:0,jitterSum:0,jitterN:0,
+      interDelay:0,interDelaySq:0,interFrames:0,engineDropped:0,nack:0,pli:0,inserted:0,removed:0,
       width:null,height:null};
+    this.legacy={failed:false,sum:{},count:{}};
     this.rateSeconds={decoded:0,bytes:0,presented:0};this.trend=new DiagnosticTrend();
     this.heap={first:null,last:null,max:null};this.timerDelayMax=null;this.rttMin=null;this.rttMax=null;
     this.presentation=new PresentationDiagnostics(this.video,this.fps);
@@ -73,7 +83,9 @@ export class WebRtcDiagnosticsSampler {
       return;
     }
     if(!this.active||epoch!==this.epoch)return;
-    this.consume(stats);
+    const legacy=this.wantsLegacy(stats)?await this.readLegacy():null;
+    if(!this.active||epoch!==this.epoch)return;
+    this.consume(stats,legacy);
     this.samples++;
     this.schedule();
     this.onSample?.();
@@ -86,7 +98,41 @@ export class WebRtcDiagnosticsSampler {
     }catch(_){/* Malformed report: no sample is recorded. */}
     return [];
   }
-  consume(stats){
+  // Only engines whose standard stats lack both jitter-buffer and decode counters need the legacy API.
+  wantsLegacy(stats){
+    if(this.legacy.failed||typeof this.getPeer?.()?.getStats!=='function')return false;
+    const video=this.reports(stats).find(row=>row?.type==='inbound-rtp'&&(row.kind??row.mediaType)==='video'&&!row.isRemote);
+    return !!video&&!finite(video.jitterBufferDelay)&&!finite(video.totalDecodeTime);
+  }
+  readLegacy(){
+    return new Promise(resolve=>{
+      let settled=false,timer=null;
+      const finish=value=>{
+        if(settled)return;settled=true;
+        if(timer!==null)this.clock.clearTimeout(timer);
+        if(value===null)this.legacy.failed=true;
+        resolve(value);
+      };
+      try{
+        this.getPeer().getStats(response=>{try{finish(this.parseLegacy(response));}catch(_){finish(null);}},()=>finish(null));
+      }catch(_){finish(null);return;}
+      if(!settled)timer=this.clock.setTimeout(()=>finish(null),LEGACY_TIMEOUT_MS);
+    });
+  }
+  parseLegacy(response){
+    const out={};
+    for(const row of response.result()){
+      if(row.type!=='ssrc')continue;
+      const kind=row.stat('mediaType'),fields=LEGACY_FIELDS[kind];
+      if(!fields||row.stat('googJitterBufferMs')===undefined)continue;
+      for(const [name,source] of Object.entries(fields)){
+        const raw=row.stat(source),value=raw===undefined||raw===''?NaN:Number(raw);
+        if(Number.isFinite(value)&&value>=0)out[name]=value;
+      }
+    }
+    return out;
+  }
+  consume(stats,legacy=null){
     const reports=this.reports(stats);
     const videoStats=reports.find(row=>row?.type==='inbound-rtp'&&(row.kind??row.mediaType)==='video'&&!row.isRemote);
     const audioStats=reports.find(row=>row?.type==='inbound-rtp'&&(row.kind??row.mediaType)==='audio'&&!row.isRemote);
@@ -108,6 +154,19 @@ export class WebRtcDiagnosticsSampler {
       add('decoded',decoded);add('bytes',bytes);
       if(decoded!==null)this.rateSeconds.decoded+=elapsed;
       if(bytes!==null)this.rateSeconds.bytes+=elapsed;
+    }
+    const interDelay=delta(videoStats,beforeVideo,'totalInterFrameDelay');
+    const interSquared=delta(videoStats,beforeVideo,'totalSquaredInterFrameDelay');
+    if(elapsed!==null&&decoded>0&&interDelay!==null&&interSquared!==null){
+      add('interDelay',interDelay);add('interDelaySq',interSquared);add('interFrames',decoded);
+    }
+    add('engineDropped',delta(videoStats,beforeVideo,'framesDropped'));
+    add('nack',delta(videoStats,beforeVideo,'nackCount'));
+    add('pli',delta(videoStats,beforeVideo,'pliCount'));
+    add('inserted',delta(audioStats,beforeAudio,'insertedSamplesForDeceleration'));
+    add('removed',delta(audioStats,beforeAudio,'removedSamplesForAcceleration'));
+    if(legacy)for(const [name,value] of Object.entries(legacy)){
+      this.legacy.sum[name]=(this.legacy.sum[name]??0)+value;this.legacy.count[name]=(this.legacy.count[name]??0)+1;
     }
     const received=delta(videoStats,beforeVideo,'packetsReceived');
     const lost=delta(videoStats,beforeVideo,'packetsLost');
@@ -215,6 +274,12 @@ export class WebRtcDiagnosticsSampler {
         bufferMs:field(totals&&totals.videoEmitted>0?1000*totals.videoDelay/totals.videoEmitted:null,'ms','session'),
         width:field(has('width')?totals.width:null,'px','sample'),
         height:field(has('height')?totals.height:null,'px','sample'),
+        frameIntervalMeanMs:field(has('interFrames')&&totals.interFrames>1?1000*totals.interDelay/totals.interFrames:null,
+          'ms','decoded frames (engine), session'),
+        frameIntervalStddevMs:field(has('interFrames')&&totals.interFrames>1
+          ?1000*Math.sqrt(Math.max(0,totals.interDelaySq/totals.interFrames-(totals.interDelay/totals.interFrames)**2)):null,
+          'ms','decoded frames (engine), session'),
+        engineDroppedFrames:field(has('engineDropped')?totals.engineDropped:null,'frames','session'),
         dropsPerMinute:field(this.rateSeconds.presented>0?60*totals.dropped/this.rateSeconds.presented:null,'frames/min','valid quality intervals'),
       },
       Network:{
@@ -225,6 +290,8 @@ export class WebRtcDiagnosticsSampler {
         rttRangeMs:field(this.rttMax!==null?1000*(this.rttMax-this.rttMin):null,'ms','sample range'),
         packetsReceived:field(has('received')?totals.received:null,'packets','session'),
         packetsLost:field(has('lost')?totals.lost:null,'packets','session'),
+        nackCount:field(has('nack')?totals.nack:null,'count','video, session'),
+        pliCount:field(has('pli')?totals.pli:null,'count','video, session'),
       },
       Audio:{
         bufferMs:field(totals&&totals.audioEmitted>0?1000*totals.audioDelay/totals.audioEmitted:null,'ms','session'),
@@ -234,7 +301,12 @@ export class WebRtcDiagnosticsSampler {
         packetsLost:field(has('audioLost')?totals.audioLost:null,'packets','session'),
         samplesReceived:field(has('audioSamples')?totals.audioSamples:null,'samples','session'),
         concealedSamples:field(has('concealed')?totals.concealed:null,'samples','session'),
+        insertedSamples:field(has('inserted')?totals.inserted:null,'samples','session'),
+        removedSamples:field(has('removed')?totals.removed:null,'samples','session'),
+        timeStretchPercent:field(has('inserted')&&has('removed')&&has('audioSamples')&&totals.audioSamples>0
+          ?100*(totals.inserted+totals.removed)/totals.audioSamples:null,'%','session'),
       },
+      LegacyDelay:this.legacyFields(),
       Input:{
         messagesSent:field(has('messages')?totals.messages:null,'messages','session'),
       },
@@ -251,6 +323,14 @@ export class WebRtcDiagnosticsSampler {
         heapEndMiB:field(this.heap.last,'MiB','JS heap estimate'),heapMaxMiB:field(this.heap.max,'MiB','JS heap estimate'),
         timerDelayMaxMs:field(this.timerDelayMax,'ms','sampler timer')},
     };
+  }
+  legacyFields(){
+    const out={};
+    for(const names of Object.values(LEGACY_FIELDS))for(const name of Object.keys(names)){
+      const n=this.legacy?.count[name]??0;
+      out[name]=field(n>0?this.legacy.sum[name]/n:null,'ms','legacy goog stats, sample mean');
+    }
+    return out;
   }
   snapshot(){
     if(!this.active)return null;
@@ -271,6 +351,10 @@ export class WebRtcDiagnosticsSampler {
     if(!this.presentation.available)notes.push('Composition callbacks unavailable on this browser.');
     if(!this.encoded.host.n)notes.push('Encoded frame source unavailable or no complete observation window.');
     if(this.encoded.failed)notes.push('Encoded observation failed; browser passthrough restored.');
+    notes.push('Video cadence is the spread between consecutive decoded frames (engine counters), not compositor or panel timing.',
+      'Audio time stretch is inserted plus removed samples over received samples.');
+    if(Object.keys(this.legacy?.count??{}).length)notes.push('LegacyDelay: Chromium goog* delays, instantaneous values averaged per sample; the standard jitter-buffer and decode counters are absent on this engine.');
+    if(this.legacy?.failed)notes.push('Legacy goog stats unavailable or unresponsive on this engine.');
     if(!this.samples)notes.push('No WebRTC stats sample was collected.');
     if(this.failures)notes.push(this.failures+' stats sample(s) unavailable; the previous summary was retained.');
     return notes;
