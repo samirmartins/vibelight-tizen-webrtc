@@ -4,6 +4,9 @@ import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from candidate_name import candidate_name
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = Path(os.environ.get('VIBELIGHT_WORKSPACE', ROOT.parent)).resolve()
@@ -105,6 +108,10 @@ def prepare_stage(stage):
     validate_assets(stage)
     return info
 
+def output_path(info,directory):
+    # Standard candidate name (tools/candidate_name.py); signing status is in the manifest.
+    return Path(directory)/candidate_name('wgt',info['version'])
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check',action='store_true',help='Validate an isolated stage; do not create/replace a WGT')
@@ -121,7 +128,7 @@ def main():
     manifest = {'app_id': info['applicationId'], 'version': info['version'], 'signed': False,
                 'wol_helper_source': 'resources/wake/manifest.json', 'app_info': info,
                 'files': [{'path': str(p.relative_to(STAGE)), 'sha256': sha(p), 'bytes': p.stat().st_size} for p in files]}
-    output=OUT_DIR/('VibeLight-WebRTC-'+info['version']+'-unsigned.wgt')
+    output=output_path(info,OUT_DIR)
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         for path in files: archive.write(path, path.relative_to(STAGE))
     metadata_dir = WORKSPACE / 'local-data/install-support' if OUT_DIR == WORKSPACE else OUT_DIR

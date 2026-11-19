@@ -45,6 +45,6 @@ cmake -S "$code" -B "$build/gateway" -G 'Unix Makefiles' \
   -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF
 cmake --build "$build/gateway" --target vibelight_gateway -j4
 python3 tools/windows/verify_sources.py --sources "$sources"
-cp "$build/gateway/bin/vibelight_gateway.exe" "$out/VibeLight-WebRTC-gateway.exe"
+cp "$build/gateway/bin/vibelight_gateway.exe" "$out/$(python3 "$code/tools/candidate_name.py" exe)"
 python3 tools/windows/stage_notices.py "$out" --sources "$sources"
 echo 'Windows x64 gateway built; runtime not executed.'

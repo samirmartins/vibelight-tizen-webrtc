@@ -1,7 +1,9 @@
 """Stage the actual static-build licenses and hashes outside the source checkout."""
 from pathlib import Path
-import argparse,json,hashlib,shutil,os
+import argparse,json,hashlib,shutil,os,sys
 ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'tools'))
+from candidate_name import candidate_name
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('output',type=Path);parser.add_argument('--sources',required=True,type=Path);args=parser.parse_args()
     workspace=Path(os.environ.get('VIBELIGHT_WORKSPACE',ROOT.parent)).resolve()
@@ -29,6 +31,11 @@ def main():
         if source.exists():shutil.copyfile(source,licenses/(source.parent.name+'-copyright'))
     text='# Static Windows build notices\n\nThis build uses Windows system DLLs only. The historical upstream installer DLL list does not describe this build.\n\n| Component | Version | Commit |\n|---|---|---|\n'+'\n'.join(rows)+'\n\nAdditional dependency: dav1d 1.5.1 (BSD-2-Clause), used only for AV1 sequence-header parsing. GCC runtime libraries retain the GCC Runtime Library Exception. Full source notices are preserved in licenses/.\n'
     (support/'THIRD_PARTY_NOTICES.md').write_text(text);(support/'BUILD-SOURCES.json').write_text(json.dumps(lock,indent=2)+'\n')
-    paths=[output/'VibeLight-WebRTC-gateway.exe',*sorted(output.glob('*.wgt'))]
+    write_checksums(output)
+def write_checksums(output):
+    # The EXE is required; the widget is listed when it sits in the same folder.
+    paths=[output/candidate_name('exe')]
+    wgt=output/candidate_name('wgt')
+    if wgt.exists():paths.append(wgt)
     (output/'SHA256SUMS').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+str(p.relative_to(output))+'\n' for p in paths))
 if __name__=='__main__':main()

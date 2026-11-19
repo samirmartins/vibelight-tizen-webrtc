@@ -12,10 +12,17 @@ workspace/
     build/                 created on demand, regenerable
     cache/                 created on demand, regenerable
     evidence/              created only for an actual check run
-  VibeLight-WebRTC-0.1.0-unsigned.wgt
-  VibeLight-WebRTC-gateway.exe
+  VibeLight-WebRTC-SamirMartins-0.1.0.wgt
+  VibeLight-WebRTC-SamirMartins-0.1.0.exe
   SHA256SUMS
 ```
+
+Candidate files use `VibeLight-WebRTC-<label>-<version>.wgt` and `.exe`: the label is
+`candidateLabel` in `packaging/release-channel.json`, the version is the widget version in
+`packaging/config.xml`, and `python3 tools/candidate_name.py wgt|exe` prints the name. The
+packager and the Docker Windows build write these names; the vcpkg/MinGW and MSVC alternatives
+still write `VibeLight-WebRTC-gateway.exe`. GitHub release assets use the names in
+`packaging/RELEASES.md`, so rename candidates when publishing.
 
 Local plans, private history and installation support do not belong in
 the source checkout. Neither the original WASM checkout nor the old prototype is
@@ -34,6 +41,7 @@ node test/ui-bundle.test.cjs
 node test/ui-baseline.test.cjs
 python3 test/package-assets.test.py
 python3 test/package-identity.test.py
+python3 test/candidate-name.test.py
 python3 tools/package_wgt.py
 ```
 
@@ -44,7 +52,7 @@ selects another parent workspace; `VIBELIGHT_ARTIFACT_DIR` selects an external o
 folder. Installer output inside this checkout is rejected. Build/test scratch files
 and dependency installs stay under `local-data/`, never at the workspace root.
 
-The WGT is unsigned. Use the appropriate Tizen installation/signing profile;
+The WGT is unsigned (the local manifest records `signed: false`). Use the appropriate Tizen installation/signing profile;
 packaging does not install, sign, or modify another app's identity.
 
 ## Windows x64 gateway from Linux

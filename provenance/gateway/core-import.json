@@ -1979,7 +1979,7 @@
     },
     {
       "destination": "packaging/release-channel.json",
-      "sha256": "69bb3f69078482ce8a0fc9956442ed1ad5aaed47d1eb4be93007e8d6f4b1e047",
+      "sha256": "510a9214ed596de0c59262c8c7fae391a31e359a2d1be87e4e80c53fc52f03f4",
       "note": "Own WebRTC repository metadata consistent with the corrected VibeLightR.WebRTC application ID; no publication or repository creation."
     },
     {
@@ -2219,7 +2219,7 @@
     {
       "destination": "tools/package_wgt.py",
       "note": "Hash-verified canonical wake glue wrapped in a private factory; preserve canonical WASM and worker files, validate lazy helper assets without generating a product during checks. Package the distinct WebRTC launcher icon.",
-      "sha256": "f6f99f330a1b9be76920fa3300c968260f9a070571f785c7bf5d8aa22c50bd40",
+      "sha256": "769298b0846126d5792941d058acd3303b908319a24fa8d8aa49d7f1b7102d3c",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {

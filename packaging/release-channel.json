@@ -2,5 +2,6 @@
   "product": "vibelight-webrtc",
   "applicationId": "VibeLightR.WebRTC",
   "repository": "samirmartins/vibelight-tizen-webrtc",
-  "tagPrefix": "v"
+  "tagPrefix": "v",
+  "candidateLabel": "SamirMartins"
 }
