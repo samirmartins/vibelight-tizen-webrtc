@@ -94,7 +94,7 @@ const perFrame=(after,before,total,count)=>{
         decodeMsPerFrame:perFrame(v1,v0,'totalDecodeTime','framesDecoded'),
         framesDecoded:delta(v1,v0,'framesDecoded'),framesDropped:delta(v1,v0,'framesDropped'),
         freezeCount:delta(v1,v0,'freezeCount'),nackCount:delta(v1,v0,'nackCount'),pliCount:delta(v1,v0,'pliCount'),
-        packetsLost:delta(v1,v0,'packetsLost'),
+        packetsLost:delta(v1,v0,'packetsLost'),rtpJitterMs:typeof v1.jitter==='number'?round(v1.jitter*1000):null,
         droppedVideoFrames:quality1.droppedVideoFrames-quality0.droppedVideoFrames,
         totalVideoFrames:quality1.totalVideoFrames-quality0.totalVideoFrames
       },
@@ -104,7 +104,8 @@ const perFrame=(after,before,total,count)=>{
         concealedSamples:delta(a1,a0,'concealedSamples'),
         insertedSamplesForDeceleration:delta(a1,a0,'insertedSamplesForDeceleration'),
         removedSamplesForAcceleration:delta(a1,a0,'removedSamplesForAcceleration'),
-        totalSamplesReceived:delta(a1,a0,'totalSamplesReceived'),packetsLost:delta(a1,a0,'packetsLost')
+        totalSamplesReceived:delta(a1,a0,'totalSamplesReceived'),packetsLost:delta(a1,a0,'packetsLost'),
+        rtpJitterMs:typeof a1.jitter==='number'?round(a1.jitter*1000):null
       },
       sdp:{offerMsid:(offerSdp.match(/^a=msid:.*$/gm)||[]),offerExtmap:(offerSdp.match(/^a=extmap:.*$/gm)||[]),
         answerExtmap:(answerSdp.match(/^a=extmap:.*$/gm)||[])},

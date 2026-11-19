@@ -12,7 +12,11 @@ const config={
   sender:env.VIBELIGHT_BENCH_SENDER||path.join(workspace,'local-data/build/native-tests/bin/PlayoutBenchSender'),
   chrome:env.MOONLIGHT_TEST_CHROME||(fs.existsSync('/usr/bin/google-chrome')?'/usr/bin/google-chrome':'/usr/bin/chromium'),
   label:(env.VIBELIGHT_BENCH_LABEL||'baseline').replace(/[^A-Za-z0-9_.-]/g,'_'),
-  jitter:Number(env.VIBELIGHT_BENCH_JITTER_MS||0),runs:Number(env.VIBELIGHT_BENCH_RUNS||3),warmup:Number(env.VIBELIGHT_BENCH_WARMUP||3),window:Number(env.VIBELIGHT_BENCH_WINDOW||10),
+  videoKbps:Number(env.VIBELIGHT_BENCH_VIDEO_KBPS||12000),
+  jitter:Number(env.VIBELIGHT_BENCH_JITTER_MS||0),
+  // Optional bottleneck link shared by audio and video (bench model, not a real network).
+  linkMbps:Number(env.VIBELIGHT_BENCH_LINK_MBPS||0),linkLoss:Number(env.VIBELIGHT_BENCH_LINK_LOSS_PCT||0),linkQueueMs:Number(env.VIBELIGHT_BENCH_LINK_QUEUE_MS||0),
+  runs:Number(env.VIBELIGHT_BENCH_RUNS||3),warmup:Number(env.VIBELIGHT_BENCH_WARMUP||3),window:Number(env.VIBELIGHT_BENCH_WINDOW||10),
 };
 const files={'/':['test/playout-bench.fixture.html','text/html'],
   '/client/gateway/src/webrtc-media.mjs':['client/gateway/src/webrtc-media.mjs','text/javascript'],
@@ -22,14 +26,14 @@ function fixtures(dir){
   const video=path.join(dir,'clip.h264'),audio=path.join(dir,'clip.opus');
   const run=args=>cp.execFileSync('ffmpeg',['-y','-v','error',...args],{stdio:'ignore'});
   run(['-f','lavfi','-i','testsrc2=size=1280x720:rate=60','-frames:v','120','-c:v','libx264','-profile:v','high','-preset','veryfast',
-    '-bf','0','-g','120','-keyint_min','120','-sc_threshold','0','-b:v','12M','-maxrate','12M','-bufsize','1M',
+    '-bf','0','-g','120','-keyint_min','120','-sc_threshold','0','-b:v',`${config.videoKbps}k`,'-maxrate',`${config.videoKbps}k`,'-bufsize',`${Math.round(config.videoKbps/12)}k`,
     '-x264-params','aud=1:repeat-headers=1','-pix_fmt','yuv420p','-f','h264',video]);
   run(['-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','3','-ac','2','-c:a','libopus','-b:a','128k','-frame_duration','10','-f','ogg',audio]);
   return {video,audio};
 }
 async function once(dir,clip){
   const profile=fs.mkdtempSync(path.join(dir,'chrome-'));
-  let child,sender,timer,done;const outbox=[];
+  let child,sender,timer,done,linkStats=null;const outbox=[];
   const completed=new Promise(resolve=>{done=resolve;});
   const server=http.createServer((req,res)=>{
     if(req.method==='POST'){
@@ -50,11 +54,11 @@ async function once(dir,clip){
   let result;
   try{
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
-    sender=cp.spawn(config.sender,['--video',clip.video,'--audio',clip.audio,'--seconds',String(config.warmup+config.window+2),'--jitter-ms',String(config.jitter),...(env.VIBELIGHT_BENCH_NO_PLAYOUT_DELAY?['--no-playout-delay']:[])],{stdio:['pipe','pipe','inherit']});
+    sender=cp.spawn(config.sender,['--video',clip.video,'--audio',clip.audio,'--seconds',String(config.warmup+config.window+2),'--jitter-ms',String(config.jitter),...(config.linkMbps>0?['--link-mbps',String(config.linkMbps),'--link-loss-pct',String(config.linkLoss),'--link-queue-ms',String(config.linkQueueMs)]:[]),...(env.VIBELIGHT_BENCH_NO_PLAYOUT_DELAY?['--no-playout-delay']:[])],{stdio:['pipe','pipe','inherit']});
     let pending='';
     sender.stdout.on('data',chunk=>{pending+=chunk;let index;while((index=pending.indexOf('\n'))>=0){
       const line=pending.slice(0,index);pending=pending.slice(index+1);
-      try{outbox.push(JSON.parse(line));}catch(_){}}});
+      try{const parsed=JSON.parse(line);if(parsed.type==='link')linkStats=parsed;outbox.push(parsed);}catch(_){}}});
     sender.on('error',()=>done({status:'FAIL',code:'SENDER_UNAVAILABLE'}));
     sender.on('exit',code=>{if(code)done({status:'FAIL',code:'SENDER_EXIT_'+code});});
     child=cp.spawn(config.chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--no-default-browser-check',
@@ -64,6 +68,11 @@ async function once(dir,clip){
     child.on('error',()=>done({status:'FAIL',code:'CHROMIUM_UNAVAILABLE'}));
     timer=setTimeout(()=>done({status:'FAIL',code:'BROWSER_TIMEOUT'}),(config.warmup+config.window+30)*1000);
     result=await completed;
+    if(result.status==='PASS'&&config.linkMbps>0&&sender&&sender.stdin.writable){
+      sender.stdin.write('{"type":"link-stats"}\n');
+      for(let i=0;i<40&&!linkStats;i++)await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    if(result.status==='PASS'&&linkStats){const {type,...link}=linkStats;result.link=link;}
   }catch(_){result={status:'FAIL',code:'LOCAL_BROWSER_ENVIRONMENT'};}
   finally{
     clearTimeout(timer);
@@ -88,6 +97,11 @@ function aggregate(runs){
   pick('videoDecodeMs',r=>r.video.decodeMsPerFrame);pick('audioJitterBufferDelayMs',r=>r.audio.jitterBufferDelayMsPerSample);
   pick('audioJitterBufferTargetMs',r=>r.audio.jitterBufferTargetMsPerSample);pick('videoFramesDropped',r=>r.video.framesDropped);
   pick('videoFreezeCount',r=>r.video.freezeCount);pick('audioConcealedSamples',r=>r.audio.concealedSamples);
+  // Audio stutter and recovery under a shaped link: NetEq stretch, RTP interarrival jitter (RFC 3550) and loss/repair counters.
+  pick('audioInsertedSamples',r=>r.audio.insertedSamplesForDeceleration);pick('audioRemovedSamples',r=>r.audio.removedSamplesForAcceleration);
+  pick('audioRtpJitterMs',r=>r.audio.rtpJitterMs);pick('videoRtpJitterMs',r=>r.video.rtpJitterMs);pick('audioPacketsLost',r=>r.audio.packetsLost);
+  pick('videoPacketsLost',r=>r.video.packetsLost);pick('videoNackCount',r=>r.video.nackCount);pick('videoPliCount',r=>r.video.pliCount);
+  pick('linkMaxQueueMs',r=>r.link?.maxQueueMs);pick('linkDroppedPackets',r=>r.link?.dropped);
   return out;
 }
 (async()=>{
@@ -103,7 +117,7 @@ function aggregate(runs){
     }
     if(!report){
       const revision=cp.spawnSync('git',['-C',root,'rev-parse','--short','HEAD'],{encoding:'utf8'}).stdout.trim();
-      report={status:'PASS',label:config.label,videoSendJitterMs:config.jitter,sourceRevision:revision,warmupSeconds:config.warmup,windowSeconds:config.window,
+      report={status:'PASS',label:config.label,videoSendJitterMs:config.jitter,sourceVideoKbps:config.videoKbps,link:config.linkMbps>0?{mbps:config.linkMbps,lossPercent:config.linkLoss,queueLimitMs:config.linkQueueMs}:null,sourceRevision:revision,warmupSeconds:config.warmup,windowSeconds:config.window,
         userAgent:runs[0].userAgent,summary:aggregate(runs),sdp:runs[0].sdp,
         runs:runs.map(({userAgent,sdp,...rest})=>rest)};
     }

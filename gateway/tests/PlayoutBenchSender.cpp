@@ -2,6 +2,7 @@
 // sends paced H.264 and Opus through the real WebRtcMediaSender to a browser
 // receiver. Signaling is JSON lines on stdin/stdout; it is not a test of
 // decoding quality, host capture or a physical network.
+#include "BenchLink.h"
 #include "H264AnnexBReader.h"
 #include "OpusFileReader.h"
 #include "webrtc/WebRtcMediaSender.h"
@@ -37,6 +38,8 @@ struct Options {
     double jitterMs = 0;
     // A/B control: negotiate the extension but do not request immediate rendering.
     bool noPlayoutDelay = false;
+    // Bottleneck link shared by audio and video (0 = loopback speed, no link model).
+    bench::BenchLink::Config link{0.0};
 };
 
 Options parse(int argc, char** argv)
@@ -50,6 +53,9 @@ Options parse(int argc, char** argv)
         else if (key == "--audio") options.audio = argv[i + 1];
         else if (key == "--seconds") options.seconds = std::atof(argv[i + 1]);
         else if (key == "--jitter-ms") options.jitterMs = std::atof(argv[i + 1]);
+        else if (key == "--link-mbps") options.link.mbps = std::atof(argv[i + 1]);
+        else if (key == "--link-loss-pct") options.link.lossPercent = std::atof(argv[i + 1]);
+        else if (key == "--link-queue-ms") options.link.queueMs = std::atof(argv[i + 1]);
         else throw std::runtime_error("Unknown option: " + key);
         ++i;
     }
@@ -87,10 +93,26 @@ int main(int argc, char** argv)
 
         auto tracks = gateway::addWebRtcMediaTracks(*peer, settings, [] {});
         gateway::WebRtcMediaSender sender(tracks.video, tracks.audio, settings.codec);
+        // Same chain position a pacer would take: after the NACK responder, so recovery history is unchanged.
+        std::shared_ptr<bench::BenchLink> link;
+        if (options.link.mbps > 0) {
+            link = std::make_shared<bench::BenchLink>(options.link);
+            tracks.video->getMediaHandler()->addToChain(link->makeHandler());
+            tracks.audio->getMediaHandler()->addToChain(link->makeHandler());
+        } else if (options.link.lossPercent > 0 || options.link.queueMs > 0) {
+            throw std::runtime_error("--link-loss-pct and --link-queue-ms require --link-mbps");
+        }
+        auto emitLink = [link, config = options.link] {
+            if (!link) return;
+            const auto stats = link->stats();
+            emit({{"type", "link"}, {"mbps", config.mbps}, {"lossPercent", config.lossPercent},
+                  {"queueLimitMs", config.queueMs}, {"packets", stats.packets}, {"bytes", stats.bytes},
+                  {"dropped", stats.dropped}, {"maxQueueMs", stats.maxQueueMs}});
+        };
         peer->setLocalDescription();
 
         auto quit = std::make_shared<std::atomic<bool>>(false);
-        std::thread([peer, quit, videoRtp = tracks.videoRtp, noPlayoutDelay = options.noPlayoutDelay] {
+        std::thread([peer, quit, videoRtp = tracks.videoRtp, noPlayoutDelay = options.noPlayoutDelay, emitLink] {
             std::string line;
             while (std::getline(std::cin, line)) {
                 const auto message = Json::parse(line, nullptr, false);
@@ -104,6 +126,8 @@ int main(int argc, char** argv)
                 } else if (message["type"] == "candidate") {
                     peer->addRemoteCandidate(rtc::Candidate(
                         message["candidate"].get<std::string>(), message["mid"].get<std::string>()));
+                } else if (message["type"] == "link-stats") {
+                    emitLink();
                 } else if (message["type"] == "quit") {
                     break;
                 }
@@ -157,6 +181,7 @@ int main(int argc, char** argv)
             }
         }
         emit({{"type", "done"}, {"videoFrames", videoCount}, {"audioPackets", audioCount}});
+
         // Keep the connection until the orchestrator finishes measuring.
         for (int i = 0; i < 3000 && !quit->load(); ++i)
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
