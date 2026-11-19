@@ -37,17 +37,20 @@ struct MoonlightVideoDiagnostics {
     std::optional<std::uint64_t> assemblyDurationUs;
     std::optional<std::uint64_t> forwardingDurationUs;
     std::optional<std::uint64_t> arrivalIntervalUs;
+    std::optional<int> pendingVideoFrames;
 };
 
 class MoonlightMediaBridge {
 public:
     using Logger = std::function<void(const std::string&)>;
     using ValidationFailureHandler = std::function<void(const std::string&)>;
+    using PendingFramesProvider = std::function<int()>;
 
     MoonlightMediaBridge(MediaSender& sender,
                          StreamSettings settings,
                          Logger logger,
-                         ValidationFailureHandler validationFailureHandler = {});
+                         ValidationFailureHandler validationFailureHandler = {},
+                         PendingFramesProvider pendingFramesProvider = {});
     ~MoonlightMediaBridge();
 
     MoonlightMediaBridge(const MoonlightMediaBridge&) = delete;
@@ -96,6 +99,7 @@ private:
     StreamSettings settings_;
     Logger logger_;
     ValidationFailureHandler validationFailureHandler_;
+    PendingFramesProvider pendingFramesProvider_;
     DECODER_RENDERER_CALLBACKS videoCallbacks_{};
     AUDIO_RENDERER_CALLBACKS audioCallbacks_{};
 

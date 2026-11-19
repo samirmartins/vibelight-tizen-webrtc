@@ -1509,8 +1509,8 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
-      "reason": "Capture opt-in host processing, assembly, forwarding and frame-arrival durations in video diagnostics; no work when diagnostics are off.",
-      "sha256": "4bbd944b60638dee82e3a1f47964a51c3d2fb7f90ec4cacd2531f02ce185073d"
+      "reason": "Capture opt-in host processing, assembly, forwarding, arrival and pending-decode-unit observations; no provider call when diagnostics are off.",
+      "sha256": "9b3d4c745e6fbfe06cff4abde8de6c74b11cdcce55c64fbfc18012efd5cce20d"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1524,8 +1524,8 @@
     },
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.cpp",
-      "reason": "Reuse the original launch/resume decision through a tested policy; recovery requires the same running application and can never choose launch.",
-      "sha256": "4124abbb27be5e6e06243e72a23067ccca94eafff9b4385024e08b8e7e0a8907"
+      "reason": "Provide the opt-in pending-video-frame count from Moonlight to the bridge diagnostics only.",
+      "sha256": "6d0e0643964c5523292bd01e8940cc0ee1f3c475d2fd73e9cbefd5594b113632"
     },
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.h",
@@ -1584,8 +1584,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
-      "reason": "Verify host/assembly/forwarding/arrival diagnostics and the stereo 10 ms capability.",
-      "sha256": "3f763470ad0c9cb5f0d6afc010789225184ad4ae2d0ab3dd7da6b0215fec5176"
+      "reason": "Verify host/assembly/forwarding/arrival/pending diagnostics and the stereo 10 ms capability.",
+      "sha256": "9f6fbbdda185fbd216a51b546885a92c76c975e16c134473cffdbccdb8647aa8"
     },
     {
       "destination": "gateway/vcpkg.json",
@@ -1674,13 +1674,13 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
-      "sha256": "4d157ae25a33ae141855065128ad38c8cedb05051f1955b6b005f383880491f8",
-      "reason": "Expose optional opt-in host processing, assembly, forwarding and arrival-interval observations in video diagnostics."
+      "sha256": "cf24478cf6ef1eea1127897d97e23d10bf3e0a744a61f7151a3fb20c80775d03",
+      "reason": "Expose optional opt-in host processing, assembly, forwarding, arrival-interval and pending-decode-unit observations in video diagnostics."
     },
     {
       "destination": "gateway/tests/DiagnosticsOffTest.cpp",
-      "sha256": "9507f36b9d37afd1e7624ad175f59432f5fcb0ab746b812f967d7d0cccc5fc0c",
-      "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes."
+      "sha256": "eb4e3bd1bc9f3634835c4d996d3ecb6dc2939715e4fb214c5c2dd62d22767d12",
+      "reason": "Verify diagnostics OFF performs no per-frame collection, including the pending-frame provider."
     },
     {
       "destination": "gateway/third_party/moonlight-common-c/src/AudioStream.c",

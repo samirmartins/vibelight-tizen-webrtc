@@ -26,10 +26,15 @@ struct Sender : gateway::MediaSender {
 
 Sender media(bool diagnostic) {
     Sender sender;
-    std::size_t logCalls = 0;
+    std::size_t logCalls = 0, pendingCalls = 0;
     gateway::MoonlightMediaBridge::Logger logger;
     if (diagnostic) logger = [&](const std::string&) { ++logCalls; };
-    gateway::MoonlightMediaBridge bridge(sender, gateway::defaultStreamSettings(), logger);
+    gateway::MoonlightMediaBridge bridge(
+        sender,
+        gateway::defaultStreamSettings(),
+        logger,
+        {},
+        [&pendingCalls] { ++pendingCalls; return 2; });
     auto* video = bridge.videoCallbacks();
     require(video->setup(VIDEO_FORMAT_H264, 1280, 720, 60, &bridge, 0) == 0, "Video setup failed");
     video->start();
@@ -57,6 +62,8 @@ Sender media(bool diagnostic) {
     audio->start();
     for (int index = 0; index < 10; ++index) audio->decodeAndPlaySample(data.data(), 7);
     require(diagnostic ? logCalls > 0 : logCalls == 0, "Unexpected diagnostic log work");
+    require(diagnostic ? pendingCalls > 0 : pendingCalls == 0,
+            "Pending-frame diagnostics ran while diagnostics were OFF");
     return sender;
 }
 

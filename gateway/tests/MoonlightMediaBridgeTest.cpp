@@ -200,7 +200,9 @@ int main()
         gateway::MoonlightMediaBridge bridge(
             sender,
             gateway::defaultStreamSettings(),
-            [&logs](const std::string& message) { logs.push_back(message); });
+            [&logs](const std::string& message) { logs.push_back(message); },
+            {},
+            [] { return 4; });
 
         auto* videoCallbacks = bridge.videoCallbacks();
         require(videoCallbacks->setup(VIDEO_FORMAT_H265, 1280, 720, 60, &bridge, 0) != 0,
@@ -254,7 +256,8 @@ int main()
                     && idrDiagnostics->enqueueTimeUs == 2000
                     && idrDiagnostics->hostProcessingLatencyTenthMs == 37
                     && idrDiagnostics->assemblyDurationUs == 1000
-                    && idrDiagnostics->forwardingDurationUs.has_value(),
+                    && idrDiagnostics->forwardingDurationUs.has_value()
+                    && idrDiagnostics->pendingVideoFrames == 4,
                 "IDR diagnostics were not preserved");
 
         std::array<char, 7> pframe = {0, 0, 0, 1, 0x41, 0x05, 0x06};

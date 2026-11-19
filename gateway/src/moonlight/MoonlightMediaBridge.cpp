@@ -46,11 +46,13 @@ std::atomic<MoonlightMediaBridge*> MoonlightMediaBridge::activeAudioBridge_ = nu
 MoonlightMediaBridge::MoonlightMediaBridge(MediaSender& sender,
                                            StreamSettings settings,
                                            Logger logger,
-                                           ValidationFailureHandler validationFailureHandler)
+                                           ValidationFailureHandler validationFailureHandler,
+                                           PendingFramesProvider pendingFramesProvider)
     : sender_(sender)
     , settings_(settings)
     , logger_(std::move(logger))
     , validationFailureHandler_(std::move(validationFailureHandler))
+    , pendingFramesProvider_(std::move(pendingFramesProvider))
 {
     if (const auto error = validateStreamSettings(settings_)) {
         throw std::invalid_argument(*error);
@@ -391,6 +393,11 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
     }
 
     if (logger_) {
+        std::optional<int> pendingVideoFrames;
+        if (pendingFramesProvider_) {
+            const int pending = pendingFramesProvider_();
+            if (pending >= 0) pendingVideoFrames = pending;
+        }
         const auto frames = videoFrames_.fetch_add(1, std::memory_order_relaxed) + 1;
         const auto bytes = videoBytes_.fetch_add(frameBytes, std::memory_order_relaxed)
             + frameBytes;
@@ -434,6 +441,7 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
                     : std::nullopt,
                 forwardingDurationUs,
                 arrivalIntervalUs,
+                pendingVideoFrames,
             };
             if (now >= nextVideoLog_) {
                 nextVideoLog_ = now + std::chrono::seconds(1);
@@ -458,6 +466,9 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
             }
             if (reportFrame->arrivalIntervalUs) {
                 message << ", arrival interval=" << *reportFrame->arrivalIntervalUs << " us";
+            }
+            if (reportFrame->pendingVideoFrames) {
+                message << ", pending decode units=" << *reportFrame->pendingVideoFrames;
             }
             log(message.str());
         }

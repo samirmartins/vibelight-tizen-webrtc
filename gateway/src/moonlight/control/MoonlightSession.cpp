@@ -310,7 +310,8 @@ void MoonlightSession::start()
                 if (terminationHandler_) {
                     terminationHandler_();
                 }
-            });
+            },
+            [] { return LiGetPendingVideoFrames(); });
 
         activeSession_.store(this, std::memory_order_release);
         const int result = LiStartConnection(serverInformation_->get(),
