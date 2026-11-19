@@ -107,20 +107,23 @@ int main(int argc, char** argv)
         // Same chain position a pacer would take: after the NACK responder, so recovery history is unchanged.
         std::shared_ptr<bench::BenchLink> link;
         auto frameDelay = std::make_shared<bench::FrameDelayTracker>();
-        if (options.paceMbps > 0) {
-            // After the NACK responder (recovery history keeps unpaced packets) and before the link.
-            tracks.video->getMediaHandler()->addToChain(std::make_shared<rtc::PacingHandler>(
-                options.paceMbps * 1e6, std::chrono::milliseconds(options.paceIntervalMs)));
-        }
+        if (options.link.mbps <= 0 && options.paceMbps > 0)
+            throw std::runtime_error("--pace-mbps requires --link-mbps (the pacer is evaluated against the link)");
         if (options.link.mbps > 0) {
             link = std::make_shared<bench::BenchLink>(options.link);
+            // After the NACK responder (recovery history keeps unpaced packets). The pacer sits inside the
+            // link handler because it sends later through its own callback.
+            std::shared_ptr<rtc::MediaHandler> pacer;
+            if (options.paceMbps > 0)
+                pacer = std::make_shared<rtc::PacingHandler>(
+                    options.paceMbps * 1e6, std::chrono::milliseconds(options.paceIntervalMs));
             // A frame is delivered when the packet carrying the RTP marker bit leaves the link.
             tracks.video->getMediaHandler()->addToChain(link->makeHandler([frameDelay](const rtc::Message& packet) {
                 if (packet.size() < 12 || (std::to_integer<unsigned>(packet[1]) & 0x80) == 0) return;
                 std::uint32_t timestamp = 0;
                 for (int i = 4; i < 8; ++i) timestamp = (timestamp << 8) | std::to_integer<unsigned>(packet[i]);
                 frameDelay->delivered(timestamp);
-            }));
+            }, std::move(pacer)));
             tracks.audio->getMediaHandler()->addToChain(link->makeHandler());
         } else if (options.link.lossPercent > 0 || options.link.queueMs > 0) {
             throw std::runtime_error("--link-loss-pct and --link-queue-ms require --link-mbps");

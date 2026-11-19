@@ -4,6 +4,7 @@
 #include "BenchLink.h"
 
 #include <atomic>
+#include <future>
 #include <chrono>
 #include <iostream>
 #include <mutex>
@@ -125,6 +126,36 @@ void tailDropsBeyondTheQueueLimit() {
     require(receiver.count() == 20 - stats.dropped, "Accepted packets were not delivered");
 }
 
+// A pacer-like handler sends later, through the callback it was given, which bypasses any
+// handler placed after it in the chain. The link must therefore wrap such a handler and
+// receive the packets it releases.
+class DeferredHandler final : public rtc::MediaHandler {
+public:
+    ~DeferredHandler() override { if (task_.valid()) task_.wait(); }
+    void outgoing(rtc::message_vector& messages, const rtc::message_callback& send) override {
+        auto held = std::move(messages);
+        messages.clear();
+        task_ = std::async(std::launch::async, [held = std::move(held), send]() mutable {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            for (auto& message : held) send(std::move(message));
+        });
+    }
+private:
+    std::future<void> task_;
+};
+
+void wrapsAnUpstreamHandlerThatSendsLater() {
+    auto link = std::make_shared<bench::BenchLink>(bench::BenchLink::Config{8.0});
+    std::atomic<int> released{0};
+    auto handler = link->makeHandler([&](const rtc::Message&) { ++released; }, std::make_shared<DeferredHandler>());
+    Receiver receiver;
+    const auto start = Clock::now();
+    push(*handler, receiver, 1000);
+    waitFor(receiver, 1);
+    require(Ms(receiver.take().front().at - start).count() >= 5.5, "The upstream handler's delay was skipped");
+    require(link->stats().packets == 1 && released == 1, "A packet released by the upstream handler bypassed the link");
+}
+
 // The release hook sees every packet that leaves the link, in order, before it is sent.
 void reportsEachReleasedPacket() {
     auto link = std::make_shared<bench::BenchLink>(bench::BenchLink::Config{100.0});
@@ -161,6 +192,7 @@ int main() {
         dropsAreSeededAndCounted();
         tailDropsBeyondTheQueueLimit();
         reportsEachReleasedPacket();
+        wrapsAnUpstreamHandlerThatSendsLater();
         destroysWithQueuedPackets();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

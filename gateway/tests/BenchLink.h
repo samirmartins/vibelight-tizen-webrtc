@@ -58,10 +58,13 @@ public:
     // Called on the link's worker for each packet leaving the link, just before it is sent.
     using ReleaseHook = std::function<void(const rtc::Message&)>;
 
-    // One handler per track; all of them share this link's single queue.
-    std::shared_ptr<rtc::MediaHandler> makeHandler(ReleaseHook onRelease = {})
+    // One handler per track; all of them share this link's single queue. An upstream
+    // handler (a pacer) must be wrapped, not chained before: it sends through the callback
+    // it was given, which skips every handler placed after it.
+    std::shared_ptr<rtc::MediaHandler> makeHandler(ReleaseHook onRelease = {},
+                                                   std::shared_ptr<rtc::MediaHandler> upstream = {})
     {
-        return std::make_shared<Handler>(shared_from_this(), std::move(onRelease));
+        return std::make_shared<Handler>(shared_from_this(), std::move(onRelease), std::move(upstream));
     }
 
     Stats stats() const
@@ -83,16 +86,24 @@ private:
 
     class Handler final : public rtc::MediaHandler {
     public:
-        Handler(std::shared_ptr<BenchLink> link, ReleaseHook onRelease)
-            : link_(std::move(link)), onRelease_(std::move(onRelease)) {}
+        Handler(std::shared_ptr<BenchLink> link, ReleaseHook onRelease, std::shared_ptr<rtc::MediaHandler> upstream)
+            : link_(std::move(link)), onRelease_(std::move(onRelease)), upstream_(std::move(upstream)) {}
         void outgoing(rtc::message_vector& messages, const rtc::message_callback& send) override
         {
+            if (upstream_) {
+                // The upstream handler may send now or later; either way the packet enters the link.
+                upstream_->outgoing(messages, [link = link_, send, hook = onRelease_](rtc::message_ptr message) {
+                    link->enqueue(std::move(message), send, hook);
+                });
+                return;
+            }
             for (auto& message : messages) link_->enqueue(std::move(message), send, onRelease_);
             messages.clear();
         }
     private:
         std::shared_ptr<BenchLink> link_;
         ReleaseHook onRelease_;
+        std::shared_ptr<rtc::MediaHandler> upstream_;
     };
 
     void enqueue(rtc::message_ptr message, const rtc::message_callback& send, const ReleaseHook& onRelease)
