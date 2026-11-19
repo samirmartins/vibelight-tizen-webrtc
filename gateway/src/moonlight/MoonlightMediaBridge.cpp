@@ -399,6 +399,12 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
         std::optional<MoonlightVideoDiagnostics> reportFrame;
         {
             const std::lock_guard lock(diagnosticsMutex_);
+            std::optional<std::uint64_t> arrivalIntervalUs;
+            if (lastVideoFrame_ && lastVideoFrame_->receiveTimeUs > 0
+                && decodeUnit->receiveTimeUs >= lastVideoFrame_->receiveTimeUs) {
+                arrivalIntervalUs =
+                    decodeUnit->receiveTimeUs - lastVideoFrame_->receiveTimeUs;
+            }
             lastVideoFrame_ = MoonlightVideoDiagnostics{
                 decodeUnit->frameNumber,
                 decodeUnit->frameType,
@@ -427,6 +433,7 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
                           decodeUnit->enqueueTimeUs - decodeUnit->receiveTimeUs)
                     : std::nullopt,
                 forwardingDurationUs,
+                arrivalIntervalUs,
             };
             if (now >= nextVideoLog_) {
                 nextVideoLog_ = now + std::chrono::seconds(1);
@@ -448,6 +455,9 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
             }
             if (reportFrame->forwardingDurationUs) {
                 message << ", forwarding=" << *reportFrame->forwardingDurationUs << " us";
+            }
+            if (reportFrame->arrivalIntervalUs) {
+                message << ", arrival interval=" << *reportFrame->arrivalIntervalUs << " us";
             }
             log(message.str());
         }

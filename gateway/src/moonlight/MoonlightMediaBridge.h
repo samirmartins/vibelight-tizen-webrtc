@@ -36,6 +36,7 @@ struct MoonlightVideoDiagnostics {
     std::optional<std::uint16_t> hostProcessingLatencyTenthMs;
     std::optional<std::uint64_t> assemblyDurationUs;
     std::optional<std::uint64_t> forwardingDurationUs;
+    std::optional<std::uint64_t> arrivalIntervalUs;
 };
 
 class MoonlightMediaBridge {

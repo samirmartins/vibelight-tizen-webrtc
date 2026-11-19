@@ -1509,8 +1509,8 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
-      "reason": "Capture opt-in host processing, assembly and forwarding durations in video diagnostics; no work when diagnostics are off.",
-      "sha256": "4f16dc322d4c8fefd74da17057adda55166dd0446d28b96111ad72acac36481e"
+      "reason": "Capture opt-in host processing, assembly, forwarding and frame-arrival durations in video diagnostics; no work when diagnostics are off.",
+      "sha256": "4bbd944b60638dee82e3a1f47964a51c3d2fb7f90ec4cacd2531f02ce185073d"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1584,8 +1584,8 @@
     },
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
-      "reason": "Verify host/assembly/forwarding diagnostics and the stereo 10 ms capability.",
-      "sha256": "ef362c3f9f4b0197d1aaf3d587432e0b9acedbc45aec7fc2a6c4cc6a2170bb21"
+      "reason": "Verify host/assembly/forwarding/arrival diagnostics and the stereo 10 ms capability.",
+      "sha256": "3f763470ad0c9cb5f0d6afc010789225184ad4ae2d0ab3dd7da6b0215fec5176"
     },
     {
       "destination": "gateway/vcpkg.json",
@@ -1674,8 +1674,8 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
-      "sha256": "dbcb31d777fa8e711110fe84c050084d801aca3a041a29223ca6a55dd9f4edfc",
-      "reason": "Expose optional opt-in host processing, assembly and forwarding durations in video diagnostics."
+      "sha256": "4d157ae25a33ae141855065128ad38c8cedb05051f1955b6b005f383880491f8",
+      "reason": "Expose optional opt-in host processing, assembly, forwarding and arrival-interval observations in video diagnostics."
     },
     {
       "destination": "gateway/tests/DiagnosticsOffTest.cpp",
@@ -2004,8 +2004,8 @@
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "143e08f4da30695364befef80f721a8c077fb420b299ce384d3f3d607ebefeca",
-      "note": "Compact opt-in live summary including the advisory decoder audit, complete local records and recovery observer lifecycle."
+      "sha256": "84ff1a3f78c389d313230d70c21fde10511582faabe875ee29c0d399ebda1a81",
+      "note": "Compact opt-in live summary including source/presentation cadence, advisory decoder audit, complete local records and recovery observer lifecycle."
     },
     {
       "destination": "client/gateway/ui/statistics-history.mjs",
@@ -2163,8 +2163,8 @@
     },
     {
       "destination": "client/gateway/tests/batch-two.test.mjs",
-      "sha256": "382da7ce02790c609514e10cdab1b6c726cd96cb786d9f14ee682bf47477df04",
-      "note": "Behavioral consumers for independent stale stores, real opt-in sessions, last diagnosis and the advisory decoder row."
+      "sha256": "b3d4f1b56745cf612ad22ac7cd91a974c30c35623d1c9efd3a724ae8f5b984ea",
+      "note": "Behavioral consumers for independent stale stores, real opt-in sessions, last diagnosis, cadence and advisory decoder rows."
     },
     {
       "destination": "test/batch-two.fixture.html",

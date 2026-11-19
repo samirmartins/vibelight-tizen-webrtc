@@ -38,7 +38,7 @@ export class StatisticsView {
     const rows=[
       ['Transmission',`${config} · ${fmt(bitrateKbps/1000)}/${fmt(live.bitrateMbps)} Mbps cfg/rx`],
       ['FPS',`Rx/Decode/Browser ${[live.receivedFps,live.decodedFps,live.presentedFps].map(n=>fmt(n)).join('/')}`],
-      ['Smoothness',`Browser worst p95/max ${fmt(value('Composition','worstWindowP95'))}/${fmt(value('Composition','max'))} ms`],
+      ['Smoothness',`source ${fmt(value('HostRtp','mean'))} ms · browser p95/max ${fmt(value('Composition','worstWindowP95'))}/${fmt(value('Composition','max'))} ms · late ${fmt(value('Composition','latePercent'),1)}%`],
       ['Network',`RTT ${fmt(live.rttMs)} ms · video packet loss ${fmt(live.lossPercent,2)}%`],
       ['Frames',`browser drops ${fmt(value('Video','droppedFrames'),0)} · encoded mean ${fmt(value('EncodedFrames','mean'))} KiB`],
       ['PC',`processing mean/max --/-- ms · gateway RTP interval ${fmt(value('HostRtp','mean'))} ms`],

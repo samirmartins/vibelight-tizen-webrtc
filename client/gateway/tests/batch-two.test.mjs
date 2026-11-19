@@ -120,6 +120,12 @@ test('the statistics view reports decoder capability as advisory state',()=>{
   view.show({live:{},groups:{Decoder:{status:{value:'unknown'}}}},
     {width:1920,height:1080,fps:60,codec:'h264',hdr:false,bitrateKbps:30000});
   assert.match(root.textContent,/Decoder: unknown/);
+  root.textContent='';
+  view.show({live:{},groups:{
+    HostRtp:{mean:{value:16.67,unit:'ms'}},
+    Composition:{worstWindowP95:{value:18},max:{value:25},latePercent:{value:2.5}}}},
+    {width:1920,height:1080,fps:60,codec:'h264',hdr:false,bitrateKbps:30000});
+  assert.match(root.textContent,/Smoothness: source 16.7 ms · browser p95\/max 18.0\/25.0 ms · late 2.5%/);
 });
 
 test('history deletion keeps selection/confirmation on failure and clears them only after confirmed persistence',()=>{

@@ -263,6 +263,7 @@ int main()
         DECODE_UNIT pframeUnit{};
         pframeUnit.frameNumber = 43;
         pframeUnit.frameType = FRAME_TYPE_PFRAME;
+        pframeUnit.receiveTimeUs = 11667;
         pframeUnit.rtpTimestamp = 124956;
         pframeUnit.fullLength = static_cast<int>(pframe.size());
         pframeUnit.bufferList = &pframeEntry;
@@ -271,6 +272,9 @@ int main()
         require(bridge.hasPendingIdrRequest(), "IDR request flag was not set");
         require(videoCallbacks->submitDecodeUnit(&pframeUnit) == DR_NEED_IDR,
                 "WebRTC keyframe request did not produce DR_NEED_IDR");
+        const auto firstPframeDiagnostics = bridge.lastVideoFrame();
+        require(firstPframeDiagnostics && firstPframeDiagnostics->arrivalIntervalUs == 10667,
+                "P-frame arrival interval was not measured");
         require(!bridge.hasPendingIdrRequest(), "IDR request flag was not consumed");
         require(videoCallbacks->submitDecodeUnit(&pframeUnit) == DR_OK,
                 "IDR request flag was consumed more than once");
