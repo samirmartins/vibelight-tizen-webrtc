@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {ReleaseUpdate,releaseForProduct,releaseIdentity} from '../src/release-update.mjs';
 
 const info={product:'vibelight-webrtc',applicationId:'VibeLightR.WebRTC',version:'0.1.0',variant:'Normal',
-  update:{repository:'samirmartins/vibelight-tizen-webrtc',tagPrefix:'v'}};
+  update:{repository:'samirmartins/vibelight-tizen-webrtc',tagPrefix:'v',candidateLabel:'SamirMartins'}};
 const root='https://github.com/'+info.update.repository;
 function release(version='0.2.0'){
   const tag='v'+version,asset=name=>({name,state:'uploaded',size:100,browser_download_url:root+'/releases/download/'+tag+'/'+name});
   return {draft:false,prerelease:false,tag_name:tag,html_url:root+'/releases/tag/'+tag,
-    assets:[asset('VibeLight-WebRTC-'+version+'-Normal.wgt'),asset('VibeLight-WebRTC-gateway.exe')]};
+    assets:[asset('VibeLight-WebRTC-SamirMartins-'+version+'.wgt'),asset('VibeLight-WebRTC-SamirMartins-'+version+'.exe')]};
 }
 function fixture({shown=true}={}){
   const requests=[],notices=[],store=new Map();let allowed=true,time=0;
@@ -27,14 +27,28 @@ test('only the WebRTC app identity and its own release route can enable a check'
   assert.equal(releaseIdentity(info).endpoint,'https://api.github.com/repos/samirmartins/vibelight-tizen-webrtc/releases/latest');
   for(const bad of [{}, {...info,product:'vibelight-wasm'}, {...info,applicationId:'Moonlight.TV'}, {...info,version:'5.5-os'},
     {...info,variant:'ForceGM'}, {...info,update:{repository:'samirmartins/vibelight-tizen',tagPrefix:'v'}},
-    {...info,update:{repository:'https://evil.test/x',tagPrefix:'v'}}])assert.equal(releaseIdentity(bad),null);
+    {...info,update:{repository:'https://evil.test/x',tagPrefix:'v'}},
+    // The asset label is part of the package identity: absent or unsafe labels disable the check.
+    {...info,update:{repository:info.update.repository,tagPrefix:'v'}},
+    ...['','../x','a/b','Sam irMartins','x'.repeat(33),7,null].map(candidateLabel=>({...info,update:{...info.update,candidateLabel}}))])
+    assert.equal(releaseIdentity(bad),null);
 });
 test('a newer stable release needs both the matching WebRTC WGT and the PC gateway',()=>{
   const next=releaseForProduct(release(),info);
   assert.equal(next.version,'0.2.0');assert.equal(next.url,root+'/releases/tag/v0.2.0');
+  const named=(r,wgt,exe)=>{
+    const rename=(asset,name)=>{asset.name=name;asset.browser_download_url=root+'/releases/download/'+r.tag_name+'/'+name;};
+    if(wgt)rename(r.assets[0],wgt);if(exe)rename(r.assets[1],exe);
+  };
   for(const mutate of [r=>r.draft=true,r=>r.prerelease=true,r=>r.assets.pop(),r=>r.assets.shift(),
-    r=>r.assets[0].name='VibeLight-v4.0.4.wgt',r=>r.assets[0].name='VibeLight-WebRTC-0.2.0-unsigned.wgt',
-    r=>r.assets[0].name='VibeLight-WebRTC-0.2.0-ForceGM.wgt',r=>r.assets[0].state='new',
+    r=>r.assets[0].name='VibeLight-v4.0.4.wgt',r=>r.assets[0].name='VibeLight-WebRTC-SamirMartins-0.2.0-unsigned.wgt',
+    r=>r.assets[0].name='VibeLight-WebRTC-SamirMartins-0.2.0-ForceGM.wgt',r=>r.assets[0].state='new',
+    // Other labels, other versions and the former neutral names are not this product's candidate files.
+    r=>named(r,'VibeLight-WebRTC-OtherPerson-0.2.0.wgt'),r=>named(r,null,'VibeLight-WebRTC-OtherPerson-0.2.0.exe'),
+    r=>named(r,'VibeLight-WebRTC-SamirMartins-0.1.9.wgt'),r=>named(r,null,'VibeLight-WebRTC-SamirMartins-0.1.9.exe'),
+    r=>named(r,'VibeLight-WebRTC-0.2.0-Normal.wgt'),r=>named(r,'VibeLight-WebRTC-0.2.0.wgt'),
+    r=>named(r,null,'VibeLight-WebRTC-gateway.exe'),r=>named(r,null,'VibeLight-WebRTC-gateway-0.2.0.exe'),
+    r=>named(r,null,'VibeLight-WebRTC-SamirMartins-0.2.0.zip'),r=>named(r,'VibeLight-WebRTC-SamirMartins-0.2.0.exe'),
     r=>r.assets[0].browser_download_url='https://evil.test/app.wgt',r=>r.html_url='https://github.com/other/repo/releases/tag/v0.2.0']){
     const data=release();mutate(data);assert.equal(releaseForProduct(data,info),null);
   }

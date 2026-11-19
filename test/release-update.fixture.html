@@ -10,7 +10,7 @@ function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
  const requests=[],repo='samirmartins/vibelight-tizen-webrtc',root='https://github.com/'+repo;let time=0;
  const NativeXHR=w.XMLHttpRequest;
  w.vibelightInfo={name:'VibeLight WebRTC',product:'vibelight-webrtc',applicationId:'VibeLightR.WebRTC',version:'0.1.0',variant:'Normal',
-   update:{repository:repo,tagPrefix:'v'}};
+   update:{repository:repo,tagPrefix:'v',candidateLabel:'SamirMartins'}};
  shell.updates.now=()=>time;
  class Request{
   constructor(){requests.push(this);}open(method,url,async){Object.assign(this,{method,url,async});}send(){}abort(){this.aborted=true;}
@@ -19,7 +19,7 @@ function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
  w.XMLHttpRequest=Request;
  const release=version=>{const tag='v'+version,asset=name=>({name,size:100,state:'uploaded',browser_download_url:root+'/releases/download/'+tag+'/'+name});
    return {draft:false,prerelease:false,tag_name:tag,html_url:root+'/releases/tag/'+tag,
-    assets:[asset('VibeLight-WebRTC-'+version+'-Normal.wgt'),asset('VibeLight-WebRTC-gateway.exe')]};};
+    assets:[asset('VibeLight-WebRTC-SamirMartins-'+version+'.wgt'),asset('VibeLight-WebRTC-SamirMartins-'+version+'.exe')]};};
  const entry={host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)};
  shell.trust.save(entry);const originalTrust=JSON.stringify(shell.trust.read());
  w.localStorage.setItem('vibelight.release-notice.v1','4.0.4');

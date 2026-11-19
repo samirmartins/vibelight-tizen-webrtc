@@ -43,6 +43,11 @@ class CandidateName(unittest.TestCase):
         output=package.output_path({'version':'0.2.3'},Path('/artifacts'))
         self.assertEqual(output,Path('/artifacts/VibeLight-WebRTC-SamirMartins-0.2.3.wgt'))
         self.assertNotIn('unsigned',output.name)
+    def test_app_info_carries_the_label_the_update_notice_uses_to_find_the_assets(self):
+        package=load('package_wgt','tools/package_wgt.py')
+        info=package.package_info(ROOT/'packaging/config.xml')
+        self.assertEqual(info['update']['candidateLabel'],self.names.candidate_label())
+        self.assertEqual(info['update']['candidateLabel'],'SamirMartins')
     def test_checksums_cover_the_candidate_exe_and_wgt_by_their_standard_names(self):
         notices=load('stage_notices','tools/windows/stage_notices.py')
         with tempfile.TemporaryDirectory() as folder:

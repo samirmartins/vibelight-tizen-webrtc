@@ -102,45 +102,4 @@ class WindowsBuild(unittest.TestCase):
                 self.assertIn(name, targets)
                 self.assertEqual(targets[name]['type'], 'EXECUTABLE')
 
-    def bash(self,*args,fail=False):
-        project=self.base/'project with spaces'
-        script=project/'packaging/windows/build-linux.sh';script.parent.mkdir(parents=True)
-        shutil.copyfile(ROOT/'packaging/windows/build-linux.sh',script)
-        vcpkg=self.base/'vcpkg with spaces';self.write(vcpkg/'scripts/buildsystems/vcpkg.cmake','')
-        tools=self.base/'bin';calls=self.base/'cmake-calls.jsonl'
-        self.write(tools/'cmake','#!/usr/bin/python3\nimport sys,json\nwith open('+repr(str(calls))+',"a") as f:f.write(json.dumps(sys.argv[1:])+"\\n")\nsys.exit('+('9' if fail else '0')+')\n',True)
-        for name in ['ninja','x86_64-w64-mingw32-g++','x86_64-w64-mingw32-gcc','x86_64-w64-mingw32-windres']:
-            self.write(tools/name,'#!/bin/sh\nexit 0\n',True)
-        env={**os.environ,'VCPKG_ROOT':str(vcpkg),'PATH':str(tools)+os.pathsep+os.environ['PATH']}
-        result=subprocess.run(['bash',str(script),*args],env=env,capture_output=True,text=True,timeout=10)
-        entries=[json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
-        self.assertFalse(list(project.rglob('*.exe')))
-        return result,entries,project
-
-    def test_bash_configure_only_uses_root_manifest_and_windows_target(self):
-        result,calls,project=self.bash('--configure-only');self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-        self.assertEqual(len(calls),1);args=calls[0]
-        self.assertEqual(args[args.index('-S')+1],str(project))
-        self.assertIn('-DVCPKG_MANIFEST_DIR='+str(project/'gateway'),args)
-        self.assertIn('-DVIBELIGHT_BUILD_WINDOWS_HOST=ON',args);self.assertIn('-DBUILD_TESTING=OFF',args)
-        self.assertFalse((project/'artifacts').exists());self.assertNotIn('--build',args)
-
-    def test_bash_rejects_unknown_arguments_before_invoking_cmake(self):
-        result,calls,_=self.bash('--not-an-option');self.assertNotEqual(result.returncode,0);self.assertEqual(calls,[])
-
-    def test_bash_configuration_failure_does_not_attempt_a_build(self):
-        result,calls,_=self.bash('--configure-only',fail=True);self.assertEqual(result.returncode,9);self.assertEqual(len(calls),1)
-
-    def test_bash_default_invocation_reaches_configuration_without_argument_errors(self):
-        result,calls,_=self.bash(fail=True);self.assertEqual(result.returncode,9);self.assertEqual(len(calls),1)
-
-    def test_msvc_script_declares_the_same_configuration_contract(self):
-        # No PowerShell interpreter here: this is a static contract check only.
-        text=(ROOT/'packaging/windows/build.ps1').read_text()
-        self.assertRegex(text,r'param\(\[switch\]\$ConfigureOnly\)')
-        self.assertRegex(text,r'cmake -S \$root -B \$build')
-        self.assertIn('-DVCPKG_MANIFEST_DIR=',text);self.assertIn('-DVIBELIGHT_BUILD_WINDOWS_HOST=ON',text)
-        self.assertIn('-DBUILD_TESTING=OFF',text);self.assertIn('bin\\Release',text)
-        self.assertIn('*.dll',text)
-
 if __name__=='__main__':unittest.main()

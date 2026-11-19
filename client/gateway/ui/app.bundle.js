@@ -9760,14 +9760,17 @@ Fingerprint: ${entry.fingerprint}`;
         return false;
       }
       function releaseIdentity(info) {
-        var _a, _b;
+        var _a, _b, _c;
         if ((info == null ? void 0 : info.product) !== "vibelight-webrtc" || info.applicationId !== "VibeLightR.WebRTC" || info.variant !== "Normal") return null;
         const installed = version(info.version), repository = (_a = info.update) == null ? void 0 : _a.repository, tagPrefix = (_b = info.update) == null ? void 0 : _b.tagPrefix;
+        const assetLabel = (_c = info.update) == null ? void 0 : _c.candidateLabel;
+        if (typeof assetLabel !== "string" || !/^[A-Za-z0-9]{1,32}$/.test(assetLabel)) return null;
         if (!installed || typeof repository !== "string" || !/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(repository) || repository.toLowerCase() === "samirmartins/vibelight-tizen" || tagPrefix !== "v") return null;
         return {
           installed,
           repository,
           tagPrefix,
+          assetLabel,
           endpoint: "https://api.github.com/repos/" + repository + "/releases/latest",
           root: "https://github.com/" + repository,
           key: "vibelight.webrtc.release-notice.v1." + repository.toLowerCase() + ".Normal"
@@ -9788,13 +9791,9 @@ Fingerprint: ${entry.fingerprint}`;
           const label = data.tag_name.slice(identity.tagPrefix.length), latest = version(label);
           if (!latest || !newer(latest, identity.installed) || !ownUrl(data.html_url, identity, "releases/tag/" + data.tag_name) || !Array.isArray(data.assets) || data.assets.length > 128) return null;
           const assets = data.assets.filter((asset) => (asset == null ? void 0 : asset.state) === "uploaded" && Number.isSafeInteger(asset.size) && asset.size > 0 && typeof asset.name === "string" && ownUrl(asset.browser_download_url, identity, "releases/download/" + data.tag_name + "/" + asset.name));
-          const tv = assets.some((asset) => ["VibeLight-WebRTC-" + label + ".wgt", "VibeLight-WebRTC-" + label + "-Normal.wgt"].includes(asset.name));
-          const pc = assets.some((asset) => [
-            "VibeLight-WebRTC-gateway.exe",
-            "VibeLight-WebRTC-gateway.zip",
-            "VibeLight-WebRTC-gateway-" + label + ".exe",
-            "VibeLight-WebRTC-gateway-" + label + ".zip"
-          ].includes(asset.name));
+          const stem = "VibeLight-WebRTC-" + identity.assetLabel + "-" + label;
+          const tv = assets.some((asset) => asset.name === stem + ".wgt");
+          const pc = assets.some((asset) => asset.name === stem + ".exe");
           return tv && pc ? { version: label, url: identity.root + "/releases/tag/" + data.tag_name } : null;
         } catch (_) {
           return null;

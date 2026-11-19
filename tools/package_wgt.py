@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from candidate_name import candidate_name
+from candidate_name import candidate_label, candidate_name
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = Path(os.environ.get('VIBELIGHT_WORKSPACE', ROOT.parent)).resolve()
@@ -81,7 +81,8 @@ def package_info(config):
         raise ValueError('Invalid WebRTC package/release identity')
     return {'name':'VibeLight WebRTC','product':channel['product'],'applicationId':channel['applicationId'],'packageId':PACKAGE_ID,
             'version':version,'build':build_commit(),'variant':'Normal',
-            'update':{'repository':channel['repository'],'tagPrefix':channel['tagPrefix']}}
+            'update':{'repository':channel['repository'],'tagPrefix':channel['tagPrefix'],
+                      'candidateLabel':candidate_label(ROOT/'packaging/release-channel.json')}}
 
 def prepare_stage(stage):
     shutil.copytree(UI, stage, dirs_exist_ok=True)

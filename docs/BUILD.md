@@ -20,9 +20,8 @@ workspace/
 Candidate files use `VibeLight-WebRTC-<label>-<version>.wgt` and `.exe`: the label is
 `candidateLabel` in `packaging/release-channel.json`, the version is the widget version in
 `packaging/config.xml`, and `python3 tools/candidate_name.py wgt|exe` prints the name. The
-packager and the Docker Windows build write these names; the vcpkg/MinGW and MSVC alternatives
-still write `VibeLight-WebRTC-gateway.exe`. GitHub release assets use the names in
-`packaging/RELEASES.md`, so rename candidates when publishing.
+packager and the Docker Windows build write these names, and the update notice looks for exactly
+these two asset names in a release (`packaging/RELEASES.md`), so candidates are published as they are.
 
 Local plans, private history and installation support do not belong in
 the source checkout. Neither the original WASM checkout nor the old prototype is
@@ -86,8 +85,7 @@ VIBELIGHT_ARTIFACT_DIR=/path/to/workspace/local-data/evidence/validation \
 bash packaging/windows/build-docker-local.sh
 ```
 
-For vcpkg/MinGW or MSVC, see [Windows alternatives](../packaging/windows/README.md).
-MSVC's dynamic triplet also requires its deployed DLLs beside the executable.
+See [Windows build details](../packaging/windows/README.md).
 
 ## Regression coverage
 

@@ -11,10 +11,10 @@ For a future stable release to be recognized:
 2. Validate the complete TV + Windows gateway combination.
 3. Only after explicit publication authorization, use `vX.Y.Z` with draft and
    prerelease both false in the configured repository.
-4. Rename the candidate files (`VibeLight-WebRTC-<label>-X.Y.Z.wgt` and `.exe`, see
-   `tools/candidate_name.py`) and upload `VibeLight-WebRTC-X.Y.Z-Normal.wgt` or `VibeLight-WebRTC-X.Y.Z.wgt`, plus
-   `VibeLight-WebRTC-gateway.exe` or `.zip`. Versioned gateway names ending in
-   `-X.Y.Z.exe` or `.zip` are also accepted.
+4. Upload the candidate files as they are named: `VibeLight-WebRTC-<label>-X.Y.Z.wgt`
+   and `VibeLight-WebRTC-<label>-X.Y.Z.exe` (`tools/candidate_name.py`; `<label>` is
+   `candidateLabel` in `packaging/release-channel.json`, also carried in the app info).
+   No other asset name, label, version or archive format is recognized.
 
 Both components must be uploaded, nonempty and have URLs from the same repository
 and tag. Unsigned staging WGTs, ForceGM, WASM, equal/older versions and prereleases

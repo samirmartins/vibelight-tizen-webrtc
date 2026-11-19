@@ -7,9 +7,12 @@ function newer(a,b){for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]>b[i];return f
 export function releaseIdentity(info){
   if(info?.product!=='vibelight-webrtc'||info.applicationId!=='VibeLightR.WebRTC'||info.variant!=='Normal')return null;
   const installed=version(info.version),repository=info.update?.repository,tagPrefix=info.update?.tagPrefix;
+  // The candidate label names this product's files: VibeLight-WebRTC-<label>-<version>.wgt and .exe.
+  const assetLabel=info.update?.candidateLabel;
+  if(typeof assetLabel!=='string'||!/^[A-Za-z0-9]{1,32}$/.test(assetLabel))return null;
   if(!installed||typeof repository!=='string'||! /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(repository)||
       repository.toLowerCase()==='samirmartins/vibelight-tizen'||tagPrefix!=='v')return null;
-  return {installed,repository,tagPrefix,endpoint:'https://api.github.com/repos/'+repository+'/releases/latest',
+  return {installed,repository,tagPrefix,assetLabel,endpoint:'https://api.github.com/repos/'+repository+'/releases/latest',
     root:'https://github.com/'+repository,key:'vibelight.webrtc.release-notice.v1.'+repository.toLowerCase()+'.Normal'};
 }
 function ownUrl(value,identity,suffix){
@@ -28,9 +31,9 @@ export function releaseForProduct(data,info){
       !Array.isArray(data.assets)||data.assets.length>128)return null;
     const assets=data.assets.filter(asset=>asset?.state==='uploaded'&&Number.isSafeInteger(asset.size)&&asset.size>0&&
       typeof asset.name==='string'&&ownUrl(asset.browser_download_url,identity,'releases/download/'+data.tag_name+'/'+asset.name));
-    const tv=assets.some(asset=>['VibeLight-WebRTC-'+label+'.wgt','VibeLight-WebRTC-'+label+'-Normal.wgt'].includes(asset.name));
-    const pc=assets.some(asset=>['VibeLight-WebRTC-gateway.exe','VibeLight-WebRTC-gateway.zip',
-      'VibeLight-WebRTC-gateway-'+label+'.exe','VibeLight-WebRTC-gateway-'+label+'.zip'].includes(asset.name));
+    const stem='VibeLight-WebRTC-'+identity.assetLabel+'-'+label;
+    const tv=assets.some(asset=>asset.name===stem+'.wgt');
+    const pc=assets.some(asset=>asset.name===stem+'.exe');
     return tv&&pc?{version:label,url:identity.root+'/releases/tag/'+data.tag_name}:null;
   }catch(_){return null;}
 }
