@@ -12,7 +12,7 @@ const config={
   sender:env.VIBELIGHT_BENCH_SENDER||path.join(workspace,'local-data/build/native-tests/bin/PlayoutBenchSender'),
   chrome:env.MOONLIGHT_TEST_CHROME||(fs.existsSync('/usr/bin/google-chrome')?'/usr/bin/google-chrome':'/usr/bin/chromium'),
   label:(env.VIBELIGHT_BENCH_LABEL||'baseline').replace(/[^A-Za-z0-9_.-]/g,'_'),
-  runs:Number(env.VIBELIGHT_BENCH_RUNS||3),warmup:Number(env.VIBELIGHT_BENCH_WARMUP||3),window:Number(env.VIBELIGHT_BENCH_WINDOW||10),
+  jitter:Number(env.VIBELIGHT_BENCH_JITTER_MS||0),runs:Number(env.VIBELIGHT_BENCH_RUNS||3),warmup:Number(env.VIBELIGHT_BENCH_WARMUP||3),window:Number(env.VIBELIGHT_BENCH_WINDOW||10),
 };
 const files={'/':['test/playout-bench.fixture.html','text/html'],
   '/client/gateway/src/webrtc-media.mjs':['client/gateway/src/webrtc-media.mjs','text/javascript'],
@@ -50,7 +50,7 @@ async function once(dir,clip){
   let result;
   try{
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
-    sender=cp.spawn(config.sender,['--video',clip.video,'--audio',clip.audio,'--seconds',String(config.warmup+config.window+2)],{stdio:['pipe','pipe','inherit']});
+    sender=cp.spawn(config.sender,['--video',clip.video,'--audio',clip.audio,'--seconds',String(config.warmup+config.window+2),'--jitter-ms',String(config.jitter)],{stdio:['pipe','pipe','inherit']});
     let pending='';
     sender.stdout.on('data',chunk=>{pending+=chunk;let index;while((index=pending.indexOf('\n'))>=0){
       const line=pending.slice(0,index);pending=pending.slice(index+1);
@@ -103,7 +103,7 @@ function aggregate(runs){
     }
     if(!report){
       const revision=cp.spawnSync('git',['-C',root,'rev-parse','--short','HEAD'],{encoding:'utf8'}).stdout.trim();
-      report={status:'PASS',label:config.label,sourceRevision:revision,warmupSeconds:config.warmup,windowSeconds:config.window,
+      report={status:'PASS',label:config.label,videoSendJitterMs:config.jitter,sourceRevision:revision,warmupSeconds:config.warmup,windowSeconds:config.window,
         userAgent:runs[0].userAgent,summary:aggregate(runs),sdp:runs[0].sdp,
         runs:runs.map(({userAgent,sdp,...rest})=>rest)};
     }

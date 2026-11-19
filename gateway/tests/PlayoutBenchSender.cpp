@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <mutex>
+#include <random>
 #include <string>
 #include <thread>
 
@@ -32,18 +33,22 @@ struct Options {
     std::string video;
     std::string audio;
     double seconds = 10;
-    std::string label = "bench";
+    // Stress: each video frame leaves up to this many ms late (seeded, frames stay ordered).
+    double jitterMs = 0;
 };
 
 Options parse(int argc, char** argv)
 {
     Options options;
-    for (int i = 1; i + 1 < argc; i += 2) {
+    for (int i = 1; i < argc; ++i) {
         const std::string key = argv[i];
+        if (i + 1 >= argc) throw std::runtime_error("Missing value for " + key);
         if (key == "--video") options.video = argv[i + 1];
         else if (key == "--audio") options.audio = argv[i + 1];
         else if (key == "--seconds") options.seconds = std::atof(argv[i + 1]);
+        else if (key == "--jitter-ms") options.jitterMs = std::atof(argv[i + 1]);
         else throw std::runtime_error("Unknown option: " + key);
+        ++i;
     }
     if (options.video.empty() || options.audio.empty() || options.seconds <= 0)
         throw std::runtime_error("Usage: PlayoutBenchSender --video f.h264 --audio f.opus --seconds N");
@@ -88,7 +93,8 @@ int main(int argc, char** argv)
                 const auto message = Json::parse(line, nullptr, false);
                 if (message.is_discarded()) continue;
                 if (message["type"] == "answer") {
-                    peer->setRemoteDescription(rtc::Description(message["sdp"].get<std::string>(), "answer"));
+                    const auto answer = message["sdp"].get<std::string>();
+                    peer->setRemoteDescription(rtc::Description(answer, "answer"));
                 } else if (message["type"] == "candidate") {
                     peer->addRemoteCandidate(rtc::Candidate(
                         message["candidate"].get<std::string>(), message["mid"].get<std::string>()));
@@ -114,12 +120,21 @@ int main(int argc, char** argv)
         const auto videoBase = tracks.videoRtp->startTimestamp;
         const auto audioBase = tracks.audioRtp->startTimestamp;
         std::chrono::duration<double> audioElapsed{0};
+        std::mt19937 random(12345);
+        std::uniform_real_distribution<double> late(0.0, options.jitterMs);
+        auto lastVideoSend = start;
         for (;;) {
             const std::chrono::duration<double> videoTime(videoCount / 60.0);
             const bool sendVideo = videoTime <= audioElapsed;
             const auto due = sendVideo ? videoTime : audioElapsed;
             if (due >= total) break;
-            std::this_thread::sleep_until(start + std::chrono::duration_cast<Clock::duration>(due));
+            auto sendAt = start + std::chrono::duration_cast<Clock::duration>(due);
+            if (sendVideo && options.jitterMs > 0) {
+                sendAt = std::max(lastVideoSend, sendAt + std::chrono::duration_cast<Clock::duration>(
+                    std::chrono::duration<double, std::milli>(late(random))));
+                lastVideoSend = sendAt;
+            }
+            std::this_thread::sleep_until(sendAt);
             if (sendVideo) {
                 const auto& unit = units[videoCount % units.size()];
                 const auto* begin = reinterpret_cast<const std::byte*>(unit.data());

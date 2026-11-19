@@ -2357,8 +2357,8 @@
     },
     {
       "destination": "gateway/tests/PlayoutBenchSender.cpp",
-      "note": "Loopback bench sender: production tracks and WebRtcMediaSender with paced H.264/Opus for the browser playout bench; not a CTest case.",
-      "sha256": "9c427ca9e8dc5b3332522f1bc553232d2710f101eeba127d1be46aba07ed252f"
+      "note": "Loopback bench sender: production tracks and WebRtcMediaSender with paced H.264/Opus and optional seeded video send jitter; not a CTest case.",
+      "sha256": "db137b8c28a894326b0dac4c54e2518e9be6f413e6108cf2e2bcaf34e1df7434"
     },
     {
       "destination": "gateway/tests/WebRtcMediaTracksTest.cpp",
