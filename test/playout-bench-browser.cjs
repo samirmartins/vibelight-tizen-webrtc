@@ -13,6 +13,8 @@ const config={
   chrome:env.MOONLIGHT_TEST_CHROME||(fs.existsSync('/usr/bin/google-chrome')?'/usr/bin/google-chrome':'/usr/bin/chromium'),
   label:(env.VIBELIGHT_BENCH_LABEL||'baseline').replace(/[^A-Za-z0-9_.-]/g,'_'),
   videoKbps:Number(env.VIBELIGHT_BENCH_VIDEO_KBPS||12000),splitThreads:!!env.VIBELIGHT_BENCH_SPLIT_THREADS,
+  // Temporal noise makes frames incompressible, so keyframes approach the VBV size like busy game content.
+  noise:Number(env.VIBELIGHT_BENCH_NOISE||0),
   jitter:Number(env.VIBELIGHT_BENCH_JITTER_MS||0),
   // Optional bottleneck link shared by audio and video (bench model, not a real network).
   linkMbps:Number(env.VIBELIGHT_BENCH_LINK_MBPS||0),linkLoss:Number(env.VIBELIGHT_BENCH_LINK_LOSS_PCT||0),linkQueueMs:Number(env.VIBELIGHT_BENCH_LINK_QUEUE_MS||0),
@@ -25,11 +27,19 @@ const files={'/':['test/playout-bench.fixture.html','text/html'],
 function fixtures(dir){
   const video=path.join(dir,'clip.h264'),audio=path.join(dir,'clip.opus');
   const run=args=>cp.execFileSync('ffmpeg',['-y','-v','error',...args],{stdio:'ignore'});
-  run(['-f','lavfi','-i','testsrc2=size=1280x720:rate=60','-frames:v','120','-c:v','libx264','-profile:v','high','-preset','veryfast',
+  run(['-f','lavfi','-i','testsrc2=size=1280x720:rate=60',...(config.noise>0?['-vf',`noise=alls=${config.noise}:allf=t+u`]:[]),'-frames:v','120','-c:v','libx264','-profile:v','high','-preset','veryfast',
     '-bf','0','-g','120','-keyint_min','120','-sc_threshold','0','-b:v',`${config.videoKbps}k`,'-maxrate',`${config.videoKbps}k`,'-bufsize',`${Math.round(config.videoKbps/12)}k`,
     '-x264-params','aud=1:repeat-headers=1','-pix_fmt','yuv420p','-f','h264',video]);
   run(['-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','3','-ac','2','-c:a','libopus','-b:a','128k','-frame_duration','10','-f','ogg',audio]);
-  return {video,audio};
+  return {video,audio,source:clipStatistics(video)};
+}
+// Encoded size of the bench clip as ffprobe reports it, so a burst result states how big the keyframe really was.
+function clipStatistics(video){
+  const rows=cp.execFileSync('ffprobe',['-v','error','-show_entries','packet=size,flags','-of','csv=p=0',video],{encoding:'utf8'})
+    .split('\n').filter(Boolean).map(line=>line.split(','));
+  const sizes=rows.map(row=>Number(row[0])),keyframes=rows.filter(row=>row[1].includes('K')).map(row=>Number(row[0]));
+  return {frames:sizes.length,keyframeBytes:Math.max(0,...keyframes),largestFrameBytes:Math.max(...sizes),
+    meanFrameBytes:Math.round(sizes.reduce((a,b)=>a+b,0)/sizes.length)};
 }
 async function once(dir,clip){
   const profile=fs.mkdtempSync(path.join(dir,'chrome-'));
@@ -120,7 +130,7 @@ function aggregate(runs){
     }
     if(!report){
       const revision=cp.spawnSync('git',['-C',root,'rev-parse','--short','HEAD'],{encoding:'utf8'}).stdout.trim();
-      report={status:'PASS',label:config.label,videoSendJitterMs:config.jitter,sourceVideoKbps:config.videoKbps,link:config.linkMbps>0?{mbps:config.linkMbps,lossPercent:config.linkLoss,queueLimitMs:config.linkQueueMs}:null,sourceRevision:revision,warmupSeconds:config.warmup,windowSeconds:config.window,
+      report={status:'PASS',label:config.label,videoSendJitterMs:config.jitter,clip:clip.source,sourceVideoKbps:config.videoKbps,link:config.linkMbps>0?{mbps:config.linkMbps,lossPercent:config.linkLoss,queueLimitMs:config.linkQueueMs}:null,sourceRevision:revision,warmupSeconds:config.warmup,windowSeconds:config.window,
         userAgent:runs[0].userAgent,summary:aggregate(runs),sdp:runs[0].sdp,
         runs:runs.map(({userAgent,sdp,...rest})=>rest)};
     }
