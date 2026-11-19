@@ -17,7 +17,8 @@ public:
     using rtc::RtpPacketizer::RtpPacketizer;
 private:
     std::vector<rtc::binary> fragment(rtc::binary data) override {
-        return av1RtpPayloads({reinterpret_cast<const std::uint8_t*>(data.data()), data.size()});
+        return av1RtpPayloads({reinterpret_cast<const std::uint8_t*>(data.data()), data.size()},
+                              WebRtcVideoMaxFragmentBytes);
     }
 };
 }
@@ -111,10 +112,10 @@ std::shared_ptr<rtc::RtpPacketizer> makeVideoRtpPacketizer(
     switch (codec) {
     case VideoCodec::H264:
         return std::make_shared<rtc::H264RtpPacketizer>(
-            rtc::NalUnit::Separator::StartSequence, rtpConfiguration);
+            rtc::NalUnit::Separator::StartSequence, rtpConfiguration, WebRtcVideoMaxFragmentBytes);
     case VideoCodec::HEVC:
         return std::make_shared<rtc::H265RtpPacketizer>(
-            rtc::NalUnit::Separator::StartSequence, rtpConfiguration);
+            rtc::NalUnit::Separator::StartSequence, rtpConfiguration, WebRtcVideoMaxFragmentBytes);
     case VideoCodec::AV1:
         return std::make_shared<BoundedAv1Packetizer>(rtpConfiguration);
     }

@@ -1664,12 +1664,12 @@
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.h",
-      "sha256": "f48116cd6e41675b6348c332591c8d12852602bfa361daf0800a64c4d5e21922",
+      "sha256": "9c7bdad92e862857a527e573c56e4bc6305b5645ddd01260aea50f5ca5c3c153",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Declare the shared gateway track factory, RTP constants and negotiated playout-delay helper."
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.cpp",
-      "sha256": "3b16dfea54a226c5df20d92014b4ef1847e08b2add3c1c70b6bbe9d0efbd4249",
+      "sha256": "f7cd8c8dbf0a3fd2611be23eaef3e2d2f620dc94ab7a8cdfcc47707d070572c3",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Return owned AV1 fragments directly, preserving RTP framing. Build the production tracks in one place, offer and apply the playout-delay extension."
     },
     {
@@ -1690,7 +1690,7 @@
     {
       "destination": "gateway/tests/WebRtcMediaSenderTest.cpp",
       "reason": "Check actual RTP output and allocations for full AV1 fragments; verify the negotiated playout-delay extension bytes.",
-      "sha256": "db7c5171602c1bf132da0234ad8a6a105fb81ae4bb7b6c0a9841ecefe24d2bd5"
+      "sha256": "eef5c4efbb7b47e4a349fc83a7ff4aa0d7ec4a285f9d7dd6667dd9f314d8f402"
     },
     {
       "destination": "gateway/src/media/Av1Payload.cpp",

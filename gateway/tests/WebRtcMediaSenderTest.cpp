@@ -19,7 +19,7 @@ thread_local std::size_t fragmentAllocations = 0;
 }
 void* operator new(std::size_t size)
 {
-    if (countFragments && size == 1200) ++fragmentAllocations;
+    if (countFragments && size == gateway::WebRtcVideoMaxFragmentBytes) ++fragmentAllocations;
     if (auto* result = std::malloc(size == 0 ? 1 : size)) return result;
     throw std::bad_alloc();
 }
@@ -123,6 +123,27 @@ int main()
                     && outOfRange->playoutDelayId == 0,
                 "An id outside the one-byte header range was applied");
 
+        // Wired LAN: video RTP payloads use the full Ethernet MTU, not the IPv6 minimum.
+        // A 14000-byte NAL unit takes eleven fragments at 1400 and twelve at libdatachannel's 1220.
+        static_assert(gateway::WebRtcVideoMaxFragmentBytes == 1400);
+        for (const auto codec : {gateway::VideoCodec::H264, gateway::VideoCodec::HEVC}) {
+            auto configuration = std::make_shared<rtc::RtpPacketizationConfig>(47, "test", 96, 90000);
+            auto packetizer = gateway::makeVideoRtpPacketizer(codec, configuration);
+            rtc::binary nal(14000, std::byte{0x5a});
+            const std::byte start[]{std::byte{0}, std::byte{0}, std::byte{0}, std::byte{1}};
+            std::copy(std::begin(start), std::end(start), nal.begin());
+            nal[4] = codec == gateway::VideoCodec::H264 ? std::byte{0x65} : std::byte{0x02};
+            nal[5] = std::byte{0x01};
+            rtc::message_vector nalPackets{rtc::make_message(
+                std::move(nal), std::make_shared<rtc::FrameInfo>(std::uint32_t{9000}))};
+            packetizer->outgoing(nalPackets, [](rtc::message_ptr) {});
+            require(nalPackets.size() == 11, "A 14000-byte NAL unit did not use eleven 1400-byte fragments, got "
+                        + std::to_string(nalPackets.size()));
+            for (const auto& packet : nalPackets)
+                require(packet->size() <= 12 + gateway::WebRtcVideoMaxFragmentBytes,
+                        "A video RTP packet exceeded the fragment limit");
+        }
+
         rtc::Description::Video h264Description(
             "video", rtc::Description::Direction::SendOnly);
         h264Description.addH264Codec(96);
@@ -142,11 +163,11 @@ int main()
             require(bytes[4]==0&&bytes[5]==0&&bytes[6]==0x23&&bytes[7]==0x28,"AV1 RTP timestamp changed");
         }
         require(std::uint8_t((*packets[0])[12])==0x08,"AV1 aggregation header wrong");
-        // 3591 OBU bytes produce three 1200-byte payloads, including RTP AV1 framing.
-        rtc::binary large(3593, std::byte{0x37});
+        // 4191 OBU bytes produce three full payloads, including RTP AV1 framing.
+        rtc::binary large(4193, std::byte{0x37});
         large[0] = std::byte{0x32};
-        large[1] = std::byte{0x86};
-        large[2] = std::byte{0x1c};
+        large[1] = std::byte{0xde};
+        large[2] = std::byte{0x20};
         rtc::message_vector fragments{
             rtc::make_message(std::move(large), std::make_shared<rtc::FrameInfo>(std::uint32_t{9060}))};
         countFragments = true;
@@ -154,15 +175,15 @@ int main()
         countFragments = false;
         require(fragments.size() == 3, "Expected three full AV1 RTP payloads");
         require(fragmentAllocations == fragments.size(),
-                "Expected one 1200-byte allocation per fragment, got " + std::to_string(fragmentAllocations));
+                "Expected one full-size allocation per fragment, got " + std::to_string(fragmentAllocations));
         for (std::size_t i = 0; i < fragments.size(); ++i) {
             const auto& packet = *fragments[i];
-            require(packet.size() == 1212, "RTP payload size changed");
+            require(packet.size() == 12 + gateway::WebRtcVideoMaxFragmentBytes, "RTP payload size changed");
             require((std::to_integer<unsigned>(packet[1]) & 128) == (i == 2 ? 128 : 0),
                     "Only final fragment must be marked");
             constexpr std::byte headers[]{std::byte{0x40}, std::byte{0xc0}, std::byte{0x80}};
-            require(packet[12] == headers[i] && packet[13] == std::byte{0xad}
-                        && packet[14] == std::byte{0x09}, "AV1 fragment header or length changed");
+            require(packet[12] == headers[i] && packet[13] == std::byte{0xf5}
+                        && packet[14] == std::byte{0x0a}, "AV1 fragment header or length changed");
             require(packet[15] == (i == 0 ? std::byte{0x30} : std::byte{0x37})
                         && std::all_of(packet.begin() + 16, packet.end(),
                                        [](std::byte value) { return value == std::byte{0x37}; }),

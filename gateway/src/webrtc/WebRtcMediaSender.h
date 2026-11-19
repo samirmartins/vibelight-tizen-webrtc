@@ -3,6 +3,7 @@
 #include "media/MediaSender.h"
 #include "session/StreamSettings.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -29,6 +30,11 @@ inline constexpr std::uint8_t WebRtcAudioPayloadType = 111;
 inline constexpr std::uint32_t WebRtcVideoSsrc = 42;
 inline constexpr std::uint32_t WebRtcAudioSsrc = 43;
 inline constexpr std::uint32_t WebRtcVideoRtpClockRate = 90000;
+// Largest video RTP payload fragment for a wired Ethernet LAN. With the 12-byte header,
+// up to 16 bytes of header extensions, a 16-byte SRTP tag, UDP and IPv6 this is
+// at most 1492 bytes on the wire, inside 1500. libdatachannel's default (1220)
+// targets the IPv6 minimum MTU and spends about 13% more packets per frame.
+inline constexpr std::size_t WebRtcVideoMaxFragmentBytes = 1400;
 inline constexpr std::string_view WebRtcRtpCname = "moonlight-webrtc";
 // Distinct stream ids put audio and video in separate receiver sync groups: the
 // A/V synchronizer must not delay video to the audio jitter buffer (the reference
