@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DiagnosticsStore,DiagnosticsSession} from '../src/diagnostics-store.mjs';
 import {GameDiagnostics} from '../ui/statistics-view.mjs';
-import {StatisticsHistory} from '../ui/statistics-history.mjs';
 import {StreamOverlay} from '../src/stream-overlay.mjs';
 import {StreamMenu} from '../ui/stream-menu.mjs';
 
@@ -106,17 +105,6 @@ test('statistics label distinguishes OFF, visible and hidden-recording without a
   f.game.beforeRecovery();f.game.afterRecovery();assert.equal(f.menu.statsLabel(),'Statistics: hidden · recording');assert.equal(f.timers.size,0);
   assert.equal(f.game.finish().saved,true);assert.equal(f.menu.statsLabel(),'Statistics: Off');assert.equal(f.stops,1);
   f.game.bind({appId:'8',title:'Next',settings:{fps:60}});assert.equal(f.menu.statsLabel(),'Statistics: Off');assert.equal(f.starts,1);assert.equal(f.timers.size,0);f.game.finish();
-});
-
-test('history deletion keeps selection/confirmation on failure and clears them only after confirmed persistence',()=>{
-  const data=memory(),store=new DiagnosticsStore(data);store.add(record(1));
-  const history=new StatisticsHistory({document:{},storage:data,store});let renders=0;history.render=()=>{renders++;};
-  history.selected=[record(1).id];history.pendingDelete=record(1).id;
-  const save=data.setItem;data.setItem=()=>{throw Error('quota');};
-  assert.equal(history.confirmDelete(),false);assert.equal(history.pendingDelete,record(1).id);assert.deepEqual(history.selected,[record(1).id]);
-  assert.equal(history.deleteError,true);assert.equal(renders,1);assert.equal(store.list().length,1);
-  data.setItem=save;assert.equal(history.confirmDelete(),true);assert.equal(history.pendingDelete,null);assert.deepEqual(history.selected,[]);
-  assert.equal(history.deleteError,false);assert.equal(new DiagnosticsStore(data).list().length,0);
 });
 
 test('saving without an explicit candidate remains compatible and cannot flush a stale snapshot over new records',()=>{

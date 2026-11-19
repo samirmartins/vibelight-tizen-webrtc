@@ -1,6 +1,8 @@
 // Opt-in Statistics panel and session controller. Nothing is sampled until the
 // overlay action calls toggle(); hiding the panel keeps recording.
-import {DiagnosticsSession,DiagnosticsStore} from '../src/diagnostics-store.mjs';
+import {DiagnosticsSession} from '../src/diagnostics-store.mjs';
+import {WasmHistoryStore} from '../src/diagnostic-history-store.mjs';
+import {liveSummary} from '../src/diagnostic-report.mjs';
 import {WebRtcDiagnosticsSampler} from '../src/diagnostics-sampler.mjs';
 
 export class StatisticsView {
@@ -25,26 +27,8 @@ export class StatisticsView {
   render(snapshot){
     const root=this.el();if(!root)return;
     const tr=text=>this.scope.MenuI18n?.text?.(text)??text;
-    const fmt=(value,decimals=1)=>Number.isFinite(value)?value.toFixed(decimals):'--';
-    const {width,height,fps,codec,hdr,bitrateKbps}=this.settings??{};
-    const codecs={h264:'H.264',hevc:'HEVC',av1:'AV1'};
-    const config=codecs[codec]?`${width}×${height} @ ${fps} · ${codecs[codec]}${hdr?' HDR':''}`:'--';
-    const live=snapshot?.live??{};
-    const groups=snapshot?.groups;
-    const value=(group,key)=>groups?.[group]?.[key]?.value;
-    const rows=[
-      ['Transmission',`${config} · ${fmt(bitrateKbps/1000)}/${fmt(live.bitrateMbps)} Mbps cfg/rx`],
-      ['FPS',`Rx/Decode/Browser ${[live.receivedFps,live.decodedFps,live.presentedFps].map(n=>fmt(n)).join('/')}`],
-      ['Smoothness',`Browser worst p95/max ${fmt(value('Composition','worstWindowP95'))}/${fmt(value('Composition','max'))} ms`],
-      ['Network',`RTT ${fmt(live.rttMs)} ms · video packet loss ${fmt(live.lossPercent,2)}%`],
-      ['Frames',`browser drops ${fmt(value('Video','droppedFrames'),0)} · encoded mean ${fmt(value('EncodedFrames','mean'))} KiB`],
-      ['PC',`processing mean/max --/-- ms · gateway RTP interval ${fmt(value('HostRtp','mean'))} ms`],
-      ['TV work',`decode ${fmt(live.decodeMs,2)} ms · video buffer ${fmt(live.videoBufferMs)} ms`],
-      ['Audio',`buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent,2)}%`],
-      ['Events',`freezes ${fmt(value('Video','freezes'),0)} · missed compositor callbacks ${fmt(value('Composition','missedCallbacks'),0)}`],
-    ];
-    const text=rows.map(([label,detail])=>tr(label)+': '+tr(detail)).join('\n')+
-      '\n'+tr('Only on this TV · Settings → Last diagnosis');
+        // The nine reference rows (wasm/platform/diagnostics.js); a value without a WebRTC source reads "--".
+    const text=liveSummary(snapshot,this.settings).map(([label,detail])=>tr(label)+': '+tr(detail)).join('\n');
     if(root.textContent!==text)root.textContent=text;
   }
   destroy(){this.hide();this.el()?.remove();}
@@ -52,11 +36,24 @@ export class StatisticsView {
 
 export class GameDiagnostics {
   constructor({document=globalThis.document,storage=globalThis.localStorage,clock=globalThis,scope=globalThis,
-    overlay=null,view=null,samplerFactory=null}={}){
+    overlay=null,view=null,samplerFactory=null,notify=null}={}){
     Object.assign(this,{document,storage,clock,scope,overlay,view,samplerFactory});
+    this.notifyUser=notify??(message=>this.toast(message));
     this.view=view??new StatisticsView({document,scope});
-    this.store=new DiagnosticsStore(storage);
+    this.store=new WasmHistoryStore({storage,tv:this.tvModel(),tizen:this.tizenVersion()});
     this.session=null;this.sampler=null;this.startedAt=0;
+  }
+  capability(name){
+    try{const value=this.scope.tizen?.systeminfo?.getCapability?.(name);return typeof value==='string'&&value?value:null;}catch(_){return null;}
+  }
+  tvModel(){return this.scope.vibelightInfo?.model??this.capability('http://tizen.org/system/model_name')??'TV';}
+  tizenVersion(){return this.capability('http://tizen.org/feature/platform.version')??String(this.scope.platformVer??'');}
+  // The reference shows these two as toasts (snackbar), translated like every menu text.
+  toast(message){
+    try{
+      const bar=this.document.querySelector?.('#snackbar');
+      bar?.MaterialSnackbar?.showSnackbar({message:this.scope.MenuI18n?.text?.(message)??message,timeout:5000});
+    }catch(_){/* A missing toast container never affects recording. */}
   }
   bind({title,appId,settings,getStats,getPeer,video}){
     this.finish();
@@ -92,7 +89,7 @@ export class GameDiagnostics {
   toggle(){
     if(!this.session)return false;
     if(this.isVisible()){this.view.hide();return true;}
-    this.session.activate();
+    if(this.session.activate())this.notifyUser('Statistics stay on this TV. Nothing is sent. History: Settings → Diagnosis.');
     this.view.show(this.sampler.snapshot(),this.session.context.settings);
     return true;
   }
@@ -104,6 +101,7 @@ export class GameDiagnostics {
     this.sampler.onSample=null;
     session.context.durationMs=Math.max(0,(this.clock.now?.()??Date.now())-this.startedAt);
     const result=session.finish();
+    if(result)this.notifyUser(result.saved?'Saved on this TV. Settings → Diagnosis → History.':'Could not save diagnosis. Previous history was preserved.');
     if(this.overlay&&this.overlay.diagnostics===this)this.overlay.diagnostics=null;
     return result;
   }

@@ -89,10 +89,10 @@ function check(name,value){checks.push({name,value});}
     shell.game.overlay.select(2);shell.game.overlay.accept();await wait(30);
     assert(shell.game.diagnostics.isVisible()===true,'Statistics panel shows');
     const panel=byId('performance-stats');
-    assert(panel&&panel.textContent.includes('FPS: Rx/Decode/Browser --/60.0/--'),'localized rows render source-backed values');
+    assert(panel&&panel.textContent.includes('FPS: PC/Rx/Player/Browser --/--/60.0/--'),'localized rows render source-backed values');
     assert(panel.textContent.split('\n').map(row=>row.split(':')[0]).slice(0,9).join('|')===
       'Transmission|FPS|Smoothness|Network|Frames|PC|TV work|Audio|Events','reference row order');
-    assert(panel.textContent.includes('Last diagnosis')&&panel.textContent.includes('Only on this TV'),'history and privacy hint');
+    assert(panel.textContent.split('\n').length===9&&!panel.textContent.includes('Last diagnosis'),'exactly the nine reference rows, no extra line');
     const style=w.getComputedStyle(panel);
     assert(style.top==='10px'&&style.left==='10px'&&style.backgroundColor==='rgba(0, 0, 0, 0.5)'&&
       style.pointerEvents==='none','reference panel appearance');
@@ -143,11 +143,12 @@ function check(name,value){checks.push({name,value});}
     shell.library.setFilter('all');
     assert(byId('connection-warnings').style.display==='none','leaving the stream clears the banner');
     assert(samplerStops===1,'sampler stops exactly once at session end');
-    const records=JSON.parse(w.localStorage.getItem('vibelight.webrtc.diagnostics.v1')).records;
-    assert(records.length===1&&records[0].groups.Video.decodedFps.value===60,'activated session stored one summary');
-    assert(records[0].context.title==='Alpha'&&records[0].context.durationMs>=0,'summary keeps context');
+    const records=JSON.parse(w.localStorage.getItem('vibelight.diagnosticHistory.v2')).records;
+    assert(records.length===1&&records[0].version===2&&records[0].metrics.fpsSubmitted===60,'activated session stored one WASM history record');
+    assert(records[0].game==='Alpha'&&records[0].durationMs>=0,'record keeps the game and duration');
+    assert(w.localStorage.getItem('vibelight.webrtc.diagnostics.v1')===null,'the former format is not written');
     shell.diagnosticsHistory.openLast();
-    assert(shell.diagnosticsHistory.selected[0]===records[0].id,'Last diagnosis refreshes the store created before playing');
+    assert(byId('diagnosisTitle').textContent==='Last diagnosis'&&byId('diagnosisConfig').textContent.includes('Alpha'),'Last diagnosis shows the stored session');
     shell.diagnosticsHistory.close();
     check('lifecycle','streaming/disconnect/refresh');
 

@@ -2559,47 +2559,114 @@
       __exports.collectArtwork = collectArtwork;
     });
     __defs.set("client/gateway/ui/statistics-history.mjs", function(__exports, __require2) {
-      const { DiagnosticsStore } = __require2("client/gateway/src/diagnostics-store.mjs");
-      const numberText = (value) => typeof value === "number" ? String(Math.round(value * 100) / 100) : String(value);
+      const { DiagnosticHistory } = __require2("client/gateway/src/diagnostic-history.mjs");
+      const { migrateWebRtcRecords } = __require2("client/gateway/src/diagnostic-history-store.mjs");
       class StatisticsHistory {
-        constructor({ document: document2 = globalThis.document, scope = globalThis, storage = globalThis.localStorage, store = null } = {}) {
-          Object.assign(this, { document: document2, scope, storage, store });
-          this.selected = [];
-          this.pendingDelete = null;
-          this.deleteError = false;
+        constructor({ document: document2 = globalThis.document, scope = globalThis, storage = globalThis.localStorage } = {}) {
+          Object.assign(this, { document: document2, scope, storage });
+          this.records = [];
+          this.chosen = DiagnosticHistory.selection();
+          this.mode = "history";
+          this.current = null;
+          this.page = 0;
+          this.returnId = "";
+          this.historyFocus = "";
+          this.fromHistory = false;
+          this.origin = "diagnosticsReportBtn";
           this.active = false;
           this.listeners = [];
         }
         el(id) {
           return this.document.getElementById(id);
         }
+        tr(text) {
+          var _a, _b, _c;
+          return (_c = (_b = (_a = this.scope.MenuI18n) == null ? void 0 : _a.text) == null ? void 0 : _b.call(_a, text)) != null ? _c : text;
+        }
         bind(target, type, handler) {
           if (!(target == null ? void 0 : target.addEventListener)) return;
           target.addEventListener(type, handler);
           this.listeners.push(() => target.removeEventListener(type, handler));
         }
-        storeRef() {
-          var _a;
-          return (_a = this.store) != null ? _a : this.store = new DiagnosticsStore(this.storage);
+        node(tag, text, className) {
+          const node = this.document.createElement(tag);
+          if (text !== void 0) node.textContent = text;
+          if (className) node.className = className;
+          return node;
+        }
+        fmt(value) {
+          return typeof value === "number" && Number.isFinite(value) ? value.toFixed(Math.abs(value) >= 100 ? 0 : 2) : this.tr("No data");
+        }
+        duration(ms) {
+          return (Math.max(0, ms) / 6e4).toFixed(1) + " min";
+        }
+        date(record) {
+          var _a, _b, _c;
+          if (record.legacy) return this.tr("Previous report");
+          const locale = (_c = (_b = (_a = this.scope.MenuI18n) == null ? void 0 : _a.locale) == null ? void 0 : _b.call(_a)) != null ? _c : "en";
+          try {
+            return new Date(record.createdAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+          } catch (_) {
+            return String(record.createdAt);
+          }
+        }
+        context(record) {
+          return [
+            this.date(record),
+            record.game || "",
+            record.config.stream || record.legacyConfig || "",
+            this.tr("Recorded") + ": " + this.duration(record.recordedMs) + " / " + this.duration(record.durationMs),
+            record.recordedMs < record.durationMs ? this.tr("Partial coverage") : this.tr("Full coverage")
+          ].filter(Boolean).join(" · ");
+        }
+        settings(record, keys, includeMissing) {
+          const labels = {
+            version: "Version",
+            build: "Build",
+            variant: "Variant",
+            bitrate: "Configured bitrate",
+            pacing: "Frame pacing",
+            hdr: "HDR",
+            gameMode: "Ultra-low video latency",
+            audio: "Audio",
+            audioLimitMs: "Audio jitter buffer"
+          };
+          return (keys || Object.keys(labels)).filter((k) => includeMissing || record.config[k] !== void 0 && record.config[k] !== null).map((k) => {
+            let value = record.config[k];
+            if (value === void 0 || value === null) value = this.tr("No data");
+            else if (typeof value === "boolean") value = this.tr(value ? "On" : "Off");
+            else if (k === "bitrate") value += " Mbps";
+            else if (k === "audioLimitMs") value += " ms";
+            else if (k === "build") value = String(value).slice(0, 12);
+            else if (k === "audio") value = this.tr({ Stereo: "Stereo", "51Surround": "5.1 Surround Sound", "71Surround": "7.1 Surround Sound" }[value] || value);
+            return this.tr(labels[k]) + ": " + value;
+          }).join(" · ");
+        }
+        button(id, label, handler, disabled) {
+          const button = this.node("button", this.tr(label), "mdl-button mdl-js-button mdl-button--raised diagnosis-button");
+          button.type = "button";
+          button.id = id;
+          button.disabled = !!disabled;
+          button.onclick = handler;
+          return button;
         }
         mount() {
           if (this.mounted) return this;
           this.mounted = true;
           this.bind(this.el("diagnosticsReportBtn"), "click", () => this.openLast());
           this.bind(this.el("diagnosticsHistoryBtn"), "click", () => this.openHistory());
-          this.bind(this.el("diagnosisClose"), "click", () => this.close());
           const dialog = this.el("diagnosisDialog");
           if (dialog) {
             dialog.addEventListener("cancel", (event) => {
               event.preventDefault();
-              this.close();
+              this.back();
             });
             dialog.addEventListener("keydown", (event) => {
               var _a, _b, _c;
               if (event.key === "Escape") {
                 event.preventDefault();
                 event.stopPropagation();
-                this.active ? this.close() : null;
+                this.back();
               } else if (event.key === "Enter") {
                 event.preventDefault();
                 event.stopPropagation();
@@ -2607,207 +2674,242 @@
               } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
                 event.stopPropagation();
-                const items = [...this.el("diagnosisDialog").querySelectorAll("button:not([disabled])")];
+                const items = [...dialog.querySelectorAll("button:not([disabled])")];
                 const index = items.indexOf(this.document.activeElement);
-                const next = (index + (event.key === "ArrowDown" ? 1 : items.length - 1) + items.length) % items.length;
-                (_c = items[next]) == null ? void 0 : _c.focus();
+                (_c = items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1) + items.length) % items.length]) == null ? void 0 : _c.focus();
               }
             });
           }
           return this;
         }
-        actions() {
-          let bar = this.el("diagnosisExtraActions");
-          if (bar) return bar;
-          bar = this.document.createElement("div");
-          bar.id = "diagnosisExtraActions";
-          bar.style.display = "inline-flex";
-          bar.style.gap = "8px";
-          const add = (id, text, handler) => {
-            const button = this.document.createElement("button");
-            button.type = "button";
-            button.id = id;
-            button.className = "mdl-button mdl-js-button mdl-button--raised";
-            button.textContent = text;
-            button.addEventListener("click", handler);
-            bar.appendChild(button);
-            return button;
-          };
-          add("diagnosisCompare", "Compare 2", () => this.render());
-          add("diagnosisClear", "Clear selection", () => {
-            this.selected = [];
-            this.pendingDelete = null;
-            this.deleteError = false;
-            this.render();
-          });
-          add("diagnosisDelete", "Delete…", () => {
-            if (this.selected.length === 1) {
-              this.pendingDelete = this.selected[0];
-              this.deleteError = false;
-              this.render();
-            }
-          });
-          add("diagnosisConfirmDelete", "Delete", () => this.confirmDelete());
-          add("diagnosisCancelDelete", "Cancel", () => {
-            this.pendingDelete = null;
-            this.deleteError = false;
-            this.render();
-          });
-          this.el("diagnosisActions").insertBefore(bar, this.el("diagnosisClose"));
-          return bar;
+        isOpen() {
+          return this.active;
         }
-        open(kind) {
-          this.actions();
-          this.active = true;
-          this.selected = [];
-          this.pendingDelete = null;
-          this.deleteError = false;
-          const records = this.storeRef().list();
-          if (kind === "last" && records[0]) this.selected = [records[0].id];
-          this.el("diagnosisDialogOverlay").style.display = "flex";
-          if (!this.el("diagnosisDialog").open) this.el("diagnosisDialog").showModal();
-          this.scope.isDialogOpen = true;
-          this.render(kind);
+        // Back (physical Back/Escape) does what the visible Back/Close button does.
+        back() {
+          if (!this.active) return false;
+          const button = this.el("diagnosisClose");
+          if (button) button.click();
+          else this.close();
           return true;
         }
-        openLast() {
-          return this.open("last");
-        }
-        openHistory() {
-          return this.open("history");
-        }
-        confirmDelete() {
-          if (!this.pendingDelete) return false;
-          let removed = false;
-          try {
-            removed = this.storeRef().remove(this.pendingDelete) === true;
-          } catch (_) {
+        open() {
+          const dialog = this.el("diagnosisDialog");
+          if (!dialog.open) {
+            this.el("diagnosisDialogOverlay").style.display = "flex";
+            dialog.showModal();
+            this.scope.isDialogOpen = true;
+            this.active = true;
           }
-          this.deleteError = !removed;
-          if (removed) {
-            this.selected = this.selected.filter((id) => id !== this.pendingDelete);
-            this.pendingDelete = null;
-          }
-          this.render();
-          return removed;
+          const buttons = [...dialog.querySelectorAll("button:not(:disabled)")];
+          const focus = this.returnId && this.el(this.returnId) || buttons[0];
+          this.returnId = "";
+          focus == null ? void 0 : focus.focus();
         }
         close() {
-          if (!this.active) return false;
+          this.chosen.clear();
           const dialog = this.el("diagnosisDialog");
           if (dialog == null ? void 0 : dialog.open) dialog.close();
           this.el("diagnosisDialogOverlay").style.display = "none";
           this.scope.isDialogOpen = false;
           this.active = false;
-          this.pendingDelete = null;
           return true;
         }
-        formatDate(record) {
-          try {
-            return new Date(record.savedAt).toLocaleString();
-          } catch (_) {
-            return String(record.savedAt);
+        clear(title) {
+          const dialog = this.el("diagnosisDialog");
+          dialog.setAttribute("data-view", this.mode);
+          for (const id of ["diagnosisConfig", "diagnosisDevice", "diagnosisRows", "diagnosisList"]) this.el(id).setAttribute("data-i18n-skip", "true");
+          this.el("diagnosisTitle").textContent = this.tr(title);
+          for (const id of ["diagnosisConfig", "diagnosisDevice", "diagnosisRows", "diagnosisFinding", "diagnosisPeak", "diagnosisFoot", "diagnosisActions", "diagnosisList"]) this.el(id).textContent = "";
+          this.el("diagnosisPrivacy").textContent = this.tr("Statistics stay on this TV. Nothing is sent. Last 10 session records.");
+        }
+        addRows(rows) {
+          for (const row of rows) {
+            const tr = this.node("tr");
+            tr.appendChild(this.node("th", this.tr(row[0])));
+            tr.appendChild(this.node("td", this.tr(row[1])));
+            this.el("diagnosisRows").appendChild(tr);
           }
         }
-        render(kind) {
+        backButton(handler) {
+          this.el("diagnosisActions").appendChild(this.button("diagnosisClose", handler ? "Back" : "Close", handler || (() => this.close())));
+        }
+        load() {
+          if (this.scope.isInGame || this.scope.isDialogOpen && !this.active) return false;
+          migrateWebRtcRecords(this.storage);
+          const result = DiagnosticHistory.create(this.storage).list();
+          if (!result.ok) {
+            this.toast("Could not read diagnosis history. Saved records were preserved.");
+            return false;
+          }
+          this.records = result.records;
+          this.chosen.clear();
+          this.historyFocus = "";
+          return true;
+        }
+        toast(message) {
           var _a, _b, _c, _d;
-          const store = this.storeRef(), records = store.list();
-          this.selected = this.selected.filter((id) => records.some((record) => record.id === id));
-          if (this.pendingDelete && !records.some((record) => record.id === this.pendingDelete)) this.pendingDelete = null;
-          this.el("diagnosisTitle").textContent = kind === "last" ? "Last diagnosis" : "Diagnosis history";
-          this.el("diagnosisPrivacy").textContent = "Statistics stay on this TV. Nothing is sent. Last 10 session records.";
-          this.el("diagnosisConfig").textContent = records.length ? `${records.length} of 10 records` : "No diagnostics recorded.";
-          const list = this.el("diagnosisList");
-          list.textContent = "";
-          const rowButtons = [];
-          records.forEach((record, index) => {
-            const button = this.document.createElement("button");
-            button.type = "button";
-            button.id = "diagnosis-record-" + index;
-            button.className = "mdl-button mdl-js-button" + (this.selected.includes(record.id) ? " selected" : "");
-            button.style.display = "block";
-            button.style.width = "100%";
-            button.style.textAlign = "left";
-            button.textContent = `${this.formatDate(record)} · ${record.context.title || "game"} · ${Math.round(record.context.recordedMs / 1e3)}s recorded`;
-            button.addEventListener("click", () => this.select(record.id));
-            list.appendChild(button);
-            rowButtons.push(button);
-          });
-          this.el("diagnosisDevice").textContent = "";
-          this.el("diagnosisRows").textContent = "";
-          this.el("diagnosisFinding").textContent = "";
-          this.el("diagnosisPeak").textContent = "";
-          const foot = this.deleteError ? "Could not delete diagnosis. Previous history was preserved." : store.readError ? "Could not read diagnosis history. Saved records were preserved." : "Statistics are stored only in this app.";
-          this.el("diagnosisFoot").textContent = (_c = (_b = (_a = this.scope.MenuI18n) == null ? void 0 : _a.text) == null ? void 0 : _b.call(_a, foot)) != null ? _c : foot;
-          const first = records.find((record) => record.id === this.selected[0]);
-          const second = records.find((record) => record.id === this.selected[1]);
-          if (first && second) this.renderCompare(store.compare(first.id, second.id));
-          else if (first) this.renderRecord(first);
-          this.el("diagnosisCompare").disabled = this.selected.length !== 2;
-          this.el("diagnosisDelete").disabled = this.selected.length !== 1;
-          this.el("diagnosisConfirmDelete").hidden = !this.pendingDelete;
-          this.el("diagnosisCancelDelete").hidden = !this.pendingDelete;
-          if (this.pendingDelete) this.el("diagnosisConfirmDelete").focus();
-          else ((_d = this.el("diagnosis-record-0")) != null ? _d : this.el("diagnosisClose")).focus();
-        }
-        select(id) {
-          if (this.pendingDelete) return false;
-          if (this.selected.includes(id)) this.selected = this.selected.filter((value) => value !== id);
-          else {
-            this.selected.push(id);
-            while (this.selected.length > 2) this.selected.shift();
+          try {
+            (_d = (_c = (_b = (_a = this.document).querySelector) == null ? void 0 : _b.call(_a, "#snackbar")) == null ? void 0 : _c.MaterialSnackbar) == null ? void 0 : _d.showSnackbar({ message: this.tr(message), timeout: 5e3 });
+          } catch (_) {
           }
-          this.render();
+        }
+        latest() {
+          if (!this.load()) return false;
+          this.origin = "diagnosticsReportBtn";
+          if (!this.records.length) {
+            this.history();
+            return true;
+          }
+          this.current = this.records[0];
+          this.fromHistory = false;
+          this.report(false);
           return true;
         }
-        renderRecord(record) {
-          var _a, _b;
-          const context = record.context;
-          this.el("diagnosisDevice").textContent = `${context.version} · ${context.build} · ${context.variant} · recorded ${Math.round(context.recordedMs / 1e3)}s of ${Math.round(context.durationMs / 1e3)}s`;
-          const rows = this.el("diagnosisRows");
-          for (const [group, fields] of Object.entries(record.groups)) {
-            for (const [name, entry] of Object.entries(fields)) {
-              const tr = this.document.createElement("tr");
-              const label = this.document.createElement("td");
-              label.textContent = `${group} · ${name}`;
-              label.style.overflowWrap = "anywhere";
-              label.style.wordBreak = "break-word";
-              const value = this.document.createElement("td");
-              value.textContent = (entry == null ? void 0 : entry.value) === null || (entry == null ? void 0 : entry.value) === void 0 ? "—" : `${numberText(entry.value)}${entry.unit ? " " + entry.unit : ""}`;
-              const coverage = this.document.createElement("td");
-              coverage.textContent = (_a = entry == null ? void 0 : entry.coverage) != null ? _a : "";
-              tr.append(label, value, coverage);
-              rows.appendChild(tr);
-            }
-          }
-          if ((_b = record.notes) == null ? void 0 : _b.length) this.el("diagnosisFinding").textContent = record.notes.join(" ");
+        openLast() {
+          return this.latest();
         }
-        renderCompare(comparison) {
-          if (!comparison) return;
-          this.el("diagnosisDevice").textContent = "A/B comparison";
-          const rows = this.el("diagnosisRows");
-          const header = this.document.createElement("tr");
-          for (const text of ["Field", "A", "B", "Result"]) {
-            const cell = this.document.createElement("th");
-            cell.textContent = text;
-            header.appendChild(cell);
-          }
-          rows.appendChild(header);
-          for (const field of comparison.fields) {
-            const tr = this.document.createElement("tr");
-            const label = this.document.createElement("td");
-            label.textContent = `${field.group} · ${field.field}`;
-            label.style.overflowWrap = "anywhere";
-            label.style.wordBreak = "break-word";
-            const a = this.document.createElement("td");
-            a.textContent = field.a == null ? "—" : numberText(field.a);
-            const b = this.document.createElement("td");
-            b.textContent = field.b == null ? "—" : numberText(field.b);
-            const result = this.document.createElement("td");
-            result.textContent = field.status === "delta" ? `${field.delta > 0 ? "+" : ""}${Math.round(field.delta * 100) / 100}${field.unit ? " " + field.unit : ""}` : field.status === "changed" ? field.changed ? "changed" : "same" : field.status;
-            tr.append(label, a, b, result);
-            rows.appendChild(tr);
-          }
-          if (comparison.context.length) this.el("diagnosisFinding").textContent = "Context differs: " + comparison.context.map((item) => item.field).join(", ");
+        openHistory() {
+          if (!this.load()) return false;
+          this.origin = "diagnosticsHistoryBtn";
+          this.history();
+          return true;
+        }
+        history() {
+          this.mode = "history";
+          this.clear("Diagnosis history");
+          this.returnId = this.historyFocus;
+          this.el("diagnosisConfig").textContent = this.tr("Choose any two records to compare. OK selects or deselects.");
+          if (!this.records.length) this.el("diagnosisFinding").textContent = this.tr("No saved diagnosis. Enable statistics in the game menu first.");
+          const ids = this.chosen.ids();
+          this.records.forEach((record, i) => {
+            const index = ids.indexOf(record.id);
+            const button = this.button("diagnosis-record-" + i, "", () => {
+              if (!this.chosen.toggle(record.id)) {
+                this.toast("Deselect a record before choosing another.");
+                return;
+              }
+              this.historyFocus = button.id;
+              this.history();
+            });
+            button.textContent = "";
+            [
+              index < 0 ? "□" : index === 0 ? "A" : "B",
+              this.date(record),
+              record.game || this.tr("Previous report"),
+              record.config.stream || record.legacyConfig || this.tr("No data"),
+              this.duration(record.recordedMs)
+            ].forEach((value) => button.appendChild(this.node("span", value)));
+            button.className += " diagnosis-record" + (index < 0 ? "" : index === 0 ? " selected-a" : " selected-b");
+            button.setAttribute("aria-pressed", index < 0 ? "false" : "true");
+            this.el("diagnosisList").appendChild(button);
+          });
+          this.el("diagnosisFinding").textContent = this.records.length ? ids.length + " / 2 · " + this.tr("Selected") : this.el("diagnosisFinding").textContent;
+          const actions = this.el("diagnosisActions");
+          actions.appendChild(this.button("diagnosisViewSelected", "View selected record", () => {
+            this.current = this.records.find((r) => r.id === this.chosen.ids()[0]);
+            this.fromHistory = true;
+            this.page = 0;
+            this.report(false);
+          }, ids.length !== 1));
+          actions.appendChild(this.button("diagnosisCompare", "Compare 2 records", () => {
+            this.page = 0;
+            this.compare();
+          }, ids.length !== 2));
+          actions.appendChild(this.button("diagnosisClear", "Clear selection", () => {
+            this.chosen.clear();
+            this.history();
+          }, !ids.length));
+          this.backButton();
+          this.open();
+        }
+        report(details) {
+          this.mode = details ? "details" : "report";
+          this.clear(details ? "Technical details" : "Last diagnosis");
+          const current = this.current;
+          this.el("diagnosisConfig").textContent = this.context(current);
+          this.el("diagnosisDevice").textContent = [current.device, this.settings(current)].filter(Boolean).join(" · ");
+          this.addRows(details ? current.details : current.rows);
+          this.el("diagnosisFinding").textContent = this.tr(current.finding || "");
+          if (details) {
+            this.el("diagnosisPeak").textContent = this.tr(current.peak || "");
+            this.el("diagnosisFoot").textContent = this.tr(current.foot || "");
+          } else this.el("diagnosisActions").appendChild(this.button("diagnosisDetails", "Technical details", () => this.report(true), !current.details.length));
+          if (!details) this.el("diagnosisActions").appendChild(this.button("diagnosisDelete", "Delete diagnosis", () => this.confirmDelete()));
+          this.backButton(details ? () => this.report(false) : this.fromHistory ? () => this.history() : null);
+          this.open();
+        }
+        confirmDelete() {
+          const deletingId = this.current.id;
+          this.mode = "delete";
+          this.clear("Delete diagnosis?");
+          this.el("diagnosisConfig").textContent = this.context(this.current);
+          this.el("diagnosisFinding").textContent = this.tr("Only this record will be removed from this TV. Other diagnoses are kept.");
+          this.el("diagnosisActions").appendChild(this.button("diagnosisClose", "Cancel", () => this.report(false)));
+          const remove = this.button("diagnosisDeleteConfirm", "Delete", () => {
+            if (this.mode !== "delete" || !this.current || this.current.id !== deletingId) return;
+            remove.disabled = true;
+            const index = this.records.findIndex((record) => record.id === this.current.id);
+            const result = DiagnosticHistory.create(this.storage).remove(deletingId);
+            if (!result.ok) {
+              remove.disabled = false;
+              this.el("diagnosisFoot").textContent = this.tr("Could not delete diagnosis. Previous history was preserved.");
+              return;
+            }
+            this.records = result.records;
+            this.chosen.clear();
+            this.current = null;
+            this.fromHistory = false;
+            this.historyFocus = this.records.length ? "diagnosis-record-" + Math.min(index, this.records.length - 1) : "diagnosisClose";
+            this.history();
+          });
+          remove.className += " diagnosis-danger";
+          this.el("diagnosisActions").appendChild(remove);
+          this.returnId = "diagnosisClose";
+          this.open();
+        }
+        compare() {
+          const ids = this.chosen.ids();
+          if (ids.length !== 2) return;
+          this.mode = "compare";
+          this.clear("Compare diagnoses");
+          const a = this.records.find((r) => r.id === ids[0]), b = this.records.find((r) => r.id === ids[1]);
+          const configKeys = ["stream", "variant", "version", "build", "pacing", "gameMode", "hdr", "bitrate", "audio", "audioLimitMs", "tv", "tizen"];
+          const differences = configKeys.filter((k) => a.config[k] !== b.config[k]);
+          const settingKeys = ["version", "build", "variant", "bitrate", "pacing", "hdr", "gameMode", "audio", "audioLimitMs"];
+          const shown = settingKeys.filter((k) => differences.includes(k) || ["version", "variant", "build"].includes(k) && (a.config[k] != null || b.config[k] != null));
+          [a, b].forEach((record, i) => {
+            const identity = record.config.tv !== a.config.tv || record.config.tv !== b.config.tv || record.config.tizen !== a.config.tizen || record.config.tizen !== b.config.tizen ? record.device : "";
+            this.el(i === 0 ? "diagnosisConfig" : "diagnosisDevice").textContent = (i === 0 ? "A" : "B") + " · " + [this.context(record), this.settings(record, shown, true), identity].filter(Boolean).join(" · ");
+          });
+          this.el("diagnosisFinding").textContent = this.tr("Differences B − A. Consider configuration, scene and recorded duration.") + (differences.length ? " " + this.tr("Different settings") + ": " + differences.map((k) => this.tr(k)).join(", ") : "");
+          const header = this.node("tr");
+          for (const label of ["Metric", "Session A", "Session B", "Difference B − A"]) header.appendChild(this.node("th", this.tr(label)));
+          this.el("diagnosisRows").appendChild(header);
+          DiagnosticHistory.compare(a, b).slice(this.page * 8, this.page * 8 + 8).forEach((field) => {
+            const row = this.node("tr");
+            row.appendChild(this.node("th", this.tr(field.label)));
+            [field.a, field.b, field.delta].forEach((value, i) => {
+              let label = this.fmt(value) + (value === null ? "" : " " + (i === 2 && field.unit === "%" ? "p.p." : field.unit));
+              if (i === 2 && value > 0) label = "+" + label;
+              const cell = this.node("td", label);
+              if (i < 2 && field.unit === "/min" && typeof (i === 0 ? field.countA : field.countB) === "number")
+                cell.appendChild(this.node("small", (i === 0 ? field.countA : field.countB) + " / " + this.duration(i === 0 ? field.durationA : field.durationB)));
+              row.appendChild(cell);
+            });
+            this.el("diagnosisRows").appendChild(row);
+          });
+          this.el("diagnosisFoot").textContent = this.page + 1 + " / 3 · " + this.tr("No automatic winner. Missing values are not zero.");
+          this.el("diagnosisActions").appendChild(this.button("diagnosisPrev", "Previous", () => {
+            this.page--;
+            this.compare();
+          }, this.page === 0));
+          this.el("diagnosisActions").appendChild(this.button("diagnosisNext", "Next", () => {
+            this.page++;
+            this.compare();
+          }, this.page === 2));
+          this.backButton(() => this.history());
+          this.open();
         }
         destroy() {
           this.close();
@@ -2817,216 +2919,400 @@
       }
       __exports.StatisticsHistory = StatisticsHistory;
     });
-    __defs.set("client/gateway/src/diagnostics-store.mjs", function(__exports, __require2) {
-      const key = "vibelight.webrtc.diagnostics.v1";
-      const MAX_DIAGNOSTICS = 10;
-      const MAX_JSON = 524288;
-      const hexId = (value) => typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
-      function scalar(value) {
-        return typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value === null;
-      }
-      function validSettings(value) {
-        if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length > 64) return false;
-        return Object.values(value).every(scalar);
-      }
-      function validGroups(groups) {
-        if (!groups || typeof groups !== "object" || Array.isArray(groups)) return false;
-        const names = Object.keys(groups);
-        if (names.length > 32) return false;
-        return names.every((name) => {
-          const group = groups[name];
-          if (!group || typeof group !== "object" || Array.isArray(group) || Object.keys(group).length > 64) return false;
-          return Object.values(group).every((field) => {
-            if (!field || typeof field !== "object" || Array.isArray(field)) return false;
-            const keys = Object.keys(field);
-            if (keys.length > 8 || !("value" in field)) return false;
-            return keys.every((property) => property === "coverage" || property === "unit" ? typeof field[property] === "string" && field[property].length <= 64 : property === "value" ? scalar(field.value) && (typeof field.value !== "number" || Number.isFinite(field.value)) : false);
+    __defs.set("client/gateway/src/diagnostic-history.mjs", function(__exports, __require2) {
+      const DiagnosticHistory = (function() {
+        "use strict";
+        var key = "vibelight.diagnosticHistory.v2", legacyKey = "moonlight.diagnosticReport.v1";
+        var limit = 10, maximumBytes = 32768;
+        function finite(n) {
+          return typeof n === "number" && isFinite(n);
+        }
+        function failure(error) {
+          return { ok: false, records: [], error };
+        }
+        function rows(value2) {
+          return Array.isArray(value2) && value2.length <= 40 && value2.every(function(r) {
+            return Array.isArray(r) && r.length === 2 && r.every(function(s) {
+              return typeof s === "string" && s.length <= 1800;
+            });
           });
-        });
+        }
+        function valid(record) {
+          if (!record || record.version !== 2 || typeof record.id !== "string" || !record.id || record.id.length > 100 || !finite(record.createdAt) || !finite(record.durationMs) || record.durationMs < 0 || !finite(record.recordedMs) || record.recordedMs < 0 || record.nativeMs !== void 0 && (!finite(record.nativeMs) || record.nativeMs < 0) || !rows(record.rows) || !rows(record.details) || !record.config || typeof record.config !== "object" || Array.isArray(record.config) || Object.keys(record.config).length > 30 || !Object.keys(record.config).every(function(k) {
+            var v = record.config[k];
+            return v === null || typeof v === "boolean" || finite(v) || typeof v === "string" && v.length <= 600;
+          }) || !record.metrics || typeof record.metrics !== "object" || Array.isArray(record.metrics) || Object.keys(record.metrics).length > 150) return false;
+          if (!Object.keys(record.metrics).every(function(k) {
+            return record.metrics[k] === null || finite(record.metrics[k]);
+          })) return false;
+          try {
+            return JSON.stringify(record).length <= maximumBytes;
+          } catch (e) {
+            return false;
+          }
+        }
+        function create(storage) {
+          if (arguments.length === 0) {
+            try {
+              storage = localStorage;
+            } catch (e) {
+              storage = null;
+            }
+          }
+          function list() {
+            try {
+              var raw = storage.getItem(key);
+              if (raw !== null) {
+                if (raw.length > maximumBytes * limit + 2048) return failure("invalid");
+                var envelope = JSON.parse(raw);
+                if (!envelope || envelope.version !== 2 || !Array.isArray(envelope.records) || envelope.records.length > limit || !envelope.records.every(valid) || new Set(envelope.records.map(function(r) {
+                  return r.id;
+                })).size !== envelope.records.length) return failure("invalid");
+                return { ok: true, records: envelope.records };
+              }
+              var old = storage.getItem(legacyKey);
+              if (!old) return { ok: true, records: [] };
+              if (old.length > maximumBytes) return failure("legacy-invalid");
+              var legacy = JSON.parse(old);
+              if (!legacy || !rows(legacy.rows)) return failure("legacy-invalid");
+              var migrated = {
+                version: 2,
+                id: "legacy-v1",
+                createdAt: 0,
+                durationMs: 0,
+                recordedMs: 0,
+                legacy: true,
+                title: String(legacy.title || "Last diagnosis").slice(0, 200),
+                config: {},
+                metrics: {},
+                rows: legacy.rows,
+                details: [],
+                legacyConfig: String(legacy.config || "").slice(0, 500),
+                device: String(legacy.device || "").slice(0, 300),
+                finding: String(legacy.finding || "").slice(0, 600),
+                peak: String(legacy.peak || "").slice(0, 500),
+                foot: String(legacy.foot || "").slice(0, 500)
+              };
+              if (!valid(migrated)) return failure("legacy-invalid");
+              storage.setItem(key, JSON.stringify({ version: 2, records: [migrated] }));
+              return { ok: true, records: [migrated] };
+            } catch (e) {
+              return failure("storage");
+            }
+          }
+          function save(record) {
+            if (!valid(record)) return failure("invalid-record");
+            var previous = list();
+            if (!previous.ok) return previous;
+            if (previous.records.some(function(r) {
+              return r.id === record.id;
+            })) return previous;
+            var records = [record].concat(previous.records).slice(0, limit);
+            try {
+              storage.setItem(key, JSON.stringify({ version: 2, records }));
+              return { ok: true, records };
+            } catch (e) {
+              return failure("storage");
+            }
+          }
+          function remove(id) {
+            if (typeof id !== "string" || !id || id.length > 100) return failure("invalid-id");
+            var previous = list();
+            if (!previous.ok) return previous;
+            var records = previous.records.filter(function(record) {
+              return record.id !== id;
+            });
+            if (records.length === previous.records.length) return previous;
+            try {
+              if (previous.records.some(function(record) {
+                return record.id === id && record.legacy === true;
+              })) storage.removeItem(legacyKey);
+              storage.setItem(key, JSON.stringify({ version: 2, records }));
+              return { ok: true, records };
+            } catch (e) {
+              return failure("storage");
+            }
+          }
+          return { list, save, remove };
+        }
+        var fields = [
+          ["fpsHost", "PC FPS", "FPS"],
+          ["fpsReceived", "Received FPS", "FPS"],
+          ["fpsSubmitted", "Player FPS", "FPS"],
+          ["fpsPresented", "Browser FPS", "FPS"],
+          ["bitrate", "Received bitrate", "Mbps"],
+          ["presentP95", "Presentation interval p95", "ms"],
+          ["presentMax", "Worst presentation interval", "ms"],
+          ["rtt", "Network RTT", "ms"],
+          ["rttVariation", "RTT variation", "ms"],
+          ["lossPercent", "Frame gaps", "%"],
+          ["clientRejects", "Client rejections", "/min", true, "nativeMs"],
+          ["browserDrops", "Browser drops", "/min", true],
+          ["hostProcessing", "PC processing mean", "ms"],
+          ["hostProcessingMax", "PC processing max", "ms"],
+          ["assembly", "Frame assembly mean", "ms"],
+          ["append", "Player submission mean", "ms"],
+          ["audioQueue", "Audio buffer mean", "ms"],
+          ["audioTarget", "Audio target mean", "ms"],
+          ["audioUnderruns", "Audio underruns", "/min", true],
+          ["audioOverruns", "Audio overruns", "/min", true],
+          ["recoveries", "Video recoveries", "/min", true, "nativeMs"],
+          ["waits", "Video waits", "/min", true],
+          ["warnings", "Warnings", "/min", true],
+          ["errors", "Errors", "/min", true]
+        ];
+        function coverage(record, field) {
+          return field[4] && finite(record[field[4]]) ? record[field[4]] : record.recordedMs;
+        }
+        function value(record, field) {
+          var n = record && record.metrics && record.metrics[field[0]];
+          if (!finite(n) || record.legacy) return null;
+          var ms = coverage(record, field);
+          return field[3] ? ms > 0 ? n * 6e4 / ms : null : n;
+        }
+        function compare(a, b) {
+          if (!a || !b || a.id === b.id) throw Error("Two distinct records required");
+          return fields.map(function(field) {
+            var av = value(a, field), bv = value(b, field);
+            return {
+              key: field[0],
+              label: field[1],
+              unit: field[2],
+              a: av,
+              b: bv,
+              delta: av === null || bv === null ? null : bv - av,
+              countA: field[3] && a.metrics ? a.metrics[field[0]] : null,
+              countB: field[3] && b.metrics ? b.metrics[field[0]] : null,
+              durationA: coverage(a, field),
+              durationB: coverage(b, field)
+            };
+          });
+        }
+        function selection() {
+          var ids = [];
+          return { ids: function() {
+            return ids.slice();
+          }, clear: function() {
+            ids = [];
+          }, toggle: function(id) {
+            var i = ids.indexOf(id);
+            if (i >= 0) {
+              ids.splice(i, 1);
+              return true;
+            }
+            if (ids.length === 2) return false;
+            ids.push(id);
+            return true;
+          } };
+        }
+        return { key, legacyKey, create, valid, compare, fields, selection };
+      })();
+      __exports.DiagnosticHistory = DiagnosticHistory;
+    });
+    __defs.set("client/gateway/src/diagnostic-history-store.mjs", function(__exports, __require2) {
+      const { DiagnosticHistory } = __require2("client/gateway/src/diagnostic-history.mjs");
+      const { reportFromRecord, streamText } = __require2("client/gateway/src/diagnostic-report.mjs");
+      const OLD_KEY = "vibelight.webrtc.diagnostics.v1";
+      const LIMIT = 10;
+      function legacyRecord(old) {
+        var _a, _b, _c;
+        const context = old.context, settings = (_a = context.settings) != null ? _a : {}, stream = streamText(settings);
+        const recordedMs = Math.max(0, context.recordedMs), durationMs = Math.max(recordedMs, context.durationMs);
+        return {
+          version: 2,
+          id: "webrtc-" + old.id.slice(0, 64),
+          createdAt: old.savedAt,
+          durationMs,
+          recordedMs,
+          legacy: true,
+          game: String((_b = context.title) != null ? _b : "").slice(0, 120),
+          title: `Diagnosis · ${context.version} ${context.variant}`,
+          config: {},
+          metrics: {},
+          rows: [["Transmission", stream || "No data"], ["Events", "Saved before the WASM report format"]],
+          details: [],
+          legacyConfig: stream,
+          device: `build ${String((_c = context.build) != null ? _c : "").slice(0, 12)}`,
+          finding: "",
+          peak: "",
+          foot: ""
+        };
       }
-      function validDiagnostic(value) {
-        if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-        if (!hexId(value.id) || !Number.isInteger(value.savedAt) || value.savedAt < 0) return false;
-        const context = value.context;
-        if (!context || typeof context !== "object" || Array.isArray(context)) return false;
-        if (!["version", "build", "variant", "title"].every((name) => typeof context[name] === "string" && context[name].length <= 512)) return false;
-        if (typeof context.appId !== "string" || context.appId.length > 256) return false;
-        if (!Number.isInteger(context.durationMs) || context.durationMs < 0) return false;
-        if (!Number.isInteger(context.recordedMs) || context.recordedMs < 0) return false;
-        if (!validSettings(context.settings) || !validGroups(value.groups)) return false;
-        if (value.notes !== void 0 && (!Array.isArray(value.notes) || value.notes.length > 32 || !value.notes.every((note) => typeof note === "string" && note.length <= 512))) return false;
+      function migrateWebRtcRecords(storage) {
         try {
-          return JSON.stringify(value).length <= MAX_JSON;
+          const raw = storage.getItem(OLD_KEY);
+          if (raw === null || raw === void 0) return false;
+          const parsed = JSON.parse(raw);
+          if ((parsed == null ? void 0 : parsed.version) !== 1 || !Array.isArray(parsed.records)) return false;
+          const imported = parsed.records.filter((r) => r && typeof r.id === "string" && r.id.length >= 1 && Number.isFinite(r.savedAt) && r.context && typeof r.context === "object").map(legacyRecord).filter(DiagnosticHistory.valid);
+          const current = DiagnosticHistory.create(storage).list();
+          if (!current.ok) return false;
+          const have = new Set(current.records.map((r) => r.id));
+          const merged = [...current.records, ...imported.filter((r) => !have.has(r.id))].sort((a, b) => b.createdAt - a.createdAt).slice(0, LIMIT);
+          storage.setItem(DiagnosticHistory.key, JSON.stringify({ version: 2, records: merged }));
+          storage.removeItem(OLD_KEY);
+          return true;
         } catch (_) {
           return false;
         }
       }
-      function diagnosticId(crypto = globalThis.crypto) {
-        const bytes = new Uint8Array(16);
-        if (crypto == null ? void 0 : crypto.getRandomValues) try {
-          crypto.getRandomValues(bytes);
-        } catch (_) {
-        }
-        for (let index = 0; index < bytes.length; index++) if (!bytes[index]) bytes[index] = Math.floor(Math.random() * 256) || 1;
-        return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-      }
-      class DiagnosticsStore {
-        constructor(storage) {
-          this.storage = storage;
-          this.records = [];
-          this.unsaved = [];
-          this.refresh();
-        }
-        // Reads happen at menu operations/session completion, never on a timer. Only
-        // unsaved additions may be merged; old persisted snapshots must not return.
-        refresh() {
-          var _a;
-          try {
-            const raw = (_a = this.storage) == null ? void 0 : _a.getItem(key);
-            let records = [];
-            if (raw) {
-              if (typeof raw !== "string" || raw.length > MAX_JSON * 2) throw new Error("Oversized diagnostics");
-              const parsed = JSON.parse(raw);
-              if ((parsed == null ? void 0 : parsed.version) !== 1 || !Array.isArray(parsed.records)) throw new Error("Invalid diagnostics");
-              records = parsed.records.filter(validDiagnostic).slice(0, MAX_DIAGNOSTICS);
-            }
-            const pending = new Set(this.unsaved.map((record) => record.id));
-            this.records = [...this.unsaved, ...records.filter((record) => !pending.has(record.id))].slice(0, MAX_DIAGNOSTICS);
-            this.readError = false;
-            return true;
-          } catch (_) {
-            this.readError = true;
-            return false;
-          }
-        }
-        save(records) {
-          if (records === void 0) {
-            if (!this.refresh()) return false;
-            records = this.records;
-          }
-          try {
-            this.storage.setItem(key, JSON.stringify({ version: 1, records }));
-            this.records = records;
-            this.unsaved = [];
-            return true;
-          } catch (_) {
-            return false;
-          }
-        }
-        list() {
-          this.refresh();
-          return [...this.records];
-        }
-        get(id) {
-          var _a;
-          this.refresh();
-          return (_a = this.records.find((record) => record.id === id)) != null ? _a : null;
+      class WasmHistoryStore {
+        constructor({ storage, tv = "TV", tizen = "" } = {}) {
+          Object.assign(this, { storage, tv, tizen });
         }
         add(record) {
-          if (!validDiagnostic(record)) throw new Error("Invalid diagnostic record");
-          const readable = this.refresh();
-          this.records = [record, ...this.records.filter((item) => item.id !== record.id)].slice(0, MAX_DIAGNOSTICS);
-          const saved = readable && this.save(this.records);
-          this.unsaved = saved ? [] : [record, ...this.unsaved.filter((item) => item.id !== record.id)].slice(0, MAX_DIAGNOSTICS);
-          return { record, saved };
-        }
-        remove(id) {
-          if (!hexId(id) || !this.refresh()) return false;
-          const next = this.records.filter((record) => record.id !== id);
-          if (next.length === this.records.length) return false;
-          if (!this.save(next)) return false;
-          this.records = next;
-          this.unsaved = [];
-          return true;
-        }
-        compare(firstId, secondId) {
-          var _a, _b, _c, _d, _e;
-          this.refresh();
-          const first = this.records.find((record) => record.id === firstId), second = this.records.find((record) => record.id === secondId);
-          if (!first || !second || firstId === secondId) return null;
-          const fields = [];
-          for (const name of /* @__PURE__ */ new Set([...Object.keys(first.groups), ...Object.keys(second.groups)])) {
-            const left = (_a = first.groups[name]) != null ? _a : {}, right = (_b = second.groups[name]) != null ? _b : {};
-            for (const field of /* @__PURE__ */ new Set([...Object.keys(left), ...Object.keys(right)])) {
-              const a = left[field], b = right[field];
-              if (!a || !b) {
-                fields.push({ group: name, field, status: "missing" });
-                continue;
-              }
-              if (a.unit !== b.unit) {
-                fields.push({ group: name, field, status: "unit-mismatch", a: (_c = a.unit) != null ? _c : null, b: (_d = b.unit) != null ? _d : null });
-                continue;
-              }
-              const values = { a: a.value, b: b.value };
-              if (a.coverage !== b.coverage) {
-                fields.push({ group: name, field, status: "coverage-mismatch", ...values });
-                continue;
-              }
-              if (a.value === null || b.value === null) {
-                fields.push({ group: name, field, status: "unavailable", ...values });
-                continue;
-              }
-              if (typeof a.value === "number" && typeof b.value === "number")
-                fields.push({ group: name, field, status: "delta", delta: b.value - a.value, unit: (_e = a.unit) != null ? _e : null, ...values });
-              else fields.push({ group: name, field, status: "changed", changed: a.value !== b.value, ...values });
-            }
-          }
-          const context = [];
-          for (const name of ["version", "build", "variant", "title", "appId", "durationMs", "recordedMs"]) {
-            if (first.context[name] !== second.context[name]) context.push({ field: name, a: first.context[name], b: second.context[name] });
-          }
-          for (const name of /* @__PURE__ */ new Set([...Object.keys(first.context.settings), ...Object.keys(second.context.settings)])) {
-            const a = first.context.settings[name], b = second.context.settings[name];
-            if (a !== b) context.push({ field: "settings." + name, a: a != null ? a : null, b: b != null ? b : null });
-          }
-          return { a: firstId, b: secondId, fields, context };
+          migrateWebRtcRecords(this.storage);
+          const report = reportFromRecord(record, { tv: this.tv, tizen: this.tizen });
+          const result = DiagnosticHistory.create(this.storage).save(report);
+          return { record: report, saved: result.ok === true };
         }
       }
-      class DiagnosticsSession {
-        constructor({ store, context, sampler = null, clock = globalThis, now = () => {
-          var _a, _b;
-          return (_b = (_a = clock.now) == null ? void 0 : _a.call(clock)) != null ? _b : Date.now();
-        }, crypto = globalThis.crypto } = {}) {
-          Object.assign(this, { store, context, sampler, clock, now, crypto });
-          this.active = false;
-          this.startedAt = 0;
-          this.last = null;
-        }
-        isActive() {
-          return this.active;
-        }
-        activate() {
-          var _a, _b;
-          if (this.active) return false;
-          this.active = true;
-          this.startedAt = this.now();
-          (_b = (_a = this.sampler) == null ? void 0 : _a.start) == null ? void 0 : _b.call(_a);
-          return true;
-        }
-        finish() {
-          var _a, _b, _c;
-          if (!this.active) return null;
-          this.active = false;
-          const summary = (_c = (_b = (_a = this.sampler) == null ? void 0 : _a.stop) == null ? void 0 : _b.call(_a)) != null ? _c : null;
-          if (!summary || !summary.groups) return null;
-          const now = Math.floor(this.now());
-          const record = {
-            id: diagnosticId(this.crypto),
-            savedAt: now,
-            context: { ...this.context, recordedMs: Math.max(0, now - Math.floor(this.startedAt)) },
-            groups: summary.groups,
-            ...Array.isArray(summary.notes) ? { notes: summary.notes.slice(0, 32) } : {}
-          };
-          const result = this.store.add(record);
-          this.last = result.record;
-          return result;
-        }
+      __exports.migrateWebRtcRecords = migrateWebRtcRecords;
+      __exports.WasmHistoryStore = WasmHistoryStore;
+    });
+    __defs.set("client/gateway/src/diagnostic-report.mjs", function(__exports, __require2) {
+      const number = (value2) => typeof value2 === "number" && Number.isFinite(value2);
+      const fmt = (value2, digits = 1) => number(value2) ? value2.toFixed(digits) : "--";
+      const seconds = (ms) => fmt(ms / 1e3, 0) + "s";
+      const value = (groups, group, name) => {
+        var _a, _b;
+        const v = (_b = (_a = groups == null ? void 0 : groups[group]) == null ? void 0 : _a[name]) == null ? void 0 : _b.value;
+        return number(v) ? v : null;
+      };
+      const CODECS = { h264: "H264", hevc: "HEVC", av1: "AV1" };
+      const FOOT = "Clock ≠ input latency. Browser observations ≠ physical panel measurement. Window p95 ≠ session p95. -- = no data.";
+      const AUDIO = { 2: "Stereo", 6: "51Surround", 8: "71Surround" };
+      function streamText(settings = {}) {
+        var _a;
+        const codec = (_a = CODECS[settings.codec]) != null ? _a : "";
+        return settings.width && settings.height && codec ? `${settings.width}×${settings.height} ${codec}${settings.hdr ? "10" : ""} ${settings.fps}fps` : "";
       }
-      __exports.MAX_DIAGNOSTICS = MAX_DIAGNOSTICS;
-      __exports.validDiagnostic = validDiagnostic;
-      __exports.diagnosticId = diagnosticId;
-      __exports.DiagnosticsStore = DiagnosticsStore;
-      __exports.DiagnosticsSession = DiagnosticsSession;
+      function metricsFromGroups(groups, { notes = {} } = {}) {
+        var _a, _b;
+        const hostMean = value(groups, "HostRtp", "mean");
+        return {
+          fpsHost: hostMean > 0 ? 1e3 / hostMean : null,
+          fpsReceived: value(groups, "Video", "receivedFps"),
+          fpsSubmitted: value(groups, "Video", "decodedFps"),
+          fpsPresented: value(groups, "Video", "presentedFps"),
+          bitrate: value(groups, "Network", "bitrateMbps"),
+          presentP95: value(groups, "Composition", "worstWindowP95"),
+          presentMax: value(groups, "Composition", "max"),
+          rtt: value(groups, "Network", "rttMs"),
+          rttVariation: null,
+          lossPercent: value(groups, "Network", "lossPercent"),
+          clientRejects: null,
+          browserDrops: value(groups, "Video", "droppedFrames"),
+          hostProcessing: null,
+          hostProcessingMax: null,
+          assembly: null,
+          append: null,
+          audioQueue: value(groups, "Audio", "bufferMs"),
+          audioTarget: null,
+          audioUnderruns: null,
+          audioOverruns: null,
+          recoveries: value(groups, "Network", "pliCount"),
+          waits: value(groups, "Video", "freezes"),
+          warnings: (_a = notes.warnings) != null ? _a : 0,
+          errors: (_b = notes.errors) != null ? _b : 0,
+          coalesced: value(groups, "Composition", "missedCallbacks")
+        };
+      }
+      function summaryRows(config, m, events = {}) {
+        var _a, _b, _c, _d, _e;
+        const f = fmt;
+        return [
+          ["Transmission", `${config.stream || "Waiting for stream"} · ${f(config.bitrate)}/${f(m.bitrate)} Mbps cfg/rx`],
+          ["FPS", "PC/Rx/Player/Browser " + [m.fpsHost, m.fpsReceived, m.fpsSubmitted, m.fpsPresented].map((v) => f(v)).join("/")],
+          ["Smoothness", `Browser interval p95/max (recorded) ${f(m.presentP95)}/${f(m.presentMax)} ms`],
+          ["Network", `RTT ${f(m.rtt)} ms · variation ${f(m.rttVariation)} ms`],
+          ["Frames", `gaps ${f(m.lossPercent, 2)}% · reject ${f(m.clientRejects, 0)} · browser drop ${f(m.browserDrops, 0)}`],
+          ["PC", `processing mean/max ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`],
+          ["TV work", `assembly ${f(m.assembly, 2)} ms · submit ${f(m.append, 2)} ms`],
+          ["Audio", `buffer/target ${f(m.audioQueue)}/${f(m.audioTarget)} ms · U/O ${f(m.audioUnderruns, 0)}/${f(m.audioOverruns, 0)}`],
+          ["Events", `recover ${f(m.recoveries, 0)} · waits ${(_a = events.waits) != null ? _a : f(m.waits, 0)} · warnings ${(_c = (_b = events.warnings) != null ? _b : m.warnings) != null ? _c : 0} · errors ${(_e = (_d = events.errors) != null ? _d : m.errors) != null ? _e : 0}`]
+        ];
+      }
+      const trend = (groups, first, last, digits = 1) => fmt(value(groups, "Trend", first), digits) + "→" + fmt(value(groups, "Trend", last), digits);
+      function detailRows(groups, m) {
+        var _a, _b, _c, _d, _e, _f;
+        const g = (group, name) => value(groups, group, name);
+        const mem = groups == null ? void 0 : groups.Resources;
+        return [
+          ["Clock*", "lead start→end --→-- ms · |max| -- · target -- · age max -- ms · step --"],
+          ["Host cadence", `mean ${fmt(g("HostRtp", "mean"))} · worst window p95 ${fmt(g("HostRtp", "worstWindowP95"))} ms · window deviation mean ${fmt(g("HostRtp", "windowDeviation"))} ms · late ${fmt(g("HostRtp", "latePercent"))}%`],
+          ["Player cadence", `p95 start→end ${fmt(g("Composition", "firstWindowP95"))}→${fmt(g("Composition", "lastWindowP95"))} ms · worst p95/max ${fmt(g("Composition", "worstWindowP95"))}/${fmt(g("Composition", "max"))} ms · window deviation mean ${fmt(g("Composition", "windowDeviation"))} ms · late ${fmt(g("Composition", "latePercent"))}%`],
+          ["Frame load", `mean/worst p95/max ${fmt(g("EncodedFrames", "mean"))}/${fmt(g("EncodedFrames", "worstWindowP95"))}/${fmt(g("EncodedFrames", "max"))} KiB · packets --/--/--`],
+          ["TV work", "assembly worst p95/max --/-- ms · submit --/-- ms · zero-copy --%"],
+          ["TV / JS", `TV CPU mean/max ${fmt((_a = mem == null ? void 0 : mem.cpuMean) == null ? void 0 : _a.value, 0)}/${fmt((_b = mem == null ? void 0 : mem.cpuMax) == null ? void 0 : _b.value, 0)}% · free ${fmt((_c = mem == null ? void 0 : mem.freeFirstMb) == null ? void 0 : _c.value, 0)}→${fmt((_d = mem == null ? void 0 : mem.freeLastMb) == null ? void 0 : _d.value, 0)} MB · JS delay max ${fmt(g("JavaScript", "timerDelayMaxMs"))} ms`],
+          ["Observations", `audio WebRTC · coalesced ${(_e = m.coalesced) != null ? _e : 0} · counter resets 0 · callback max ${fmt(g("Composition", "max"))} ms · native coverage ${seconds((_f = g("Coverage", "durationMs")) != null ? _f : 0)}`],
+          ["Trend", `Browser FPS start→end ${trend(groups, "firstPresentedFps", "lastPresentedFps")} · bitrate ${trend(groups, "firstBitrateMbps", "lastBitrateMbps")} Mbps`]
+        ];
+      }
+      function reportFromRecord(record, { tv = "TV", tizen = "", notes = {} } = {}) {
+        var _a, _b, _c;
+        const { context, groups } = record, settings = (_a = context.settings) != null ? _a : {};
+        const m = metricsFromGroups(groups, { notes });
+        const config = {
+          version: context.version,
+          build: /^[a-f0-9]{7,40}$/.test(context.build) ? context.build : null,
+          variant: context.variant,
+          tv: String(tv).slice(0, 120),
+          tizen: String(tizen).slice(0, 40),
+          pacing: null,
+          hdr: settings.hdr === true,
+          gameMode: null,
+          rumble: settings.rumble !== false,
+          audio: (_b = AUDIO[settings.audioChannels]) != null ? _b : null,
+          audioLimitMs: null,
+          bitrate: number(settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null,
+          stream: streamText(settings)
+        };
+        const nativeMs = value(groups, "Coverage", "durationMs");
+        return {
+          version: 2,
+          id: record.id,
+          createdAt: record.savedAt,
+          durationMs: Math.max(context.durationMs, context.recordedMs),
+          recordedMs: context.recordedMs,
+          nativeMs: nativeMs != null ? nativeMs : context.recordedMs,
+          game: String((_c = context.title) != null ? _c : "").slice(0, 120),
+          title: `Diagnosis · ${context.version} ${context.variant}`,
+          config,
+          metrics: m,
+          device: `${config.tv} · Tizen ${config.tizen}` + (config.build ? ` · build ${config.build.slice(0, 12)}` : ""),
+          rows: summaryRows(config, m),
+          details: detailRows(groups, m),
+          finding: "Stopped",
+          peak: "",
+          foot: FOOT
+        };
+      }
+      function liveSummary(snapshot, settings) {
+        var _a, _b, _c, _d, _e, _f, _g, _h;
+        const groups = snapshot == null ? void 0 : snapshot.groups, live = (_a = snapshot == null ? void 0 : snapshot.live) != null ? _a : {};
+        const m = metricsFromGroups(groups);
+        const host = value(groups, "HostRtp", "mean");
+        Object.assign(m, {
+          fpsHost: host > 0 ? 1e3 / host : null,
+          fpsReceived: (_b = live.receivedFps) != null ? _b : m.fpsReceived,
+          fpsSubmitted: (_c = live.decodedFps) != null ? _c : m.fpsSubmitted,
+          fpsPresented: (_d = live.presentedFps) != null ? _d : m.fpsPresented,
+          bitrate: (_e = live.bitrateMbps) != null ? _e : m.bitrate,
+          rtt: (_f = live.rttMs) != null ? _f : m.rtt,
+          lossPercent: (_g = live.lossPercent) != null ? _g : m.lossPercent,
+          audioQueue: (_h = live.audioBufferMs) != null ? _h : m.audioQueue
+        });
+        const config = { stream: streamText(settings), bitrate: number(settings == null ? void 0 : settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null };
+        return summaryRows(config, m);
+      }
+      __exports.FOOT = FOOT;
+      __exports.streamText = streamText;
+      __exports.metricsFromGroups = metricsFromGroups;
+      __exports.summaryRows = summaryRows;
+      __exports.detailRows = detailRows;
+      __exports.reportFromRecord = reportFromRecord;
+      __exports.liveSummary = liveSummary;
     });
     __defs.set("client/gateway/ui/connection-warnings.mjs", function(__exports, __require2) {
       const { ConnectionWarnings: WarningState } = __require2("client/gateway/src/connection-warnings.mjs");
@@ -7176,7 +7462,9 @@ Fingerprint: ${entry.fingerprint}`;
       __exports.StreamStartup = StreamStartup;
     });
     __defs.set("client/gateway/ui/statistics-view.mjs", function(__exports, __require2) {
-      const { DiagnosticsSession, DiagnosticsStore } = __require2("client/gateway/src/diagnostics-store.mjs");
+      const { DiagnosticsSession } = __require2("client/gateway/src/diagnostics-store.mjs");
+      const { WasmHistoryStore } = __require2("client/gateway/src/diagnostic-history-store.mjs");
+      const { liveSummary } = __require2("client/gateway/src/diagnostic-report.mjs");
       const { WebRtcDiagnosticsSampler } = __require2("client/gateway/src/diagnostics-sampler.mjs");
       class StatisticsView {
         constructor({ document: document2 = globalThis.document, scope = globalThis } = {}) {
@@ -7207,35 +7495,13 @@ Fingerprint: ${entry.fingerprint}`;
           return this.visible;
         }
         render(snapshot) {
-          var _a, _b;
           const root = this.el();
           if (!root) return;
           const tr = (text2) => {
-            var _a2, _b2, _c;
-            return (_c = (_b2 = (_a2 = this.scope.MenuI18n) == null ? void 0 : _a2.text) == null ? void 0 : _b2.call(_a2, text2)) != null ? _c : text2;
+            var _a, _b, _c;
+            return (_c = (_b = (_a = this.scope.MenuI18n) == null ? void 0 : _a.text) == null ? void 0 : _b.call(_a, text2)) != null ? _c : text2;
           };
-          const fmt = (value2, decimals = 1) => Number.isFinite(value2) ? value2.toFixed(decimals) : "--";
-          const { width, height, fps, codec, hdr, bitrateKbps } = (_a = this.settings) != null ? _a : {};
-          const codecs = { h264: "H.264", hevc: "HEVC", av1: "AV1" };
-          const config = codecs[codec] ? `${width}×${height} @ ${fps} · ${codecs[codec]}${hdr ? " HDR" : ""}` : "--";
-          const live = (_b = snapshot == null ? void 0 : snapshot.live) != null ? _b : {};
-          const groups = snapshot == null ? void 0 : snapshot.groups;
-          const value = (group, key) => {
-            var _a2, _b2;
-            return (_b2 = (_a2 = groups == null ? void 0 : groups[group]) == null ? void 0 : _a2[key]) == null ? void 0 : _b2.value;
-          };
-          const rows = [
-            ["Transmission", `${config} · ${fmt(bitrateKbps / 1e3)}/${fmt(live.bitrateMbps)} Mbps cfg/rx`],
-            ["FPS", `Rx/Decode/Browser ${[live.receivedFps, live.decodedFps, live.presentedFps].map((n) => fmt(n)).join("/")}`],
-            ["Smoothness", `Browser worst p95/max ${fmt(value("Composition", "worstWindowP95"))}/${fmt(value("Composition", "max"))} ms`],
-            ["Network", `RTT ${fmt(live.rttMs)} ms · video packet loss ${fmt(live.lossPercent, 2)}%`],
-            ["Frames", `browser drops ${fmt(value("Video", "droppedFrames"), 0)} · encoded mean ${fmt(value("EncodedFrames", "mean"))} KiB`],
-            ["PC", `processing mean/max --/-- ms · gateway RTP interval ${fmt(value("HostRtp", "mean"))} ms`],
-            ["TV work", `decode ${fmt(live.decodeMs, 2)} ms · video buffer ${fmt(live.videoBufferMs)} ms`],
-            ["Audio", `buffer ${fmt(live.audioBufferMs)} ms · concealed ${fmt(live.concealPercent, 2)}%`],
-            ["Events", `freezes ${fmt(value("Video", "freezes"), 0)} · missed compositor callbacks ${fmt(value("Composition", "missedCallbacks"), 0)}`]
-          ];
-          const text = rows.map(([label, detail]) => tr(label) + ": " + tr(detail)).join("\n") + "\n" + tr("Only on this TV · Settings → Last diagnosis");
+          const text = liveSummary(snapshot, this.settings).map(([label, detail]) => tr(label) + ": " + tr(detail)).join("\n");
           if (root.textContent !== text) root.textContent = text;
         }
         destroy() {
@@ -7252,14 +7518,42 @@ Fingerprint: ${entry.fingerprint}`;
           scope = globalThis,
           overlay = null,
           view = null,
-          samplerFactory = null
+          samplerFactory = null,
+          notify = null
         } = {}) {
           Object.assign(this, { document: document2, storage, clock, scope, overlay, view, samplerFactory });
+          this.notifyUser = notify != null ? notify : ((message) => this.toast(message));
           this.view = view != null ? view : new StatisticsView({ document: document2, scope });
-          this.store = new DiagnosticsStore(storage);
+          this.store = new WasmHistoryStore({ storage, tv: this.tvModel(), tizen: this.tizenVersion() });
           this.session = null;
           this.sampler = null;
           this.startedAt = 0;
+        }
+        capability(name) {
+          var _a, _b, _c;
+          try {
+            const value = (_c = (_b = (_a = this.scope.tizen) == null ? void 0 : _a.systeminfo) == null ? void 0 : _b.getCapability) == null ? void 0 : _c.call(_b, name);
+            return typeof value === "string" && value ? value : null;
+          } catch (_) {
+            return null;
+          }
+        }
+        tvModel() {
+          var _a, _b, _c;
+          return (_c = (_b = (_a = this.scope.vibelightInfo) == null ? void 0 : _a.model) != null ? _b : this.capability("http://tizen.org/system/model_name")) != null ? _c : "TV";
+        }
+        tizenVersion() {
+          var _a, _b;
+          return (_b = this.capability("http://tizen.org/feature/platform.version")) != null ? _b : String((_a = this.scope.platformVer) != null ? _a : "");
+        }
+        // The reference shows these two as toasts (snackbar), translated like every menu text.
+        toast(message) {
+          var _a, _b, _c, _d, _e, _f;
+          try {
+            const bar = (_b = (_a = this.document).querySelector) == null ? void 0 : _b.call(_a, "#snackbar");
+            (_f = bar == null ? void 0 : bar.MaterialSnackbar) == null ? void 0 : _f.showSnackbar({ message: (_e = (_d = (_c = this.scope.MenuI18n) == null ? void 0 : _c.text) == null ? void 0 : _d.call(_c, message)) != null ? _e : message, timeout: 5e3 });
+          } catch (_) {
+          }
         }
         bind({ title, appId, settings, getStats, getPeer, video }) {
           var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
@@ -7322,7 +7616,7 @@ Fingerprint: ${entry.fingerprint}`;
             this.view.hide();
             return true;
           }
-          this.session.activate();
+          if (this.session.activate()) this.notifyUser("Statistics stay on this TV. Nothing is sent. History: Settings → Diagnosis.");
           this.view.show(this.sampler.snapshot(), this.session.context.settings);
           return true;
         }
@@ -7336,6 +7630,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.sampler.onSample = null;
           session.context.durationMs = Math.max(0, ((_c = (_b = (_a = this.clock).now) == null ? void 0 : _b.call(_a)) != null ? _c : Date.now()) - this.startedAt);
           const result = session.finish();
+          if (result) this.notifyUser(result.saved ? "Saved on this TV. Settings → Diagnosis → History." : "Could not save diagnosis. Previous history was preserved.");
           if (this.overlay && this.overlay.diagnostics === this) this.overlay.diagnostics = null;
           return result;
         }
@@ -7345,6 +7640,217 @@ Fingerprint: ${entry.fingerprint}`;
       }
       __exports.StatisticsView = StatisticsView;
       __exports.GameDiagnostics = GameDiagnostics;
+    });
+    __defs.set("client/gateway/src/diagnostics-store.mjs", function(__exports, __require2) {
+      const key = "vibelight.webrtc.diagnostics.v1";
+      const MAX_DIAGNOSTICS = 10;
+      const MAX_JSON = 524288;
+      const hexId = (value) => typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
+      function scalar(value) {
+        return typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value === null;
+      }
+      function validSettings(value) {
+        if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length > 64) return false;
+        return Object.values(value).every(scalar);
+      }
+      function validGroups(groups) {
+        if (!groups || typeof groups !== "object" || Array.isArray(groups)) return false;
+        const names = Object.keys(groups);
+        if (names.length > 32) return false;
+        return names.every((name) => {
+          const group = groups[name];
+          if (!group || typeof group !== "object" || Array.isArray(group) || Object.keys(group).length > 64) return false;
+          return Object.values(group).every((field) => {
+            if (!field || typeof field !== "object" || Array.isArray(field)) return false;
+            const keys = Object.keys(field);
+            if (keys.length > 8 || !("value" in field)) return false;
+            return keys.every((property) => property === "coverage" || property === "unit" ? typeof field[property] === "string" && field[property].length <= 64 : property === "value" ? scalar(field.value) && (typeof field.value !== "number" || Number.isFinite(field.value)) : false);
+          });
+        });
+      }
+      function validDiagnostic(value) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+        if (!hexId(value.id) || !Number.isInteger(value.savedAt) || value.savedAt < 0) return false;
+        const context = value.context;
+        if (!context || typeof context !== "object" || Array.isArray(context)) return false;
+        if (!["version", "build", "variant", "title"].every((name) => typeof context[name] === "string" && context[name].length <= 512)) return false;
+        if (typeof context.appId !== "string" || context.appId.length > 256) return false;
+        if (!Number.isInteger(context.durationMs) || context.durationMs < 0) return false;
+        if (!Number.isInteger(context.recordedMs) || context.recordedMs < 0) return false;
+        if (!validSettings(context.settings) || !validGroups(value.groups)) return false;
+        if (value.notes !== void 0 && (!Array.isArray(value.notes) || value.notes.length > 32 || !value.notes.every((note) => typeof note === "string" && note.length <= 512))) return false;
+        try {
+          return JSON.stringify(value).length <= MAX_JSON;
+        } catch (_) {
+          return false;
+        }
+      }
+      function diagnosticId(crypto = globalThis.crypto) {
+        const bytes = new Uint8Array(16);
+        if (crypto == null ? void 0 : crypto.getRandomValues) try {
+          crypto.getRandomValues(bytes);
+        } catch (_) {
+        }
+        for (let index = 0; index < bytes.length; index++) if (!bytes[index]) bytes[index] = Math.floor(Math.random() * 256) || 1;
+        return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      }
+      class DiagnosticsStore {
+        constructor(storage) {
+          this.storage = storage;
+          this.records = [];
+          this.unsaved = [];
+          this.refresh();
+        }
+        // Reads happen at menu operations/session completion, never on a timer. Only
+        // unsaved additions may be merged; old persisted snapshots must not return.
+        refresh() {
+          var _a;
+          try {
+            const raw = (_a = this.storage) == null ? void 0 : _a.getItem(key);
+            let records = [];
+            if (raw) {
+              if (typeof raw !== "string" || raw.length > MAX_JSON * 2) throw new Error("Oversized diagnostics");
+              const parsed = JSON.parse(raw);
+              if ((parsed == null ? void 0 : parsed.version) !== 1 || !Array.isArray(parsed.records)) throw new Error("Invalid diagnostics");
+              records = parsed.records.filter(validDiagnostic).slice(0, MAX_DIAGNOSTICS);
+            }
+            const pending = new Set(this.unsaved.map((record) => record.id));
+            this.records = [...this.unsaved, ...records.filter((record) => !pending.has(record.id))].slice(0, MAX_DIAGNOSTICS);
+            this.readError = false;
+            return true;
+          } catch (_) {
+            this.readError = true;
+            return false;
+          }
+        }
+        save(records) {
+          if (records === void 0) {
+            if (!this.refresh()) return false;
+            records = this.records;
+          }
+          try {
+            this.storage.setItem(key, JSON.stringify({ version: 1, records }));
+            this.records = records;
+            this.unsaved = [];
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+        list() {
+          this.refresh();
+          return [...this.records];
+        }
+        get(id) {
+          var _a;
+          this.refresh();
+          return (_a = this.records.find((record) => record.id === id)) != null ? _a : null;
+        }
+        add(record) {
+          if (!validDiagnostic(record)) throw new Error("Invalid diagnostic record");
+          const readable = this.refresh();
+          this.records = [record, ...this.records.filter((item) => item.id !== record.id)].slice(0, MAX_DIAGNOSTICS);
+          const saved = readable && this.save(this.records);
+          this.unsaved = saved ? [] : [record, ...this.unsaved.filter((item) => item.id !== record.id)].slice(0, MAX_DIAGNOSTICS);
+          return { record, saved };
+        }
+        remove(id) {
+          if (!hexId(id) || !this.refresh()) return false;
+          const next = this.records.filter((record) => record.id !== id);
+          if (next.length === this.records.length) return false;
+          if (!this.save(next)) return false;
+          this.records = next;
+          this.unsaved = [];
+          return true;
+        }
+        compare(firstId, secondId) {
+          var _a, _b, _c, _d, _e;
+          this.refresh();
+          const first = this.records.find((record) => record.id === firstId), second = this.records.find((record) => record.id === secondId);
+          if (!first || !second || firstId === secondId) return null;
+          const fields = [];
+          for (const name of /* @__PURE__ */ new Set([...Object.keys(first.groups), ...Object.keys(second.groups)])) {
+            const left = (_a = first.groups[name]) != null ? _a : {}, right = (_b = second.groups[name]) != null ? _b : {};
+            for (const field of /* @__PURE__ */ new Set([...Object.keys(left), ...Object.keys(right)])) {
+              const a = left[field], b = right[field];
+              if (!a || !b) {
+                fields.push({ group: name, field, status: "missing" });
+                continue;
+              }
+              if (a.unit !== b.unit) {
+                fields.push({ group: name, field, status: "unit-mismatch", a: (_c = a.unit) != null ? _c : null, b: (_d = b.unit) != null ? _d : null });
+                continue;
+              }
+              const values = { a: a.value, b: b.value };
+              if (a.coverage !== b.coverage) {
+                fields.push({ group: name, field, status: "coverage-mismatch", ...values });
+                continue;
+              }
+              if (a.value === null || b.value === null) {
+                fields.push({ group: name, field, status: "unavailable", ...values });
+                continue;
+              }
+              if (typeof a.value === "number" && typeof b.value === "number")
+                fields.push({ group: name, field, status: "delta", delta: b.value - a.value, unit: (_e = a.unit) != null ? _e : null, ...values });
+              else fields.push({ group: name, field, status: "changed", changed: a.value !== b.value, ...values });
+            }
+          }
+          const context = [];
+          for (const name of ["version", "build", "variant", "title", "appId", "durationMs", "recordedMs"]) {
+            if (first.context[name] !== second.context[name]) context.push({ field: name, a: first.context[name], b: second.context[name] });
+          }
+          for (const name of /* @__PURE__ */ new Set([...Object.keys(first.context.settings), ...Object.keys(second.context.settings)])) {
+            const a = first.context.settings[name], b = second.context.settings[name];
+            if (a !== b) context.push({ field: "settings." + name, a: a != null ? a : null, b: b != null ? b : null });
+          }
+          return { a: firstId, b: secondId, fields, context };
+        }
+      }
+      class DiagnosticsSession {
+        constructor({ store, context, sampler = null, clock = globalThis, now = () => {
+          var _a, _b;
+          return (_b = (_a = clock.now) == null ? void 0 : _a.call(clock)) != null ? _b : Date.now();
+        }, crypto = globalThis.crypto } = {}) {
+          Object.assign(this, { store, context, sampler, clock, now, crypto });
+          this.active = false;
+          this.startedAt = 0;
+          this.last = null;
+        }
+        isActive() {
+          return this.active;
+        }
+        activate() {
+          var _a, _b;
+          if (this.active) return false;
+          this.active = true;
+          this.startedAt = this.now();
+          (_b = (_a = this.sampler) == null ? void 0 : _a.start) == null ? void 0 : _b.call(_a);
+          return true;
+        }
+        finish() {
+          var _a, _b, _c;
+          if (!this.active) return null;
+          this.active = false;
+          const summary = (_c = (_b = (_a = this.sampler) == null ? void 0 : _a.stop) == null ? void 0 : _b.call(_a)) != null ? _c : null;
+          if (!summary || !summary.groups) return null;
+          const now = Math.floor(this.now());
+          const record = {
+            id: diagnosticId(this.crypto),
+            savedAt: now,
+            context: { ...this.context, recordedMs: Math.max(0, now - Math.floor(this.startedAt)) },
+            groups: summary.groups,
+            ...Array.isArray(summary.notes) ? { notes: summary.notes.slice(0, 32) } : {}
+          };
+          const result = this.store.add(record);
+          this.last = result.record;
+          return result;
+        }
+      }
+      __exports.MAX_DIAGNOSTICS = MAX_DIAGNOSTICS;
+      __exports.validDiagnostic = validDiagnostic;
+      __exports.diagnosticId = diagnosticId;
+      __exports.DiagnosticsStore = DiagnosticsStore;
+      __exports.DiagnosticsSession = DiagnosticsSession;
     });
     __defs.set("client/gateway/src/diagnostics-sampler.mjs", function(__exports, __require2) {
       const { PresentationDiagnostics, EncodedDiagnostics } = __require2("client/gateway/src/diagnostic-frames.mjs");
@@ -7442,6 +7948,7 @@ Fingerprint: ${entry.fingerprint}`;
             freezeSeconds: 0,
             bytes: 0,
             received: 0,
+            receivedFrames: 0,
             lost: 0,
             videoDelay: 0,
             videoEmitted: 0,
@@ -7468,7 +7975,8 @@ Fingerprint: ${entry.fingerprint}`;
             height: null
           };
           this.legacy = { failed: false, sum: {}, count: {}, counters: {} };
-          this.rateSeconds = { decoded: 0, bytes: 0, presented: 0 };
+          this.rateSeconds = { decoded: 0, received: 0, bytes: 0, presented: 0 };
+          this.resources = { freeFirst: null, freeLast: null, cpuSum: 0, cpuN: 0, cpuMax: null, cpuPending: false };
           this.trend = new DiagnosticTrend();
           this.heap = { first: null, last: null, max: null };
           this.timerDelayMax = null;
@@ -7478,6 +7986,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.encoded = new EncodedDiagnostics({ getPeer: this.getPeer, scope: this.clock, fps: this.fps });
           this.presentation.start();
           this.encoded.start();
+          this.readResources();
           this.schedule();
           return true;
         }
@@ -7535,6 +8044,7 @@ Fingerprint: ${entry.fingerprint}`;
           if (!this.active || epoch !== this.epoch) return;
           this.consume(stats, legacy);
           this.samples++;
+          if (this.samples % 5 === 0) this.readResources();
           this.schedule();
           (_d = this.onSample) == null ? void 0 : _d.call(this);
         }
@@ -7596,6 +8106,40 @@ Fingerprint: ${entry.fingerprint}`;
           }
           return out;
         }
+        // TV-wide values from tizen.systeminfo, as the WASM report shows them: never the app's CPU, never invented.
+        readResources() {
+          var _a, _b, _c;
+          const info = (_a = this.clock.tizen) == null ? void 0 : _a.systeminfo;
+          if (!info) return;
+          const resources = this.resources, epoch = this.epoch;
+          try {
+            const free = (_b = info.getAvailableMemory) == null ? void 0 : _b.call(info);
+            if (finite(free) && free > 0) {
+              const mb = free / 1048576;
+              (_c = resources.freeFirst) != null ? _c : resources.freeFirst = mb;
+              resources.freeLast = mb;
+            }
+          } catch (_) {
+          }
+          try {
+            if (!resources.cpuPending && typeof info.getPropertyValue === "function") {
+              resources.cpuPending = true;
+              info.getPropertyValue("CPU", (cpu) => {
+                var _a2;
+                resources.cpuPending = false;
+                if (!this.active || epoch !== this.epoch || !finite(cpu == null ? void 0 : cpu.load)) return;
+                const load = cpu.load * 100;
+                resources.cpuSum += load;
+                resources.cpuN++;
+                resources.cpuMax = Math.max((_a2 = resources.cpuMax) != null ? _a2 : 0, load);
+              }, () => {
+                resources.cpuPending = false;
+              });
+            }
+          } catch (_) {
+            resources.cpuPending = false;
+          }
+        }
         // A cumulative legacy counter contributes only its forward movement; a drop (peer replaced) rebases it.
         legacyCounter(name, value) {
           var _a;
@@ -7639,6 +8183,9 @@ Fingerprint: ${entry.fingerprint}`;
             add("bytes", bytes);
             if (decoded !== null) this.rateSeconds.decoded += elapsed;
             if (bytes !== null) this.rateSeconds.bytes += elapsed;
+            const receivedFrames2 = delta(videoStats, beforeVideo, "framesReceived");
+            add("receivedFrames", receivedFrames2);
+            if (receivedFrames2 !== null) this.rateSeconds.received += elapsed;
           }
           const interDelay = delta(videoStats, beforeVideo, "totalInterFrameDelay");
           const interSquared = delta(videoStats, beforeVideo, "totalSquaredInterFrameDelay");
@@ -7788,6 +8335,7 @@ Fingerprint: ${entry.fingerprint}`;
           return {
             Video: {
               decodedFps: field(this.rateSeconds.decoded > 0 ? totals.decoded / this.rateSeconds.decoded : null, "fps", "valid counter intervals"),
+              receivedFps: field(this.rateSeconds.received > 0 ? totals.receivedFrames / this.rateSeconds.received : null, "fps", "valid counter intervals"),
               presentedFps: field(this.rateSeconds.presented > 0 ? (totals.rendered - totals.dropped) / this.rateSeconds.presented : null, "fps", "valid quality intervals"),
               droppedFrames: field(has("dropped") ? totals.dropped : null, "frames", "session"),
               renderedFrames: field(has("rendered") ? totals.rendered : null, "frames", "session"),
@@ -7832,6 +8380,7 @@ Fingerprint: ${entry.fingerprint}`;
               timeStretchPercent: field(has("inserted") && has("removed") && has("audioSamples") && totals.audioSamples > 0 ? 100 * (totals.inserted + totals.removed) / totals.audioSamples : null, "%", "session")
             },
             LegacyDelay: this.legacyFields(),
+            Resources: this.resourceFields(),
             Input: {
               messagesSent: field(has("messages") ? totals.messages : null, "messages", "session")
             },
@@ -7852,6 +8401,16 @@ Fingerprint: ${entry.fingerprint}`;
               heapMaxMiB: field(this.heap.max, "MiB", "JS heap estimate"),
               timerDelayMaxMs: field(this.timerDelayMax, "ms", "sampler timer")
             }
+          };
+        }
+        resourceFields() {
+          var _a, _b, _c;
+          const r = this.resources, coverage = "TV-wide, not the app";
+          return {
+            cpuMean: field(r && r.cpuN > 0 ? r.cpuSum / r.cpuN : null, "%", coverage + ", sample mean"),
+            cpuMax: field((_a = r == null ? void 0 : r.cpuMax) != null ? _a : null, "%", coverage + ", sample max"),
+            freeFirstMb: field((_b = r == null ? void 0 : r.freeFirst) != null ? _b : null, "MB", coverage + ", first sample"),
+            freeLastMb: field((_c = r == null ? void 0 : r.freeLast) != null ? _c : null, "MB", coverage + ", last sample")
           };
         }
         legacyFields() {

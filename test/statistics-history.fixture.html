@@ -4,7 +4,8 @@
 <body style="margin:0;background:#111">
 <iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
 <script type="module">
-import {DiagnosticsStore} from '/client/gateway/src/diagnostics-store.mjs';
+import {WasmHistoryStore} from '/client/gateway/src/diagnostic-history-store.mjs';
+import {DiagnosticHistory} from '/client/gateway/src/diagnostic-history.mjs';
 import {WebRtcDiagnosticsSampler} from '/client/gateway/src/diagnostics-sampler.mjs';
 const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -12,13 +13,16 @@ const frame = document.getElementById('ui');
 const checks = [];
 function assert(condition,message){if(!condition)throw new Error(message);}
 function check(name,value){checks.push({name,value});}
-const context=(title,fps)=>({version:'4.0.4',build:'local',variant:'Normal',appId:'7',title,durationMs:600000,recordedMs:60000,
-  settings:{width:1920,height:1080,fps:60,codec:'h264'}});
+// The diagnosis screens are the WASM 4.0.4 ones: report, technical details, history with A/B selection,
+// a paged comparison and a delete confirmation.
+const context=title=>({version:'0.1.0',build:'abcdef123456',variant:'Normal',appId:'7',title,durationMs:600000,recordedMs:60000,
+  settings:{width:1920,height:1080,fps:60,codec:'h264',bitrateKbps:30000,audioChannels:2}});
 const sampler=new WebRtcDiagnosticsSampler({clock:{setTimeout(){return 1;},clearTimeout(){}}});
 sampler.start();const diagnosticGroups=sampler.stop().groups;
-const record=(id,title,fps,offset)=>({id,savedAt:1000+offset,context:context(title,fps),
-  groups:{...diagnosticGroups,Video:{...diagnosticGroups.Video,decodedFps:{value:fps,unit:'fps',coverage:'session'}},
-    Network:{...diagnosticGroups.Network,bitrateMbps:{value:30+offset/100,unit:'Mbps',coverage:'session'}}}});
+const field=(value,unit)=>({value,unit,coverage:'session'});
+const record=(id,title,fps,offset)=>({id,savedAt:1000+offset,context:context(title),
+  groups:{...diagnosticGroups,Video:{...diagnosticGroups.Video,decodedFps:field(fps,'fps'),presentedFps:field(fps-2,'fps'),droppedFrames:field(10+offset,'frames')},
+    Network:{...diagnosticGroups.Network,bitrateMbps:field(30+offset/100,'Mbps'),rttMs:field(3,'ms')}}});
 
 (async()=>{
   const result={status:'FAIL',code:'UNKNOWN',checks};
@@ -29,53 +33,96 @@ const record=(id,title,fps,offset)=>({id,savedAt:1000+offset,context:context(tit
     for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
     assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
     const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
-    const store=new DiagnosticsStore(w.localStorage);
+    const store=new WasmHistoryStore({storage:w.localStorage,tv:'Neo QLED',tizen:'9.0'});
+    // A session recorded by the earlier WebRTC format is still listed, as a previous report.
+    w.localStorage.setItem('vibelight.webrtc.diagnostics.v1',JSON.stringify({version:1,records:[record('d'.repeat(32),'Very old game',50,-900)]}));
     store.add(record('a'.repeat(32),'Old game',54,0));
     store.add(record('b'.repeat(32),'Middle game',57,10));
     store.add(record('c'.repeat(32),'Newest game',60,20));
+    const buttons=()=>[...d.querySelectorAll('#diagnosisList button')];
+    const rows=()=>[...byId('diagnosisRows').querySelectorAll('tr')];
+    const labels=()=>[...byId('diagnosisActions').querySelectorAll('button')].map(button=>button.textContent);
 
     byId('diagnosticsHistoryBtn').click();await wait(40);
     assert(byId('diagnosisDialog').open===true,'history dialog opens');
     assert(byId('diagnosisTitle').textContent==='Diagnosis history','history title');
-    assert(d.querySelectorAll('#diagnosisList button').length===3,'three records listed');
-    assert(byId('diagnosis-record-0').textContent.includes('Newest game'),'newest first');
-    check('list','3 records');
+    assert(buttons().length===4,'three sessions plus the imported previous report');
+    assert(buttons()[0].textContent.includes('Newest game')&&buttons()[0].textContent.includes('□'),'newest first, unselected');
+    assert(buttons()[3].textContent.includes('Previous report'),'the imported record is a previous report');
+    assert(byId('diagnosisConfig').textContent==='Choose any two records to compare. OK selects or deselects.','selection hint');
+    assert(JSON.stringify(labels())==='["View selected record","Compare 2 records","Clear selection","Close"]','history actions in the WASM order');
+    check('history','4 records, WASM actions');
 
-    byId('diagnosis-record-0').click();await wait(20);
-    assert(byId('diagnosisRows').querySelectorAll('tr').length>80,'complete diagnostic details rendered');
-    assert(byId('diagnosisDevice').textContent.includes('4.0.4'),'context rendered');
-    byId('diagnosis-record-1').click();await wait(20);
-    assert(byId('diagnosisDevice').textContent==='A/B comparison','compare mode');
-    const compareText=byId('diagnosisRows').textContent;
-    assert(compareText.includes('decodedFps')&&compareText.includes('-3'),'delta shown between A and B');
-    const fpsRow=[...byId('diagnosisRows').querySelectorAll('tr')].find(row=>row.cells[0]?.textContent==='Video · decodedFps');
-    assert(fpsRow?.cells[1]?.textContent==='60'&&fpsRow.cells[2]?.textContent==='57','actual A/B values shown');
-    assert(compareText.includes('firstDecodedFps')&&compareText.includes('heapStartMiB'),'new scalar groups compared');
+    buttons()[0].click();await wait(20);
+    assert(byId('diagnosis-record-0').textContent.startsWith('A'),'first choice is A');
+    assert(byId('diagnosisViewSelected').disabled===false&&byId('diagnosisCompare').disabled===true,'one record can be viewed, not compared');
+    buttons()[1].click();await wait(20);
+    assert(byId('diagnosis-record-1').textContent.startsWith('B'),'second choice is B');
+    buttons()[2].click();await wait(20);
+    assert(byId('diagnosis-record-2').textContent.startsWith('□'),'a third record cannot be chosen');
+    byId('diagnosisCompare').click();await wait(30);
+    assert(byId('diagnosisTitle').textContent==='Compare diagnoses','compare title');
+    assert(rows()[0].textContent.replace(/\s+/g,' ')==='MetricSession ASession BDifference B − A','compare header');
+    assert(rows().length===9,'eight metrics per page');
+    assert(byId('diagnosisFoot').textContent.startsWith('1 / 3'),'page 1 of 3');
+    assert(rows()[1].cells[0].textContent==='PC FPS'&&rows()[2].cells[0].textContent==='Received FPS','WASM metric names');
+    const fpsRow=rows().find(row=>row.cells[0]?.textContent==='Player FPS');
+    assert(fpsRow&&fpsRow.cells[1].textContent==='60.00 FPS'&&fpsRow.cells[2].textContent==='57.00 FPS'&&fpsRow.cells[3].textContent==='-3.00 FPS','actual A/B values and difference');
+    const missing=rows().find(row=>row.cells[0]?.textContent==='PC FPS');
+    assert(missing.cells[1].textContent==='No data','a metric without a source is "No data", not zero');
     const table=byId('diagnosisRows').parentElement.getBoundingClientRect();
-    assert(table.left>=0&&table.right<=w.innerWidth,'complete comparison fits TV width');
-    check('compare','delta');
+    assert(table.left>=0&&table.right<=w.innerWidth,'comparison fits TV width');
+    byId('diagnosisNext').click();await wait(20);
+    assert(byId('diagnosisFoot').textContent.startsWith('2 / 3')&&byId('diagnosisPrev').disabled===false,'next page');
+    byId('diagnosisClose').click();await wait(20);
+    assert(byId('diagnosisTitle').textContent==='Diagnosis history','Back returns to the history');
+    check('compare','paged A/B');
 
     byId('diagnosisClear').click();await wait(20);
-    assert(byId('diagnosisRows').querySelectorAll('tr').length===0,'clear removes details');
-    byId('diagnosis-record-0').click();await wait(20);
+    assert(buttons().every(button=>button.textContent.startsWith('□')),'clear selection');
+    buttons()[0].click();await wait(20);byId('diagnosisViewSelected').click();await wait(30);
+    assert(byId('diagnosisTitle').textContent==='Last diagnosis','a selected record opens as the report');
+    assert(JSON.stringify(rows().map(row=>row.cells[0].textContent))==='["Transmission","FPS","Smoothness","Network","Frames","PC","TV work","Audio","Events"]','nine summary rows');
+    assert(rows()[0].cells[1].textContent==='1920×1080 H264 60fps · 30.0/30.2 Mbps cfg/rx','transmission row');
+    assert(byId('diagnosisDevice').textContent.includes('Neo QLED · Tizen 9.0 · build abcdef123456'),'device line');
+    byId('diagnosisDetails').click();await wait(20);
+    assert(byId('diagnosisTitle').textContent==='Technical details'&&rows().length===8,'eight technical detail rows');
+    assert(byId('diagnosisFoot').textContent.startsWith('Clock ≠ input latency.'),'footnote');
+    byId('diagnosisClose').click();await wait(20);
+    assert(byId('diagnosisTitle').textContent==='Last diagnosis','Back returns to the report');
+    check('report','summary, details, back');
+
     byId('diagnosisDelete').click();await wait(20);
-    assert(byId('diagnosisConfirmDelete').hidden===false&&d.activeElement?.id==='diagnosisConfirmDelete','delete asks confirmation');
-    byId('diagnosisCancelDelete').click();await wait(20);
-    assert(d.querySelectorAll('#diagnosisList button').length===3,'cancel keeps the record');
-    byId('diagnosisDelete').click();await wait(20);
-    byId('diagnosisConfirmDelete').click();await wait(20);
-    assert(d.querySelectorAll('#diagnosisList button').length===2,'confirm deletes one record');
-    assert(new DiagnosticsStore(w.localStorage).list().length===2,'storage updated');
+    assert(byId('diagnosisTitle').textContent==='Delete diagnosis?','delete asks confirmation');
+    byId('diagnosisClose').click();await wait(20);
+    assert(byId('diagnosisTitle').textContent==='Last diagnosis','Cancel keeps the record');
+    byId('diagnosisDelete').click();await wait(20);byId('diagnosisDeleteConfirm').click();await wait(30);
+    assert(byId('diagnosisTitle').textContent==='Diagnosis history'&&buttons().length===3,'confirm deletes one record');
+    assert(DiagnosticHistory.create(w.localStorage).list().records.length===3,'storage updated');
     check('delete','confirmation + removal');
 
     byId('diagnosisClose').click();await wait(20);
+    assert(byId('diagnosisDialog').open===false,'Close leaves the history');
     byId('diagnosticsReportBtn').click();await wait(30);
-    assert(byId('diagnosisTitle').textContent==='Last diagnosis','last diagnosis title');
-    assert(byId('diagnosisRows').querySelectorAll('tr').length>=2,'last record details shown');
+    assert(byId('diagnosisTitle').textContent==='Last diagnosis'&&rows().length===9,'last diagnosis shows the newest report');
+    byId('diagnosisClose').click();await wait(20);
+    for(const [code,title,first] of [['pt-BR','Último diagnóstico','Transmissão'],['es','Último diagnóstico','Transmisión']]){
+      w.MenuI18n.choose(code);await wait(30);
+      byId('diagnosticsReportBtn').click();await wait(30);
+      assert(byId('diagnosisTitle').textContent===title&&rows()[0].cells[0].textContent===first,code+' report is translated: '+byId('diagnosisTitle').textContent+' / '+rows()[0].cells[0].textContent);
+      byId('diagnosisDetails').click();await wait(20);
+      assert(rows()[1].cells[0].textContent!=='Host cadence','details rows are translated in '+code);
+      byId('diagnosisDialog').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await wait(20);
+      byId('diagnosisClose')?.click();await wait(20);
+      if(byId('diagnosisDialog').open)byId('diagnosisClose').click();
+      await wait(20);
+    }
+    w.MenuI18n.choose('en');await wait(20);
+    byId('diagnosticsReportBtn').click();await wait(30);
     byId('diagnosisDialog').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
     await wait(20);
-    assert(byId('diagnosisDialog').open===false,'Escape closes');
-    check('last','details + close');
+    assert(byId('diagnosisDialog').open===false,'Back closes the report');
+    check('last','report + back');
     result.status='PASS';result.code='STATISTICS_HISTORY_OK';
   }catch(error){
     result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);

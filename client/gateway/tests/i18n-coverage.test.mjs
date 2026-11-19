@@ -19,14 +19,11 @@ const covered=text=>exact.has(text)||patterns.some(pattern=>pattern.test(text))|
 // The release notice and the reconnect label carry their own three languages in code.
 const OWN=['VibeLight WebRTC {0} is available.\nUpdate the TV app and PC gateway together.','VibeLight WebRTC {0} disponível.\nAtualize o app da TV e o gateway do PC juntos.',
   'VibeLight WebRTC {0} disponible.\nActualiza la app de TV y el gateway del PC juntos.','Reconectando ao jogo…','Reconectando al juego…'];
-// Statistics screens are replaced by the WASM diagnostics screens (parity plan W2), which brings their own rows.
-const DIAGNOSTICS_UNTIL_W2=['Compare 2','Delete…','No diagnostics recorded.','Statistics are stored only in this app.','Field','Result','Context differs:'];
 const EXEMPT=new Map([
   ...['Escape','Enter','Backspace','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyS','BrowserBack'].map(key=>[key,'keyboard key name']),
   ...['Xbox','PlayStation','Switch','Cross / A','Circle / B','Square / X','Triangle / Y','Create / Back','Options / Start'].map(name=>[name,'controller brand or button name']),
   ['VibeLight {0} · {0} · {0} · build {0}','version, variant, model and build identifiers'],
   ...OWN.map(text=>[text,'carries its own three languages']),
-  ...DIAGNOSTICS_UNTIL_W2.map(text=>[text,'replaced by the WASM diagnostics screens (W2)']),
   ...['VibeLight WebRTC {0} is available.','VibeLight WebRTC {0} disponível.','VibeLight WebRTC {0} disponible.','Atualização disponível','Actualización disponible'].map(text=>[text,'release notice carries its own three languages']),
 ]);
 const scan=file=>{
