@@ -35,6 +35,18 @@ test('SDP decoder negotiation cannot silently fall back to another codec',()=>{
       assert.throws(()=>verifyMediaSdp(sdp.replace(name+'/90000',otherName+'/90000'),settings),/codec|H264|H265|AV1|negotiate/i);
   }
 });
+test('4K H.264 and HDR HEVC answers cannot downgrade profile, level or packetization',()=>{
+  const audio='m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 stereo=1\r\n';
+  const h264='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 H264/90000\r\na=fmtp:96 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=640034\r\na=imageattr:96 send [x=[3840:3840],y=[2160:2160],fps=[60:60]]\r\n'+audio;
+  const h264Settings={...defaults,width:3840,height:2160,fps:60,codec:'h264',hdr:false};
+  verifyMediaSdp(h264,h264Settings,{offer:true});
+  assert.throws(()=>verifyMediaSdp(h264.replace('640034','640028'),h264Settings,{offer:true}),/profile|level/);
+  assert.throws(()=>verifyMediaSdp(h264.replace('packetization-mode=1','packetization-mode=0'),h264Settings,{offer:true}),/profile|level|packetization/);
+  const hevc='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 H265/90000\r\na=fmtp:96 profile-id=2;tier-flag=0;level-id=153\r\na=imageattr:96 send [x=[3840:3840],y=[2160:2160],fps=[60:60]]\r\n'+audio;
+  const hevcSettings={...defaults,width:3840,height:2160,fps:60,codec:'hevc',hdr:true};
+  verifyMediaSdp(hevc,hevcSettings,{offer:true});
+  assert.throws(()=>verifyMediaSdp(hevc.replace('profile-id=2','profile-id=1'),hevcSettings,{offer:true}),/HEVC|Main10|profile/);
+});
 test('mapping profiles isolate families, migrate enabled legacy mappings, and freeze stream choices',()=>{
   const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
   data.set('vibelight.webrtc.controller-mapping.v1',JSON.stringify({version:1,enabled:true,map:[2,1,0,3,4,5,6,7,8,9,10,11,12,13,14,15,16]}));
