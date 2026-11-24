@@ -85,8 +85,8 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
       const saved=trust.load(entry.fingerprint);return saved?()=>gateway.connect(saved):null;
     }});
   let quit=null;
-  const profileMenu=new StreamProfileMenu({document,scope,profiles:streamProfiles,
-    toast:message=>{try{document.querySelector?.('#snackbar')?.MaterialSnackbar?.showSnackbar({message,timeout:5000});}catch(_){/* No toast container. */}},
+  const toast=message=>{try{document.querySelector?.('#snackbar')?.MaterialSnackbar?.showSnackbar({message:typeof scope.MenuI18n?.text==='function'?scope.MenuI18n.text(message):message,timeout:5000});}catch(_){/* No toast container. */}};
+  const profileMenu=new StreamProfileMenu({document,scope,profiles:streamProfiles,toast,
     onChange:()=>library.updateSelection()});
   const library=new LibraryScreen({document,storage,trust,preferences,profiles:streamProfiles,
     onProfile:(entry,app)=>profileMenu.open({scope:'game',uid:entry.fingerprint,appId:app.id,title:app.title,
@@ -165,7 +165,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   document.getElementById('languageSettingsBtn')?.addEventListener('click',()=>{
     if(typeof scope.MenuI18n?.openSettings==='function'&&!scope.isDialogOpen)scope.MenuI18n.openSettings();
   });
-  maintenance=new MaintenanceSettings({document,preferences,trust,scope,
+  maintenance=new MaintenanceSettings({document,preferences,trust,scope,profiles:streamProfiles,toast,
     onRestored:()=>{reapplyAll();wakePlay.reset();warnings.sync();},
     onHostsCleared:()=>{library.back();hosts.render();}
   }).mount();

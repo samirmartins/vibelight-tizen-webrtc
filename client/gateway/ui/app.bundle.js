@@ -193,17 +193,18 @@
           }
         });
         let quit = null;
+        const toast = (message) => {
+          var _a2, _b2, _c2, _d2;
+          try {
+            (_d2 = (_b2 = (_a2 = document2.querySelector) == null ? void 0 : _a2.call(document2, "#snackbar")) == null ? void 0 : _b2.MaterialSnackbar) == null ? void 0 : _d2.showSnackbar({ message: typeof ((_c2 = scope.MenuI18n) == null ? void 0 : _c2.text) === "function" ? scope.MenuI18n.text(message) : message, timeout: 5e3 });
+          } catch (_) {
+          }
+        };
         const profileMenu = new StreamProfileMenu({
           document: document2,
           scope,
           profiles: streamProfiles,
-          toast: (message) => {
-            var _a2, _b2, _c2;
-            try {
-              (_c2 = (_b2 = (_a2 = document2.querySelector) == null ? void 0 : _a2.call(document2, "#snackbar")) == null ? void 0 : _b2.MaterialSnackbar) == null ? void 0 : _c2.showSnackbar({ message, timeout: 5e3 });
-            } catch (_) {
-            }
-          },
+          toast,
           onChange: () => library.updateSelection()
         });
         const library = new LibraryScreen({
@@ -393,6 +394,8 @@
           preferences,
           trust,
           scope,
+          profiles: streamProfiles,
+          toast,
           onRestored: () => {
             reapplyAll();
             wakePlay.reset();
@@ -1993,11 +1996,12 @@
     __defs.set("client/gateway/ui/settings-maintenance.mjs", function(__exports, __require2) {
       const { defaults } = __require2("client/gateway/src/preferences.mjs");
       class MaintenanceSettings {
-        constructor({ document: document2 = globalThis.document, preferences, trust = null, onRestored = () => {
+        constructor({ document: document2 = globalThis.document, preferences, trust = null, profiles = null, toast = () => {
+        }, onRestored = () => {
         }, onHostsCleared = () => {
         }, onHostDeleted = () => {
         }, scope = globalThis } = {}) {
-          Object.assign(this, { document: document2, preferences, trust, onRestored, onHostsCleared, onHostDeleted, scope });
+          Object.assign(this, { document: document2, preferences, trust, profiles, toast, onRestored, onHostsCleared, onHostDeleted, scope });
           this.listeners = [];
           this.active = null;
         }
@@ -2011,6 +2015,7 @@
           this.mounted = true;
           this.bind(this.document.getElementById("restoreDefaultsBtn"), "click", () => this.openRestore());
           this.bind(this.document.getElementById("removeAllHostsBtn"), "click", () => this.openRemoveHosts());
+          this.bind(this.document.getElementById("removeAllProfilesBtn"), "click", () => this.openRemoveProfiles());
           this.bind(this.document.getElementById("cancelRestoreDefaults"), "click", () => this.close());
           this.bind(this.document.getElementById("continueRestoreDefaults"), "click", () => this.restore());
           this.bind(this.document.getElementById("cancelDeleteHost"), "click", () => this.close());
@@ -2043,7 +2048,7 @@
         }
         close() {
           if (!this.active) return false;
-          const map = { restore: ["restoreDefaultsDialog", "restoreDefaultsDialogOverlay"], hosts: ["deleteHostDialog", "deleteHostDialogOverlay"], host: ["deleteHostDialog", "deleteHostDialogOverlay"] };
+          const map = { restore: ["restoreDefaultsDialog", "restoreDefaultsDialogOverlay"], hosts: ["deleteHostDialog", "deleteHostDialogOverlay"], host: ["deleteHostDialog", "deleteHostDialogOverlay"], profiles: ["deleteHostDialog", "deleteHostDialogOverlay"] };
           const [dialogId, overlayId] = map[this.active];
           const dialog = this.dialog(dialogId);
           if (this.onKey) dialog.removeEventListener("keydown", this.onKey);
@@ -2061,8 +2066,27 @@
           this.show("restore", "restoreDefaultsDialog", "restoreDefaultsDialogOverlay", "cancelRestoreDefaults");
           return true;
         }
+        title(text) {
+          const node = this.document.getElementById("deleteHostDialogTitle");
+          if (node) node.textContent = text;
+        }
+        // Confirms removing every PC and game profile; PCs, pairings and Settings stay (WASM 4.0.7).
+        openRemoveProfiles() {
+          if (!this.profiles || this.active) return false;
+          const counts = this.profiles.count();
+          if (counts.hosts === 0 && counts.games === 0) {
+            this.toast("No streaming profiles exist.");
+            return false;
+          }
+          this.title("Remove All Profiles");
+          const text = this.document.getElementById("deleteHostDialogText");
+          if (text) text.textContent = "Remove all PC and game profiles? Your Settings and PC pairings are kept.";
+          this.show("profiles", "deleteHostDialog", "deleteHostDialogOverlay", "cancelDeleteHost");
+          return true;
+        }
         openRemoveHosts() {
           if (!this.trust || this.active) return false;
+          this.title("Delete All Hosts");
           const text = this.document.getElementById("deleteHostDialogText");
           if (text) text.textContent = "Remove all saved PCs? Each PC will need to approve this TV again.";
           this.show("hosts", "deleteHostDialog", "deleteHostDialogOverlay", "cancelDeleteHost");
@@ -2082,12 +2106,20 @@
         openHostDelete(entry) {
           if (!this.trust || this.active || !entry) return false;
           this.hostTarget = entry;
+          this.title("Delete Host");
           const text = this.document.getElementById("deleteHostDialogText");
           if (text) text.textContent = `Remove ${entry.host} from this TV? The PC will need to approve this TV again.`;
           this.show("host", "deleteHostDialog", "deleteHostDialogOverlay", "cancelDeleteHost");
           return true;
         }
         removeHosts() {
+          var _a, _b;
+          if (this.active === "profiles") {
+            const removed = this.profiles.clearAll();
+            this.close();
+            this.toast(removed ? "All streaming profiles have been removed." : "Could not remove the profiles. Check storage and try again.");
+            return removed;
+          }
           if (!this.trust) return false;
           if (this.active === "host" && this.hostTarget) {
             try {
@@ -2095,6 +2127,7 @@
             } catch (_) {
               return false;
             }
+            (_a = this.profiles) == null ? void 0 : _a.forgetHost(this.hostTarget.fingerprint);
             const removed = this.hostTarget;
             this.hostTarget = null;
             this.close();
@@ -2107,6 +2140,7 @@
           } catch (_) {
             return false;
           }
+          (_b = this.profiles) == null ? void 0 : _b.clearAll();
           this.close();
           this.onHostsCleared();
           return true;

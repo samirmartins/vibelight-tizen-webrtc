@@ -249,7 +249,7 @@
     {
       "destination": "ui/index.html",
       "base_sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd",
-      "sha256": "fe1850ef8f37af8dc4bc06e500c078e9070ff5bce159a106dde5a9900b43a276",
+      "sha256": "707fe7f28f60d8e108bbc8e6c226835b8b90c77e52ad98e5c7cb40431c113cb7",
       "insertion": "  <script type=\"text/javascript\" src=\"../client/gateway/ui/app.bundle.js\"></script>\n",
       "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash.",
       "wasm_4_0_7_ports": [
@@ -267,13 +267,18 @@
           "item": "profiles.editor",
           "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
           "note": "stream-profile.css link and the libraryProfile button copied from wasm/index.html"
+        },
+        {
+          "item": "profiles.launch",
+          "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
+          "note": "removeAllProfilesBtn markup and focus entry"
         }
       ]
     },
     {
       "destination": "ui/platform/navigation.js",
       "base_sha256": "76c42dbecd3f9788ab960f7bd503487ed766ac3a75b041fc8081faf8786e9473",
-      "sha256": "fe13de4a003a03a434b1af7c37f2e04050352903016f2ccb205362fa912ce1dd",
+      "sha256": "9afbf666aea257a15084240602cbfc0187777e3a2e5ed82efd76d39cabd2e9e1",
       "reason": "Remove focus entries for the playback controls deleted by user decision D1 (frame pacing, game mode, adaptive audio jitter).",
       "wasm_4_0_7_ports": [
         {
@@ -285,6 +290,11 @@
           "item": "wake.setting",
           "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
           "note": "wakePlayPolicyBtn added to the HostSettings focus list"
+        },
+        {
+          "item": "profiles.launch",
+          "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
+          "note": "removeAllProfilesBtn markup and focus entry"
         }
       ]
     },

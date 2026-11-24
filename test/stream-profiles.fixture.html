@@ -41,6 +41,9 @@ function check(name,value){checks.push({name,value});}
       return run;
     };
     const saved=shell.preferences.load();
+    // The page snackbar queues messages, so record what is shown instead of reading its text.
+    const toasts=[],snackbar=d.querySelector('#snackbar').MaterialSnackbar,showOriginal=snackbar.showSnackbar.bind(snackbar);
+    snackbar.showSnackbar=data=>{toasts.push(data.message);return showOriginal(data);};
 
     // No profile: the session starts with the saved settings, byte for byte, and the message is the usual one.
     let run=await play('7');
@@ -105,7 +108,7 @@ function check(name,value){checks.push({name,value});}
     assert(JSON.stringify(stored())==='{"resolution":"854:480","frameRate":"30","bitrate":30.5,"codec":"H264","hdr":false}','the profile is stored, got '+JSON.stringify(stored()));
     assert(active()?.id==='libraryProfile','focus returns to the Profile button');
     assert(byId('libraryProfile').textContent==='Profile ●','a game with a profile shows the dot');
-    assert((d.querySelector('#snackbar')?.textContent||'').includes('Profile saved. It applies to the next stream.'),'a toast says it applies to the next stream, got '+d.querySelector('#snackbar')?.textContent);
+    assert(toasts.includes('Profile saved. It applies to the next stream.'),'a toast says it applies to the next stream, got '+JSON.stringify(toasts));
 
     // Back cancels without saving; Remove deletes the profile.
     await wait(450);
@@ -135,6 +138,35 @@ function check(name,value){checks.push({name,value});}
     assert(hostProfile&&hostProfile.bitrate===30&&hostProfile.audio==='Stereo','the PC profile is stored, got '+JSON.stringify(hostProfile));
     assert(active()?.id==='host-container-'+FP,'focus returns to the PC card, got '+active()?.id);
     check('profile-editor-pc',true);
+
+    // ---- Remove all profiles, and profiles that go with their PC ----
+    const toast=()=>toasts.join(' | ');
+    const removeBtn=byId('removeAllProfilesBtn');
+    assert(removeBtn&&removeBtn.getAttribute('aria-label')==='Remove all streaming profiles'&&removeBtn.textContent.trim()==='Remove all PC and game streaming profiles','Remove all profiles button');
+    shell.streamProfiles.clearAll();
+    removeBtn.click();await wait(60);
+    assert(!byId('deleteHostDialog').open&&toast().includes('No streaming profiles exist.'),'nothing to remove says so, got '+toast());
+    shell.streamProfiles.setHost(FP,{bitrate:5});shell.streamProfiles.setGame(FP,'7',{codec:'HEVC'});
+    removeBtn.click();await wait(60);
+    assert(byId('deleteHostDialog').open&&byId('deleteHostDialogTitle').textContent==='Remove All Profiles','confirmation dialog');
+    assert(byId('deleteHostDialogText').textContent==='Remove all PC and game profiles? Your Settings and PC pairings are kept.','confirmation text');
+    assert(active()?.id==='cancelDeleteHost','the confirmation opens on Cancel');
+    byId('cancelDeleteHost').click();await wait(60);
+    assert(shell.streamProfiles.count().games===1&&!byId('deleteHostDialog').open,'Cancel keeps the profiles');
+    removeBtn.click();await wait(60);byId('continueDeleteHost').click();await wait(60);
+    assert(shell.streamProfiles.count().hosts===0&&shell.streamProfiles.count().games===0,'Continue removes every profile');
+    assert(toast().includes('All streaming profiles have been removed.'),'confirmation toast, got '+toast());
+    assert(shell.trust.read().length===1&&shell.preferences.load().width===saved.width,'PCs and Settings are kept');
+    // A deleted PC takes its profiles with it.
+    shell.streamProfiles.setHost(FP,{bitrate:5});
+    shell.maintenance.openHostDelete(shell.trust.read()[0]);await wait(60);byId('continueDeleteHost').click();await wait(60);
+    assert(shell.trust.read().length===0&&shell.streamProfiles.get().hosts[FP]===undefined,'deleting a PC forgets its profiles');
+    // Removing every PC clears every profile.
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:FP,deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    shell.streamProfiles.setHost(FP,{bitrate:5});shell.streamProfiles.setHost('other',{bitrate:6});
+    shell.maintenance.openRemoveHosts();await wait(60);byId('continueDeleteHost').click();await wait(60);
+    assert(shell.trust.read().length===0&&shell.streamProfiles.count().hosts===0,'removing every PC clears every profile');
+    check('profiles-maintenance',true);
     result.status='PASS';result.code='STREAM_PROFILES_LAUNCH_OK';
   }catch(error){result.code=String(error&&error.message||error);}
   await post(result);

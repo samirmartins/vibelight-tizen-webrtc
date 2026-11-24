@@ -1028,7 +1028,8 @@ const Views = {
       'optimizeGamesBtn',
       'sortAppsListBtn',
       'wakePlayPolicyBtn',
-      'removeAllHostsBtn'
+      'removeAllHostsBtn',
+      'removeAllProfilesBtn'
     ]),
     up: function() {
       this.view.prevOption();
