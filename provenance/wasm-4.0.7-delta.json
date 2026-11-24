@@ -1,0 +1,1160 @@
+{
+ "base_commit": "b9d27ad49874384737c49862715cba9b44999b1b",
+ "base_tag": "v4.0.4",
+ "counts": {
+  "added": 58,
+  "modified": 65,
+  "removed": 38,
+  "unchanged": 135
+ },
+ "files": {
+  "CMakeLists.txt": {
+   "sha256": "a47e2fded01228c8aa51d6043737b651bd05f7ed32145579af962ec9f4e7c358",
+   "status": "modified"
+  },
+  "LICENSE": {
+   "sha256": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2",
+   "status": "unchanged"
+  },
+  "res/config.xml": {
+   "sha256": "b4b0d2f9fdf27829428f3f3c0060b449e0fbd1d009c80cbd46982b58fa255d28",
+   "status": "modified"
+  },
+  "res/icon.png": {
+   "sha256": "bd24ceeab8b87f7f9e738d1eabd8fa34778981323474e45311fbd54079179e8f",
+   "status": "unchanged"
+  },
+  "res/platform.js": {
+   "sha256": "a4eceb2da9ccf63070e576c20f44907e51694fd7ab5cfa4dbd6282c7c905d568",
+   "status": "unchanged"
+  },
+  "wasm/CPPLINT.cfg": {
+   "sha256": "09245c137ea81acae9aaae03d3fc4dd2f3c43de203cb530fec413182d5b8cc5c",
+   "status": "unchanged"
+  },
+  "wasm/app-lifecycle-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/app_lifecycle_test.js": {
+   "sha256": "362d44a9645e9826ce5902afaf67257445d3862d28cf62da2eca40c444930b15",
+   "status": "modified"
+  },
+  "wasm/auddec.cpp": {
+   "sha256": "dc570fab9f5ec76b6051b2f11e448d6cad8adf66c527574a52740db8fceab7f5",
+   "status": "unchanged"
+  },
+  "wasm/audio-telemetry-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/audio_cleanup_test.js": {
+   "sha256": "bc582b5c91cf95504c5805a1885f677facff14a155b38e446e78c47f4b6a052e",
+   "status": "unchanged"
+  },
+  "wasm/audio_recovery_test.js": {
+   "sha256": "848ab6752c5277b8c704006af5887733be605b85487501743844946807ca1b50",
+   "status": "unchanged"
+  },
+  "wasm/audio_ring.hpp": {
+   "sha256": "f2f571cf047aaeeb7be32f7957c4452657313102dbb7905cf48d87fb96686735",
+   "status": "unchanged"
+  },
+  "wasm/audio_ring_stress_test.cpp": {
+   "sha256": "4c31b8d203409c6068e945e9cf2289387900296e39ebfa278102a7137a9b1ec1",
+   "status": "unchanged"
+  },
+  "wasm/audio_ring_test.cpp": {
+   "sha256": "bfd95a6b0844820e336c66c98070e5f25b2607b43491b903c7935786fff3f938",
+   "status": "unchanged"
+  },
+  "wasm/audio_scheduler_test.js": {
+   "sha256": "217451679ed0e99c5fc3a6b895513432d0c6d2fbb8c22ed728cfaa29caa0a95d",
+   "status": "unchanged"
+  },
+  "wasm/audio_telemetry_test.js": {
+   "sha256": "813746d5e2d2624ce07261bed82656c2bcbd0230b51e66d21b3ee592e95f365a",
+   "status": "modified"
+  },
+  "wasm/audio_worklet_stress_test.js": {
+   "sha256": "a318834199d53a4324f1b5d00a94ccb6e94f9f89d3c5497c37e09b393c0ab0de",
+   "status": "unchanged"
+  },
+  "wasm/audio_worklet_test.js": {
+   "sha256": "fe076bfdd01303ac630ea9dd0f5f4dd92ee07d8a080b9fc5a0a2cf2bcf548e49",
+   "status": "unchanged"
+  },
+  "wasm/bitrate_presets_test.js": {
+   "sha256": "3dfc6d2105b781386240fb7367b9ed01947433cbeecdebf907b4dcc22b769de4",
+   "status": "added"
+  },
+  "wasm/branding-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/branding_test.js": {
+   "sha256": "8c93cb4bcedba194bad5508a8a318ab79a701f340c9762f5ecb0305110937403",
+   "status": "modified"
+  },
+  "wasm/certificate_resources_test.js": {
+   "sha256": "9d621403ebbb7519e7cdeab430f2900787d215f06116c51118abf9e353aff087",
+   "status": "unchanged"
+  },
+  "wasm/codec_configuration_test.js": {
+   "sha256": "ee0c34da5d7675d8da569778272b451ac8d8c63d2c5a9d76ec1ab7a55bad7e15",
+   "status": "modified"
+  },
+  "wasm/connection_warning_test.js": {
+   "sha256": "d4aa07e1b65d0dd6e7942524479cdde1f8610b2f1bffbf19f52bb92aa15e7c33",
+   "status": "modified"
+  },
+  "wasm/connectionlistener.cpp": {
+   "sha256": "fe4b16adb04c37f83bfb592ccd23a5768c91431284b3b84f4f8216919fe9d818",
+   "status": "unchanged"
+  },
+  "wasm/console_library_io_test.js": {
+   "sha256": "eefe02f730dc2385f936924b038436a11b006e63bb563bcad6c324dd2b4f0371",
+   "status": "unchanged"
+  },
+  "wasm/controller-access-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/controller-identity-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/controller-mapping-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/controller-menu-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/controller-test-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/controller_identity_menu_test.js": {
+   "sha256": "130803bb092baf74b0d667dcf0efa9b500463cec826c9611d89104e458048fb2",
+   "status": "unchanged"
+  },
+  "wasm/controller_identity_test.js": {
+   "sha256": "93114dd59f775cd2109174c96dd3aab33f41db4a6d43940e7a33638788c45cfb",
+   "status": "modified"
+  },
+  "wasm/controller_mapping_test.js": {
+   "sha256": "9994ab0eac8ad272c9a3d8f041eec386fb92e148b604b76aa081bf21f0d3e087",
+   "status": "modified"
+  },
+  "wasm/controller_menu_test.js": {
+   "sha256": "941883ee22c10b93740b8a5d46048fe63bc897719d5f6cd7b8444b826e1d5a2f",
+   "status": "modified"
+  },
+  "wasm/controller_settings_test.js": {
+   "sha256": "2b034ad7bc3cbed8729c1021f3bab3d631db5d9c9fa713db1545f936f0a51606",
+   "status": "modified"
+  },
+  "wasm/controller_test_mode_test.js": {
+   "sha256": "c6be93c2e078b25ba31464956adddf317f53f2d86be6b67504de703045e8c238",
+   "status": "unchanged"
+  },
+  "wasm/controller_tuning_test.js": {
+   "sha256": "3e9a4ea689b693b05c9534a8633f3212fec0214d7b972e12b36f2c163672d621",
+   "status": "unchanged"
+  },
+  "wasm/decoder_failure_test.js": {
+   "sha256": "4e9c39c66ff1760436581a90373d564abd976f5bb7410f41b187c3c62e7533b5",
+   "status": "unchanged"
+  },
+  "wasm/diagnostic_hints_test.js": {
+   "sha256": "cf626e6b3e1de8feacf15cc538ff76b419032c7cd5236a6c570443518659083a",
+   "status": "added"
+  },
+  "wasm/diagnostic_history_test.js": {
+   "sha256": "7d0f79e3ad179e38b3e7eabdd13cbbc2610530b2e872f2bb50c9fdefc0bea8ed",
+   "status": "unchanged"
+  },
+  "wasm/diagnostic_session_test.js": {
+   "sha256": "53354ba4297b3ccd04f26bc83131756c8332cca3082f8ff9c4e98c06c0c80088",
+   "status": "unchanged"
+  },
+  "wasm/diagnostic_view_test.js": {
+   "sha256": "593ececb9c31131f45d8912f3d704f3cbec05dadcc8929d1f7b7bd58c0891619",
+   "status": "modified"
+  },
+  "wasm/diagnostics_test.js": {
+   "sha256": "5aceb527df1db01548da6139125bf4b0b9bdf5ce6134509d07689daf2295c1b4",
+   "status": "unchanged"
+  },
+  "wasm/dispatcher/CPPLINT.cfg": {
+   "sha256": "5844cc960d811bada26fd1c4899559260c03c4be1a1510053de4752cac90c543",
+   "status": "unchanged"
+  },
+  "wasm/dispatcher/lib.hpp": {
+   "sha256": "04fba2b7bf60e48107d321745fa60aff54edc213721d5344dbca7bd615e64422",
+   "status": "unchanged"
+  },
+  "wasm/dispatcher_test.cpp": {
+   "sha256": "d0a0d3b7bd2043c0b59281d67ed1b7b59e5e7f725157d932da172d052a5daed3",
+   "status": "unchanged"
+  },
+  "wasm/display_cadence_test.js": {
+   "sha256": "bd2ef2cb4e1d7b4e0bce10b77ba70bfdd0cee1a8924d04bace27d032bb80c5f8",
+   "status": "modified"
+  },
+  "wasm/display_refresh_notify_test.js": {
+   "sha256": "4a141601d0bbf96b55b1462d4f10dd74d043f706afe874bfa2d277c86b4e46ce",
+   "status": "added"
+  },
+  "wasm/display_refresh_test.js": {
+   "sha256": "e1e016255e3df9cccaf0d718305f027c41a0d6f727512df7647bce3a83b2a9cd",
+   "status": "unchanged"
+  },
+  "wasm/embind_string_test.js": {
+   "sha256": "80304a4325b2c9e76cefe7186b66f598d6f9829c7419fd04de080116b7c83b41",
+   "status": "unchanged"
+  },
+  "wasm/experience-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/experience_scope_test.js": {
+   "status": "removed"
+  },
+  "wasm/fixtures/app-lifecycle-prelude.js": {
+   "sha256": "0d4bc27e6bee2860e4ed26d2349ba6c02b6bf45fdeb39a7ed3f96c564cfe37bb",
+   "status": "added"
+  },
+  "wasm/fixtures/console-library.cjs": {
+   "sha256": "14cdee3d680b9793e5682bed955f08208e49068a8b4864e9413facfce46ae986",
+   "status": "added"
+  },
+  "wasm/fixtures/diagnostic-runtime.cjs": {
+   "sha256": "9338468d4c7ae06444e21620e56b0c58f8f27984932031b6eaf3e23ac12e75f6",
+   "status": "unchanged"
+  },
+  "wasm/fixtures/embind-std-string.cjs": {
+   "sha256": "d8ff119a0169e9fdcb0c0f3f20ee394a441b1309d0b79808e482bc345aa17a09",
+   "status": "unchanged"
+  },
+  "wasm/fixtures/gamepad-snapshot-prelude.js": {
+   "sha256": "d079b791ef458289ac9ce4b93243087ca682304eedc822456859c63538aa19ca",
+   "status": "added"
+  },
+  "wasm/fixtures/host-availability.cjs": {
+   "sha256": "13d5d5d85bae2ec2a7d998b92b241d385360ba7510f892e8cab0ead353f94dfc",
+   "status": "added"
+  },
+  "wasm/fixtures/input-stubs.cpp": {
+   "sha256": "482dd540c07a0d632f97bfad32c0921be7ef4466d967f2d544180b66aa6b8cec",
+   "status": "added"
+  },
+  "wasm/fixtures/mini-dom.cjs": {
+   "sha256": "58f1b50a28d6c04f7c6118e5e58db665c46611744dcc82efa7a3f8a9c90c7b7d",
+   "status": "added"
+  },
+  "wasm/fixtures/navigation-fixture.cjs": {
+   "sha256": "813ab174b3358728ede15d6c0fee81d1aeba7961e60f5b20955034e67f5fb927",
+   "status": "added"
+  },
+  "wasm/fixtures/startup-app-prelude.js": {
+   "sha256": "6269b51599dcb6bd49888f5db38969ff56b5f57018a77d98aec0f2d0db838aed",
+   "status": "added"
+  },
+  "wasm/fixtures/stream-overlay.cjs": {
+   "sha256": "b1572ac8f19ea548451a34a4a665de290a8d4cbb0b85d530c761765b455a6cd2",
+   "status": "added"
+  },
+  "wasm/frame-pacing-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/frame_pacing.hpp": {
+   "sha256": "bb34dc065b524c18640525c3145cae9ff3f3b910d041a32727be876e4868b780",
+   "status": "unchanged"
+  },
+  "wasm/frame_pacing_fixture.c": {
+   "sha256": "a7bad94de0dff8444654819bdf738c6a07021bd3000e7f683863638d1e36570e",
+   "status": "unchanged"
+  },
+  "wasm/frame_pacing_test.cpp": {
+   "sha256": "cf0aba90e1ace358a460274ee74922b7c0e2cbdca2671ffb04d24ed6fb007d7e",
+   "status": "unchanged"
+  },
+  "wasm/frame_pacing_test.js": {
+   "sha256": "fe2db64cf2126050eeaf9b8aa4a39f7450442bdfab70abf2e59ca2a031157005",
+   "status": "modified"
+  },
+  "wasm/frozen-sources.json": {
+   "sha256": "e72ffcf82134749d5515bafa5826b2e3edf656835c699eb3840c8d3c2b8cb5fe",
+   "status": "added"
+  },
+  "wasm/gamepad-publication-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/gamepad.cpp": {
+   "sha256": "f027acbabdea0e0da9340a4975cc0b641c0971c08b7caae5d1f5b4f3ebe02eba",
+   "status": "unchanged"
+  },
+  "wasm/gamepad_multicontroller_test.js": {
+   "sha256": "5c75ef65a05f01622c067f12aeb3e80b9de1b0e7bd6a6ce5fa2fb0da0a4941cd",
+   "status": "modified"
+  },
+  "wasm/gamepad_publication_test.js": {
+   "sha256": "79fee8bc192423ed1ef847baab6ec70714fd81b2b37a31602f38a34ef8930a93",
+   "status": "modified"
+  },
+  "wasm/gamepad_snapshot_test.js": {
+   "sha256": "dd38e7bbbf4dfaa4a1275e1a4d7cae6a1475e3eefcbbbc7de253401ad351d00e",
+   "status": "modified"
+  },
+  "wasm/guide_help_test.js": {
+   "sha256": "9a62a6b38b9d065c5cc9ed1264d6feebe98e49f1e08e77efd286187115e21610",
+   "status": "unchanged"
+  },
+  "wasm/h264_sps.hpp": {
+   "sha256": "5a4fbdeb1bfbe2fc193d7329b29961234479c382d58581ac3ac4a972af7bad70",
+   "status": "unchanged"
+  },
+  "wasm/h264_sps_test.cpp": {
+   "sha256": "6fdeb50b3be2d73aee8ee88775f67c1c566de3658598e697770ad73920098902",
+   "status": "unchanged"
+  },
+  "wasm/h264_sps_test.js": {
+   "sha256": "b2a2d8902ee93d8b24ffedb267e32136340cfc7344889da7123a9828e18241b2",
+   "status": "unchanged"
+  },
+  "wasm/high_refresh_guard_test.js": {
+   "sha256": "3b305e21738ab276741f598f6488f1aeaa33fef177694607b46ee5e3b4529024",
+   "status": "added"
+  },
+  "wasm/high_refresh_launch_test.js": {
+   "sha256": "a81e5a3e27251984566fc3ff7fd5f88a40d42fa570481359f25af2d2a5af9ba6",
+   "status": "added"
+  },
+  "wasm/high_refresh_menu_test.js": {
+   "sha256": "8982a66e1f1e9fa959e7976ede6de3bfb01976c42ee3d50c68f106c062bca665",
+   "status": "added"
+  },
+  "wasm/high_refresh_settings_test.js": {
+   "sha256": "3c10e97e4f5d0f8345e53d2083858a5c391c2594c5a70bc35b6b1972619d5f5a",
+   "status": "added"
+  },
+  "wasm/high_refresh_test.js": {
+   "sha256": "d7056b7adf3cca0f37a47ef5272ee8ac7f8175da378c9f5c3bc13bcbf4daa70c",
+   "status": "added"
+  },
+  "wasm/high_refresh_wiring_test.js": {
+   "sha256": "478ae4e0fa8d98ad5018a51d9bf22172559e21458048720401aa67808e88dc7a",
+   "status": "added"
+  },
+  "wasm/host-connect-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/host_availability_test.js": {
+   "sha256": "a88243dd33f56752e4e36c47d0ead13c7b69edf26409a1656452bb49ff445768",
+   "status": "modified"
+  },
+  "wasm/host_connect_test.js": {
+   "sha256": "3f907ec04b98b884912eeef3c049b6ebfa2e3a5f72288af29e027047c5a6cc4a",
+   "status": "modified"
+  },
+  "wasm/host_connection_test.js": {
+   "sha256": "2fc39c84cee415f467ac1e9ac5dfa4c27efe0357d6e975d84ec8d8ced42aaf3f",
+   "status": "modified"
+  },
+  "wasm/host_discovery_test.js": {
+   "sha256": "8629998614bbb0b18afd277cb93caf40952cd39213f80f21b7ee142b6aef3a34",
+   "status": "added"
+  },
+  "wasm/host_opening_test.js": {
+   "sha256": "0b9a0cdb639577e3681e9ad90546893bd65a448e18ff0af28b5a1ceb9c557280",
+   "status": "unchanged"
+  },
+  "wasm/host_quit_test.js": {
+   "sha256": "2f1c2f36b52297558ee37c1405949db76fa757a429d660e15a667664726483bc",
+   "status": "modified"
+  },
+  "wasm/http.cpp": {
+   "sha256": "0193922d73451a925ad95af756059916621129da371bfdd6b52cd09a9b1140f2",
+   "status": "unchanged"
+  },
+  "wasm/http_empty_response_test.js": {
+   "sha256": "51708a02e8b549526f0ed8802769cf5229a22a1d828a431104b1f43fd6caf241",
+   "status": "unchanged"
+  },
+  "wasm/i18n_coverage_test.js": {
+   "sha256": "dbc7cfa69a7b6bd92d72588313d5b020f0393fea8c9edbc06549fab372cbd242",
+   "status": "added"
+  },
+  "wasm/index.html": {
+   "sha256": "aae9344d7e843d9a13fcc5bb86f65c1c8974920456b0b0a5fb4f31e13b61a453",
+   "status": "modified"
+  },
+  "wasm/input.cpp": {
+   "sha256": "98bfc389703cd272b3db5f7cfb90f5d44f1026ca9cc58017e0c63a4aeea28ec3",
+   "status": "modified"
+  },
+  "wasm/input_focus_test.js": {
+   "sha256": "a1ddbb3b1005841c040e9c927133309bff784cbb2cfff6509c5bd588b6474d7e",
+   "status": "modified"
+  },
+  "wasm/input_wake_test.js": {
+   "sha256": "e2d2fee8570a902ad3450cd88970c79bc7f812a71fa2750c7049a85d5dcc306c",
+   "status": "unchanged"
+  },
+  "wasm/interface-settings-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/interface_sounds_test.js": {
+   "sha256": "c50ba54ec8c72ae73b6f3c389af200332e854676c41f127658e23f0d86ec4862",
+   "status": "unchanged"
+  },
+  "wasm/launch_recovery_test.js": {
+   "sha256": "f575fdf60ec33b917199880d7480a32f0acfb793932ecba5e5e290d9bb00d0e2",
+   "status": "modified"
+  },
+  "wasm/libchelper.c": {
+   "sha256": "b3001286f7471e4bf6a717b98f5622b098bca63108826c0bd43742befacc1419",
+   "status": "unchanged"
+  },
+  "wasm/library-availability-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/library-cover-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/library-navigation-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/library-selection-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/library_after_stream_test.js": {
+   "sha256": "a2f3189f8679b1211d380abe674a628b44aa925940154b8403de8828ea8fc271",
+   "status": "added"
+  },
+  "wasm/library_availability_test.js": {
+   "sha256": "268dfa51b0ee768263281f8ce352e2a540bb7b3cfcb844cf4c0ef147db907064",
+   "status": "modified"
+  },
+  "wasm/library_cover_cache_test.js": {
+   "sha256": "e8faeb62c981ca639f4e3e9b32a29cfb4076d4dd6a5351a690a67b692af5aea5",
+   "status": "modified"
+  },
+  "wasm/library_focus_test.js": {
+   "sha256": "c1267d49f8b95ce37b7ed22979fac19b4633fe3f865d821d2ad0ba970b412e6d",
+   "status": "added"
+  },
+  "wasm/library_navigation_test.js": {
+   "sha256": "2cdc3a4e38c8e10536089ac35e988790e3bef0b1f12d4decfb52b29287929b57",
+   "status": "modified"
+  },
+  "wasm/library_pointer_test.js": {
+   "sha256": "56b5e5df24f6c1aa71ebf50e307398ae55b394e038109eeacdffcd5dde9861b0",
+   "status": "added"
+  },
+  "wasm/library_refresh_label_test.js": {
+   "sha256": "a41a1ebb653a19eab88c133fdd43929e40c8e2c8905a504f6ecee579ca5d7ff9",
+   "status": "added"
+  },
+  "wasm/library_refresh_test.js": {
+   "sha256": "9deecf08f806800529cf943a573a6790878c4efc2423eef5cbdb71f7ca72a232",
+   "status": "modified"
+  },
+  "wasm/library_selection_test.js": {
+   "sha256": "22746d4ebf35e72971a6ebd7387094e02df71af404fff4fbfdd8a25a9be9a4c0",
+   "status": "modified"
+  },
+  "wasm/main.cpp": {
+   "sha256": "405a510c8b86bc32d5f0ace850ff42f0c7ff4794cc9d09ed2e23006fc6a0a6c0",
+   "status": "unchanged"
+  },
+  "wasm/manual-library-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/menu-i18n-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/menu-recovery-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/menu_dialogs_test.js": {
+   "sha256": "19ef96e35d2e0d4c68e0227b135c1558ec6979d004bb88971953b6e9494aaf89",
+   "status": "unchanged"
+  },
+  "wasm/menu_feedback_test.js": {
+   "sha256": "7e4420e632dfe50ae49ee5df461a03e001575cc21fee3e319233ef04f415060a",
+   "status": "unchanged"
+  },
+  "wasm/menu_i18n_test.js": {
+   "sha256": "d75251e524f5448dd1b8ad23d2ed89be20e12267e8b13a02698affff3f6fd343",
+   "status": "modified"
+  },
+  "wasm/menu_recovery_test.js": {
+   "sha256": "eda13d08a7ffd2a039e7b3c1241ade6cbd74b8fd1389c688f8c192d28069ff87",
+   "status": "modified"
+  },
+  "wasm/menu_tools_test.js": {
+   "sha256": "c82d0ac8e0e9c5ef1c50e1b9aa69d252712e70188767df654310daa7313c253e",
+   "status": "unchanged"
+  },
+  "wasm/message_wording_test.js": {
+   "sha256": "b5b8f741da1561c37d0f2925f13b22d420f02474bff8ca87f75ad359c632c6d4",
+   "status": "added"
+  },
+  "wasm/moonlight_wasm.hpp": {
+   "sha256": "c28e9dd89bca0c9f5f18995c18c8978d177b02f8c0077bbe3694bd267f8341e4",
+   "status": "modified"
+  },
+  "wasm/mouse_capture_test.js": {
+   "sha256": "fa22e60723c455f0b2794e60ed08c2c1da48bc64dc5663732332d47426227511",
+   "status": "modified"
+  },
+  "wasm/native_toolchain_test.js": {
+   "sha256": "23afc1f608f7b493e281cd193d1e25578913d14877a52940bbd7be2ee1c0661a",
+   "status": "added"
+  },
+  "wasm/navigation_addhost_test.js": {
+   "sha256": "a8e44e310880eb1043251731c535525b5cae7eed963841887b92e07529e597ee",
+   "status": "added"
+  },
+  "wasm/navigation_confirm_focus_test.js": {
+   "sha256": "a0a6764c90097ec04f7e011a707e10010bcbc1288d9814770d9b41e37dad1451",
+   "status": "added"
+  },
+  "wasm/navigation_menu_test.js": {
+   "sha256": "304261acaf858646bbd08b71db9392f087375599c8bc6e74959d6f9be2129d24",
+   "status": "unchanged"
+  },
+  "wasm/navigation_settings_left_test.js": {
+   "sha256": "81931908e7b2669dede45db54da707b34caf5d37c4b536a31cb3fb29a35ae0b1",
+   "status": "added"
+  },
+  "wasm/navigation_settings_right_test.js": {
+   "sha256": "d24a95bdf5adcbbb10ee7f894cc1c867ee62f4130d548e7141e1a481e1b94492",
+   "status": "added"
+  },
+  "wasm/navigation_single_button_test.js": {
+   "sha256": "a4cfca8f6f77f5d1361ffa8ac0494497ec3c00f38f5f960bfd8fb3a2a4e9350c",
+   "status": "added"
+  },
+  "wasm/overlay-aggregation-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/overlay_aggregation_test.js": {
+   "sha256": "3d14dbd2d2a32568795e7fd7b63d9d63504e5be2fd06aa8dded2218ede314d43",
+   "status": "modified"
+  },
+  "wasm/pairing-text-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/pairing_validation_test.c": {
+   "sha256": "215f1015280b7de5d842cc9e734a08f338c9265a6dcfcf882bcdde7e60180ba1",
+   "status": "unchanged"
+  },
+  "wasm/pairing_validation_test.js": {
+   "sha256": "5474a2e1ef9ee9004631993a3505a89348944c6a10761678316e78e850794c30",
+   "status": "unchanged"
+  },
+  "wasm/performance_overlay_test.js": {
+   "sha256": "4d6da079747ffc2e0b62c477598f64420a45c87eeca1427adefa6fd1fb1cfd60",
+   "status": "unchanged"
+  },
+  "wasm/platform/app-lifecycle.js": {
+   "sha256": "99a02c0300ae940ff7deb3a04196a6aa7a0209a42bfd98ab0b8b5151fdb32573",
+   "status": "unchanged"
+  },
+  "wasm/platform/audio-worklet.js": {
+   "sha256": "683da08d9e844deafb495aa255c89502961468a3587fa22a5be5aca9e3c03368",
+   "status": "unchanged"
+  },
+  "wasm/platform/audio.js": {
+   "sha256": "3308b56e5af8c932958299ba39252ea641564c0187cbdb5f99ed2682a8ab38a3",
+   "status": "unchanged"
+  },
+  "wasm/platform/common.js": {
+   "sha256": "cb70be6ece665007ba8ba1bf9d28a50610a6809a444e478bb9d737ff4338eee7",
+   "status": "unchanged"
+  },
+  "wasm/platform/console-library.js": {
+   "sha256": "8b31875f3e0d24b718fcc1793d90ccccab35979f4ff70f66c58f9721f05e540e",
+   "status": "modified"
+  },
+  "wasm/platform/controller-identity.js": {
+   "sha256": "d0a374edc66a31ec5368a9a9f7abf44586114011c6f8433665fcc83dec066bfb",
+   "status": "unchanged"
+  },
+  "wasm/platform/controller-mapping-menu.js": {
+   "sha256": "6c964f258be9a924d41ee47e465623e1375b573b420532985b50d2adcc4789f1",
+   "status": "unchanged"
+  },
+  "wasm/platform/controller-mapping.js": {
+   "sha256": "b0be7d7269854830e329d9db2edfe9af52c2f746bc954dc7380a4bfbaeae65f8",
+   "status": "unchanged"
+  },
+  "wasm/platform/controller-tuning.js": {
+   "sha256": "ddecddada7e0ced42109e74c274abc592f2c35688fba4b5f78f466add7b19e0c",
+   "status": "unchanged"
+  },
+  "wasm/platform/diagnostic-hints.js": {
+   "sha256": "896a2d772b9746d9114c20e05cfe6e36679b422cc9b72af8ba4710db0191e16a",
+   "status": "added"
+  },
+  "wasm/platform/diagnostic-history.js": {
+   "sha256": "b91459e9c41a433e2c26c932411dbd59c2e83e0a3f9fe9c2ac09f19d20c7a0de",
+   "status": "modified"
+  },
+  "wasm/platform/diagnostic-view.js": {
+   "sha256": "558840708dcf824647974ed242441d92daf81dabe7255933bfdbdfa4cd7ffaca",
+   "status": "modified"
+  },
+  "wasm/platform/diagnostics.js": {
+   "sha256": "bd7afe11923a5bb454837d3f51f211a91285ada1e2a37d1cb4d60f0ecf61cc40",
+   "status": "unchanged"
+  },
+  "wasm/platform/display.js": {
+   "sha256": "26b2be0f2eb69747499424a37d1be234789c52a0aa9cf8a61a702d58df38c1a6",
+   "status": "modified"
+  },
+  "wasm/platform/focus-manager.js": {
+   "sha256": "68428be7a7c9fb1d488150b6ff78de6f0c48398067344dc4ca0b7a949df1bb4a",
+   "status": "unchanged"
+  },
+  "wasm/platform/gamepad.js": {
+   "sha256": "7911117858a07ead64632e2038ca88433158115ade5dcf6ccf7b3bd23128244d",
+   "status": "unchanged"
+  },
+  "wasm/platform/guide-help.js": {
+   "sha256": "607da9a2368d0b05b0ad54adcdd9d9d0f12230bbcc5e504bd3952d360ff92a14",
+   "status": "unchanged"
+  },
+  "wasm/platform/high-refresh-menu.js": {
+   "sha256": "795d5f9db7a9cc536239e41e2b716f11e1e9b7ead4a13ed7032d43d575f13b2e",
+   "status": "added"
+  },
+  "wasm/platform/high-refresh.js": {
+   "sha256": "2343962803d7a562108a7be5001806435bfdac91e3af34dc7c12853b1d257bea",
+   "status": "added"
+  },
+  "wasm/platform/index.js": {
+   "sha256": "199f9d60eb5fbfe3465bc1847580f47ade9cb5c1d254684a27fc5777fa2792d5",
+   "status": "modified"
+  },
+  "wasm/platform/interface-sounds.js": {
+   "sha256": "9893eb463723f8a7e15eb7c17db3b72491c8b6e48b9006d25e413747b25f96bd",
+   "status": "unchanged"
+  },
+  "wasm/platform/library-navigation.js": {
+   "sha256": "38bd8b86e84f34ae8c4aafa182cc0567abdd5a2e5981acb5cc5a99ed40e656e5",
+   "status": "unchanged"
+  },
+  "wasm/platform/menu-dialogs.js": {
+   "sha256": "60cfb75bd3316fcbdbf8c82b8d6eed0e75f7f36818ae230143e5e20a41ce4ee0",
+   "status": "unchanged"
+  },
+  "wasm/platform/menu-i18n.js": {
+   "sha256": "5e274df0d8cbe0fc82dae3b988d9ad82f684c749a06cff681c5aadcbabdd7326",
+   "status": "unchanged"
+  },
+  "wasm/platform/menu-tools.js": {
+   "sha256": "ff258c2015ae43d066cb933eb4ad97c079374ecc9b16bd8b214182b3f930f7c7",
+   "status": "modified"
+  },
+  "wasm/platform/menu-translations.js": {
+   "sha256": "9b1464540434b5edd0bc51acaef0075767079b19240ebc626fb2b3d8a50bbd08",
+   "status": "modified"
+  },
+  "wasm/platform/messages.js": {
+   "sha256": "aceeb0be85d28f110240e526ad8756a44ba3031811580c407d4d095391c60714",
+   "status": "modified"
+  },
+  "wasm/platform/navigation.js": {
+   "sha256": "d0aac2c973783b4c8fef236d880bef0ac49b3f328a028dcf7f683e762da81d03",
+   "status": "modified"
+  },
+  "wasm/platform/quick-help.js": {
+   "sha256": "93b7d6e20def7207afaaefbddc6a36931a2bbccc9069580fd0c4e7c8f98dba75",
+   "status": "unchanged"
+  },
+  "wasm/platform/release-update.js": {
+   "sha256": "9d814d3a7cc57dc1783d8d434b2287c34a941f7e79647a421db79d7c240621af",
+   "status": "unchanged"
+  },
+  "wasm/platform/remote_controller.js": {
+   "sha256": "7df2c68e1a3d2f2962e9355b81f54d99a958e7406c744ea3ba41e56b13c63a1a",
+   "status": "modified"
+  },
+  "wasm/platform/stream-overlay.js": {
+   "sha256": "97e9d2455d51c5d87b84000d117d645328189300bd8217468b99d99fc60548a9",
+   "status": "modified"
+  },
+  "wasm/platform/stream-profile-menu.js": {
+   "sha256": "d05c33fdce7847bdf0930655aae3109d374b75b446cb71235da8420e6a011b11",
+   "status": "added"
+  },
+  "wasm/platform/stream-profiles.js": {
+   "sha256": "f7ddaeee3e42ad4a48fc796b781b7b96c0c80b8e933275d62415a4bc08e65a10",
+   "status": "added"
+  },
+  "wasm/platform/stream-session.js": {
+   "sha256": "f69951e44ecf25a9e17632c5dcc294345479f0299d9cf49f4a22606659dd9803",
+   "status": "unchanged"
+  },
+  "wasm/platform/stream-shortcuts.js": {
+   "sha256": "5c4acc120199463151656affd067a0c0d10b91567c7eb46cd5c9b389ba912106",
+   "status": "added"
+  },
+  "wasm/platform/stream-startup.js": {
+   "sha256": "43d223f1266654117ea70aa974eb02d6eb54f1f7c0fc6f0d33b1c36a1fe08102",
+   "status": "modified"
+  },
+  "wasm/platform/stream-text.js": {
+   "sha256": "e98d69305769a0f35f4cc6a59d42468778a70f70dcc532c2c5a870617f625916",
+   "status": "added"
+  },
+  "wasm/platform/wake-and-play.js": {
+   "sha256": "d3f29cbf04d10f6d2bd7c362b9dd7ba2f5932d31a479eec2f974959d2c4300ef",
+   "status": "added"
+  },
+  "wasm/protocol_fuzz_test.js": {
+   "sha256": "7b14858392b7c9beb3287fa3c3502dec6b483fbf21b722c41864adb2ddedce25",
+   "status": "added"
+  },
+  "wasm/protocol_ownership_test.js": {
+   "sha256": "26bb7bbcd9b86aedf793053e7bf7a74514125fa30702de7af99179667bba0db3",
+   "status": "unchanged"
+  },
+  "wasm/quick_help_test.js": {
+   "sha256": "f5dcfcf1ed3273f36d45088683f1b58799f5320c3c25a45d676f82b650b0efd2",
+   "status": "unchanged"
+  },
+  "wasm/quit_identity_test.js": {
+   "sha256": "cb5e105444cc64cb094ba6838a80dd6c6dd4a5c4229deb33e0cd6c46bc6f6a6a",
+   "status": "unchanged"
+  },
+  "wasm/release-update-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/release_security_test.js": {
+   "sha256": "fa1511fd0f5ae291487c716880c997c8f05a65609dbf4f77e11753140c407cf4",
+   "status": "unchanged"
+  },
+  "wasm/release_update_test.js": {
+   "sha256": "3789b9d78994877ff410257b1f0057791b9fb5e1d689e1905c0d6a63b467f309",
+   "status": "unchanged"
+  },
+  "wasm/remote_controller_test.js": {
+   "sha256": "d85c06d2c805d79af498d6bfffc6d50fd1aff2d1f09fe3fd7a2195dd1bafe17c",
+   "status": "added"
+  },
+  "wasm/review-corrections-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/review_scope_test.js": {
+   "status": "removed"
+  },
+  "wasm/rtsp_defensive_test.js": {
+   "sha256": "18eea195a7b1c3c99ff545ab0dc4b217735a699d866414d79592fdd3df157b6c",
+   "status": "unchanged"
+  },
+  "wasm/rumble-default-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/rumble-work-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/rumble_safety_test.js": {
+   "sha256": "79fa948d24f9521b0b08073dec8927e66bd8acdf52462e1ec1fc9a163bcd42cd",
+   "status": "modified"
+  },
+  "wasm/rumble_work_test.js": {
+   "sha256": "fd7dccefd5210731471ab6bd4adeb05f01bca952acb63d6e7cac6d9c7d4d38eb",
+   "status": "modified"
+  },
+  "wasm/runtime_privacy_test.js": {
+   "sha256": "3afb81149c3d2352e3cf1b3e59a9e9920eaa1dee8347528d0ef70a42c9fe0410",
+   "status": "modified"
+  },
+  "wasm/scope_contract_test.js": {
+   "sha256": "748e2fde4b8d8e5b107107b0a3cfced44ddf51f6b233ac3f22a39c0a96e22db9",
+   "status": "modified"
+  },
+  "wasm/session-transition-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/session_callback_test.js": {
+   "sha256": "89c39d628dc7ec830babe5a07cf46056967c3edcf742cd18368e065b6c38dc9f",
+   "status": "unchanged"
+  },
+  "wasm/session_lifecycle.hpp": {
+   "sha256": "a7cdc6dad041eec15b68994212f699db5dc7920488150883738528a80ef516e5",
+   "status": "unchanged"
+  },
+  "wasm/session_lifecycle_test.js": {
+   "sha256": "0540b6811c2eb88217b7cf7d5ce8602cd3773adf50959c2e96fe1b0f5f10c825",
+   "status": "unchanged"
+  },
+  "wasm/session_transition_test.js": {
+   "sha256": "209952220a9b515e77a92cae4a99f4749362b09c3a503c96b640de86aba95b50",
+   "status": "modified"
+  },
+  "wasm/shared-paths-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/shared_paths_test.js": {
+   "sha256": "6d07e6356d6ce054f159c6c8ed3b3c251c66c9b88c55fae056cb64d93f240e83",
+   "status": "modified"
+  },
+  "wasm/stage5-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/startup_app_test.js": {
+   "sha256": "38a9a5bd48190b6e4e2f7a3de480ab82f4a07c08ff03db2778ee0838d9d3db6a",
+   "status": "modified"
+  },
+  "wasm/static/css/console-controls.css": {
+   "sha256": "d2eb2817113d1c2bda345eb9d72d3ff01d17708e46d9bc10b9325989f64cca1b",
+   "status": "unchanged"
+  },
+  "wasm/static/css/console-library.css": {
+   "sha256": "a5f3739430f470059f22348763ec1ec265c11a809c52f0d62731596c49965a3c",
+   "status": "unchanged"
+  },
+  "wasm/static/css/controller-mapping.css": {
+   "sha256": "5871a13c9f30d26343285884cf96814e9408bc45905929c34b6e9a0a84b8165d",
+   "status": "unchanged"
+  },
+  "wasm/static/css/material-icons.css": {
+   "sha256": "31132669123b6a4f49c7e7836f8c08ce52ec6acee72096218222c53c00652080",
+   "status": "unchanged"
+  },
+  "wasm/static/css/material.min.css": {
+   "sha256": "4a26d7e6188dd3476f9858d732cf5586ed785f3f3beaa1da0970bc3d0ea7ffe2",
+   "status": "unchanged"
+  },
+  "wasm/static/css/menu-i18n.css": {
+   "sha256": "d57ea5d2e5f55359a079b81a181ab16a03a09e5672182e8667f321bb629338bf",
+   "status": "unchanged"
+  },
+  "wasm/static/css/menu-tools.css": {
+   "sha256": "7bd2b5c3d1f002a079d7166fb3f84a3210391ab2dea48637ebc31ce6e8710e35",
+   "status": "modified"
+  },
+  "wasm/static/css/roboto.css": {
+   "sha256": "884d2d69b9d84d0f0953f7c08b0dd6bcb378638dd7167a94a26837a4c3afa8f5",
+   "status": "unchanged"
+  },
+  "wasm/static/css/settings-experience.css": {
+   "sha256": "d0cd85cd84ce97cc5ac0cf580532f16809b0fb87dcc7ca55889d76ec87100060",
+   "status": "modified"
+  },
+  "wasm/static/css/stream-overlay.css": {
+   "sha256": "fd7b2fa480394cb99b4935636502f4c6db0c431cdf0e2f9b779ca2aaf594b2eb",
+   "status": "modified"
+  },
+  "wasm/static/css/stream-profile.css": {
+   "sha256": "9b60b48ba34564d129f7c29c4b1ea970edcccde7c82745bb0b582219a9e2ec4c",
+   "status": "added"
+  },
+  "wasm/static/css/style.css": {
+   "sha256": "c4a96c1e2ec4de3abeedc6812fe7de5339d1aa60a54f245ef3f4310117acbae2",
+   "status": "unchanged"
+  },
+  "wasm/static/css/vibelight.css": {
+   "sha256": "aaa6bfdf3abd12115c07f8b7d8cc9c09173219c790b6417de6664a2dc4b4d637",
+   "status": "unchanged"
+  },
+  "wasm/static/curl/ca-bundle.crt": {
+   "sha256": "d19f2150fd8cff18969a8acdbc529b015dbb207125487d31d2b83564a34c8048",
+   "status": "unchanged"
+  },
+  "wasm/static/favicon/favicon.png": {
+   "sha256": "5c08a469de0c4ebf01522a9ea073f3aab01d59dbcf0c4e991b7573f30f599ef3",
+   "status": "unchanged"
+  },
+  "wasm/static/fonts/MaterialIcons-Regular.woff2": {
+   "sha256": "8265f64786397d6b832d1ca0aafdf149ad84e72759fffa9f7272e91a0fb015d1",
+   "status": "unchanged"
+  },
+  "wasm/static/fonts/Roboto-Regular_latin-ext.woff2": {
+   "sha256": "896eba1c5e50ed9f9f81de76084f6ecd86388a79c209bc871dc2b31933cc70af",
+   "status": "unchanged"
+  },
+  "wasm/static/fonts/Roboto-Regular_latin.woff2": {
+   "sha256": "db44c6b7985f942465865cfe688770803ab464ec35fb9aefaeccc052e9b74b2a",
+   "status": "unchanged"
+  },
+  "wasm/static/js/jquery-2.2.0.min.js": {
+   "sha256": "8a102873a33f24f7eb22221e6b23c4f718e29f85168ecc769a35bfaed9b12cce",
+   "status": "unchanged"
+  },
+  "wasm/static/js/material.min.js": {
+   "sha256": "3c27eee3e7e742ba78c0d9956e337579a5f82db3af39e8da6f450e8632decebc",
+   "status": "unchanged"
+  },
+  "wasm/static/js/mdns-browser/main.js": {
+   "sha256": "75df7ddb1a50544199bfa463ed6f01e4e80bcfe27dd2a602758b2ceead1cc4ea",
+   "status": "unchanged"
+  },
+  "wasm/static/js/utils.js": {
+   "sha256": "de05926db89392a925792ef1673ee9ea236ab5001862eb554fa33fe7ef0e6e93",
+   "status": "modified"
+  },
+  "wasm/static/res/controller-art-NOTICE.txt": {
+   "sha256": "715d6d4bb1c0063507f308c47965a6991d2f2f57a594fbbe13d861e961343b97",
+   "status": "unchanged"
+  },
+  "wasm/static/res/controller-dualsense-LICENSE.txt": {
+   "sha256": "66d304bbbcd564b27cb68917440732675b47fd2689c4da40b71a328a0a3c71a8",
+   "status": "unchanged"
+  },
+  "wasm/static/res/controller-dualsense.png": {
+   "sha256": "be3f79845b3de12defaeb548d42cbe1b1cc7b496858110a6fb5895cfb50802c2",
+   "status": "unchanged"
+  },
+  "wasm/static/res/controller-ps5.png": {
+   "sha256": "abe60880d5efbf03b0ec3f98d8978d692f555390a801edd00133fffb891fae7c",
+   "status": "unchanged"
+  },
+  "wasm/static/res/controller-switch.png": {
+   "sha256": "a1eacf1e50a6ad998ee1ce3b9df831b364ce4784cc09a36dde42c75894032401",
+   "status": "unchanged"
+  },
+  "wasm/static/res/controller-xbox.png": {
+   "sha256": "24d8170fe200631c7aa03bd067f8d14e30e46c34ccdae54bf20d11c430f79f97",
+   "status": "unchanged"
+  },
+  "wasm/static/res/flags/br.svg": {
+   "sha256": "303cc339a13459af758833b0c5ae82d91494c345ee7c37b19341bff86a4da7e2",
+   "status": "unchanged"
+  },
+  "wasm/static/res/flags/es.svg": {
+   "sha256": "09ba6a37970da0e00619b884573f814d04fd7a0b8786290876fc4467fd078e90",
+   "status": "unchanged"
+  },
+  "wasm/static/res/flags/us.svg": {
+   "sha256": "9d9d9ba78e5a124cef969c5908d83c833b322d092af36252c3a291c08eb01661",
+   "status": "unchanged"
+  },
+  "wasm/static/res/guide-qr.svg": {
+   "sha256": "045d4f42cc7156dbc75259fc4d6db2a585effaab864c0b52269525cf2f5339fd",
+   "status": "unchanged"
+  },
+  "wasm/static/res/ic_add_to_queue_white_48px.svg": {
+   "sha256": "d42906ad4ba6789ed90aba5b2a52dc46d6a9476f2a779a312664afc0349e31d0",
+   "status": "unchanged"
+  },
+  "wasm/static/res/ic_arrow_drop_down_48px.svg": {
+   "sha256": "9c6d7bbd0f4c1799a9bb911decf5a172d796daceedf12cecc7b9f560ed285969",
+   "status": "unchanged"
+  },
+  "wasm/static/res/ic_menu_white_48px.svg": {
+   "sha256": "6709c4ae4f45b7500644e73109b98ec1dc27ddeb74b379994a42fac59e6a4b54",
+   "status": "unchanged"
+  },
+  "wasm/static/res/ic_moonlight_logo.svg": {
+   "sha256": "6fd0ee4fe5b4aad5abaa5d5c9acb9f7d1bda0abadfe9d1582115de9b4ba16aa2",
+   "status": "unchanged"
+  },
+  "wasm/static/res/ic_remove_from_queue_white_48px.svg": {
+   "sha256": "8a5d321a7b2b1da12638f6306be7504743338e1b0c416e3956de04af4715b5ee",
+   "status": "unchanged"
+  },
+  "wasm/static/res/ic_restart_alt_48px.svg": {
+   "sha256": "972aba78a4df54da534153c1f2b4424ae881188d0e2b632407d5eca6b0e47a3d",
+   "status": "unchanged"
+  },
+  "wasm/static/res/ic_tv_remote_48px.svg": {
+   "sha256": "e205a7b56ec168e1e48cfa592820069a13298e89e331e2710068a34687cee960",
+   "status": "unchanged"
+  },
+  "wasm/static/res/ic_tv_white_48px.svg": {
+   "sha256": "a30fa2728264bb7bdf82a3b8e2959a67c25c4b0e0989306e0b1fce2d85605304",
+   "status": "unchanged"
+  },
+  "wasm/static/res/placeholder_error.svg": {
+   "sha256": "372c575ea3e2b52beeb867d8baec27a6cbd695477b8326322c35084babc7727a",
+   "status": "unchanged"
+  },
+  "wasm/static/res/vibelight-logo.png": {
+   "sha256": "a09cf8211299e39a6db2eab4f0e8cf2dac7e302820a2d57bbc9b6717161e5238",
+   "status": "unchanged"
+  },
+  "wasm/static/res/vibelight-mark.png": {
+   "sha256": "7275975f436a831d17b0c320f70219c3520dc04972289fb4c4c76c60c82570c7",
+   "status": "unchanged"
+  },
+  "wasm/static/res/vibelight-splash.png": {
+   "sha256": "acc03da79d64e2e2d7e26ec5bd18d6fe5a129369990cb4282d7ff6965be7471f",
+   "status": "unchanged"
+  },
+  "wasm/stop_notification_test.js": {
+   "sha256": "c524514d7bb58645e2e2976e333811e0dc1598d393e243f3030f4695c4f3fdae",
+   "status": "unchanged"
+  },
+  "wasm/storage_recovery_test.js": {
+   "sha256": "614053df3692d7948fe29f497f177541042b81a8d918d0784d3f8738b29b3c60",
+   "status": "unchanged"
+  },
+  "wasm/stream-overlay-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/stream-return-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/stream_overlay_shortcuts_test.js": {
+   "sha256": "208325b34ada8e05985a84b401a6d54013dea4badae601dd73a8af6dd99f6879",
+   "status": "added"
+  },
+  "wasm/stream_overlay_test.js": {
+   "sha256": "01d48341dd8f71507828bb6ad0ac1b9490bda5f2bcc45c93d4cfeee10bee7fc8",
+   "status": "modified"
+  },
+  "wasm/stream_overlay_text_test.js": {
+   "sha256": "e076a757be37f09c54813cb8c3553ffd958cd19e76d83c8de04ea04df90bb649",
+   "status": "added"
+  },
+  "wasm/stream_profile_editor_test.js": {
+   "sha256": "adf33201333ef2efae4b11f7a96b09c532cd934f940d14104c82223ad046ba61",
+   "status": "added"
+  },
+  "wasm/stream_profile_entries_test.js": {
+   "sha256": "e625cce69a01cfe6a1b59025727f05d3994e7e9f5980f9e780d96ffd15ce52ee",
+   "status": "added"
+  },
+  "wasm/stream_profile_menu_test.js": {
+   "sha256": "bf98de88e92a27d51dbcf2a4666bdba82a50bc50c2c394163244716dda34ac51",
+   "status": "added"
+  },
+  "wasm/stream_profiles_launch_test.js": {
+   "sha256": "0e8cacd1748a3ea056234bfc0ac59c40d3602a6bb4f0e4ff17581b21347da4e0",
+   "status": "added"
+  },
+  "wasm/stream_profiles_test.js": {
+   "sha256": "7dbb7c7f6ee76912a015fb1460ecd162236caf091a2accdb2d4620a681545dca",
+   "status": "added"
+  },
+  "wasm/stream_return_test.js": {
+   "sha256": "fedb7fae3168949ea1ebee850444bf0104bbd96cf9549570d5056b2444d59f5e",
+   "status": "modified"
+  },
+  "wasm/stream_session_test.js": {
+   "sha256": "1cff2532df04cc9bf52a97763e5b757d0acad9fa1df4e91e09083be390c1774e",
+   "status": "unchanged"
+  },
+  "wasm/stream_shortcuts_test.js": {
+   "sha256": "b99b03237866b5b2cfa4c47f1b8756466ea9714ff2d9c040c6c45bf8a9fd4b0b",
+   "status": "added"
+  },
+  "wasm/stream_startup_test.js": {
+   "sha256": "51e84cd2f119f4eb1b07a06e2f5081a6cc0196033518bc7f491885b659b555c7",
+   "status": "modified"
+  },
+  "wasm/stream_text_test.js": {
+   "sha256": "73b74a2fc592b96e5cd9c57039a5562543de73d229af756c309ce626c782013b",
+   "status": "added"
+  },
+  "wasm/stream_warning_recovery_test.js": {
+   "sha256": "627147f8912463d45a84f6343a65331952948978b590c8297e3b0a8f3fd2b786",
+   "status": "unchanged"
+  },
+  "wasm/telemetry_lifecycle_test.js": {
+   "sha256": "f0a438bc761b27b368734a7c404b08328697b8162528ae619f21d9cd12cdb5d4",
+   "status": "unchanged"
+  },
+  "wasm/test_runner_test.js": {
+   "sha256": "94deb02e49deddc9bf09b52cdd24ae697859dd72e1447d4da09a2b2fb4ed33d7",
+   "status": "modified"
+  },
+  "wasm/timeout_helper_test.js": {
+   "sha256": "b137e0f6fc1962b095e734e0f8f476c248bbd67623fb5b1c11037ee7458f4724",
+   "status": "unchanged"
+  },
+  "wasm/utf8_text_test.js": {
+   "sha256": "28a014579b9bc2028bb741e620bae35644a1064699822661782037a7f7ffb359",
+   "status": "added"
+  },
+  "wasm/video-recovery-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/video-transport-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/video_recovery_fixture.c": {
+   "sha256": "1ea7e51e8b9db0594bb871088223f4f41e306af0256f3da953ed23d343e92189",
+   "status": "unchanged"
+  },
+  "wasm/video_recovery_fixture.cpp": {
+   "sha256": "a30f19daac05a1c27c4d5e22015b180b6da96dfbf50a090216a90244859c9330",
+   "status": "unchanged"
+  },
+  "wasm/video_recovery_test.js": {
+   "sha256": "b8530f06ffdf8e311dcf3f5beff74b31e964b9845695b6c2c73937fe987a9268",
+   "status": "modified"
+  },
+  "wasm/video_telemetry.hpp": {
+   "sha256": "a0b5bcf59afa0196da2f7bbbaee5e7d03967cddec2bd86d14df6eeb0b1fec840",
+   "status": "unchanged"
+  },
+  "wasm/video_telemetry_test.cpp": {
+   "sha256": "d15cae4a64f272419ed9d519ed81075415aa006572e99636054770673accfbfc",
+   "status": "unchanged"
+  },
+  "wasm/video_timing.hpp": {
+   "sha256": "a7e75aa76954219bf94ef3512205f2f6952023778828d298d0c4b53363cda5cc",
+   "status": "unchanged"
+  },
+  "wasm/video_timing_test.cpp": {
+   "sha256": "f652b117c48ba5d69e3b4ce7688a8dfb8c4547ba10af0061f4ae056243f9d7c4",
+   "status": "unchanged"
+  },
+  "wasm/video_transport_fixture.c": {
+   "sha256": "31b80d994779099e91fc2da181358ab1ea7d85c032e55fd52a78a561cba08d63",
+   "status": "unchanged"
+  },
+  "wasm/video_transport_scope_test.js": {
+   "status": "removed"
+  },
+  "wasm/video_transport_test.js": {
+   "sha256": "857de6074f57b5b64a2881735b02f03e61ae63a7acf2c446ba62830c9ff598aa",
+   "status": "unchanged"
+  },
+  "wasm/wake-play-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/wake_and_play_library_test.js": {
+   "sha256": "13a8bfcaf0d132fa2290a865ad7868bdf9ea14a563663a675f35d77d5fdfcc53",
+   "status": "added"
+  },
+  "wasm/wake_and_play_rules_test.js": {
+   "sha256": "681bd58dd93442baaba861aeee03fc941c60fd4cdab0c9abcc06fcd83dd31acc",
+   "status": "added"
+  },
+  "wasm/wake_and_play_settings_test.js": {
+   "sha256": "26a5cc6328cfcc9cccb73279992cf2563ef5e0587b49771badd0e0b168b68e9e",
+   "status": "added"
+  },
+  "wasm/wake_and_play_wait_test.js": {
+   "sha256": "0c51e8f19a477eeaf87aa2219d67e474521615fe3c3bab982d5e22e310d24f94",
+   "status": "added"
+  },
+  "wasm/wake_and_play_wiring_test.js": {
+   "sha256": "d1163ee26f89fcab264e135a1eee711e9b4d170c26bbf563bfebac3a28225503",
+   "status": "added"
+  },
+  "wasm/wake_play_test.js": {
+   "sha256": "3b30dad7fd57658be7535b65e07fd7f3cc4cfe90e09d9772f878c0d8f1be5ae9",
+   "status": "modified"
+  },
+  "wasm/wakeonlan.hpp": {
+   "sha256": "b1fe7aa9c84dbf3b56bae53dd0fa4b8943189bd2eab2ac5b02f6cb3bc086cb6d",
+   "status": "unchanged"
+  },
+  "wasm/wakeonlan_test.cpp": {
+   "sha256": "78cbcef1ef697568d6740bbf007c80d698aabcb782499a944e9032e02be2c45b",
+   "status": "unchanged"
+  },
+  "wasm/warning-text-scope.cjs": {
+   "status": "removed"
+  },
+  "wasm/wasmplayer.cpp": {
+   "sha256": "e73c476a3f6e5f6c17195b7e284d4dc2e348f994e4278bda4fce0806eff9d183",
+   "status": "modified"
+  }
+ },
+ "reference_commit": "b59b80e17f72c41468deade14416e6f556942593",
+ "reference_tag": "v4.0.7"
+}
