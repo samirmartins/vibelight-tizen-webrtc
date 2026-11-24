@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Streaming profiles at launch, parity with WASM 4.0.7</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
+    const FP='a'.repeat(64),starts=[];let stateCb=null;
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:FP,deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    shell.hosts.render();
+    shell.library.clientFactory=()=>({
+      ready:true,connect:async()=>{},listApps:async()=>({version:1,type:'apps',apps:[{id:'7',title:'Alpha'},{id:'8',title:'Beta'}]}),
+      artwork:async()=>({available:false}),send:async()=>{},close(){}
+    });
+    shell.game.factories={
+      sampler:()=>({active:false,start(){},stop(){return {groups:{},notes:[]};},snapshot(){return {live:{},groups:{},samples:1,durationMs:1};}}),
+      media:()=>({}),input:()=>({attach(){},channel(){},prepare(){},start(){},stop(){},suppress(){}}),
+      session:(gw,media,input,onState)=>{stateCb=onState;return {
+        start:async(appId,settings)=>{starts.push({appId,settings});},dispose(){},disconnect(){return true;},
+        endHostGame(){return Promise.resolve();},isPending(){return false;},isEndingHostGame(){return false;}};}
+    };
+    d.querySelector('#host-grid .host-container').click();await wait(80);
+    const play=async id=>{
+      shell.library.focusCard(id);await wait(30);byId('libraryPlay').click();await wait(60);
+      const run=starts[starts.length-1];
+      shell.game.cancelStartup();await wait(60);
+      return run;
+    };
+    const saved=shell.preferences.load();
+
+    // No profile: the session starts with the saved settings, byte for byte, and the message is the usual one.
+    let run=await play('7');
+    assert(run.appId==='7'&&JSON.stringify(run.settings)===JSON.stringify(saved),'no profile keeps the saved settings');
+
+    // A PC profile and a game profile: the game wins field by field; another game gets only the PC profile.
+    assert(shell.streamProfiles.setHost(FP,{resolution:'1280:720',bitrate:15,audio:'51Surround'}),'PC profile saved');
+    assert(shell.streamProfiles.setGame(FP,'7',{bitrate:25,codec:'HEVC',hdr:true,frameRate:'30'}),'game profile saved');
+    const message=()=>byId('streamStartupMessage').textContent;
+    shell.library.focusCard('7');await wait(30);byId('libraryPlay').click();await wait(60);
+    run=starts[starts.length-1];
+    const got=[run.settings.width,run.settings.height,run.settings.fps,run.settings.bitrateKbps,run.settings.codec,run.settings.hdr,run.settings.audioChannels];
+    assert(JSON.stringify(got)==='[1280,720,30,25000,"hevc",true,6]','game over PC over Settings: '+JSON.stringify(got));
+    assert(message().includes(' · Game profile: 720p · 30 FPS · 25 Mbps · HEVC · HDR on · 5.1 Surround Sound'),'the start message names the origin and fields, got '+message());
+    shell.game.cancelStartup();await wait(60);
+    run=await play('8');
+    assert(run.settings.bitrateKbps===15000&&run.settings.width===1280&&run.settings.codec===saved.codec,'another game gets only the PC profile');
+
+    // HDR with H.264 starts without HDR and says so.
+    shell.streamProfiles.setHost(FP,{bitrate:10});shell.streamProfiles.clearGame(FP,'7');
+    shell.preferences.save({...saved,hdr:true,codec:'hevc'});
+    shell.streamProfiles.setHost(FP,{bitrate:10,codec:'H264'});
+    shell.library.focusCard('8');await wait(30);byId('libraryPlay').click();await wait(60);
+    run=starts[starts.length-1];
+    assert(run.settings.hdr===false&&run.settings.codec==='h264','HDR is dropped when the profile codec is H.264');
+    assert(message().includes('HDR is off in this profile: it needs HEVC or AV1.'),'the notice is shown, got '+message());
+    shell.game.cancelStartup();await wait(60);
+    shell.preferences.save(saved);
+    check('profiles-launch',true);
+    result.status='PASS';result.code='STREAM_PROFILES_LAUNCH_OK';
+  }catch(error){result.code=String(error&&error.message||error);}
+  await post(result);
+})();
+</script>
+</body>
+</html>

@@ -72,6 +72,7 @@
       const { HostsSettings } = __require2("client/gateway/ui/settings-hosts.mjs");
       const { WakePlaySetting } = __require2("client/gateway/ui/settings-wake-play.mjs");
       const { WakePlayFlow } = __require2("client/gateway/ui/wake-play-flow.mjs");
+      const { createStreamProfiles } = __require2("client/gateway/src/stream-profiles.mjs");
       const { MaintenanceSettings } = __require2("client/gateway/ui/settings-maintenance.mjs");
       const { TrustStore } = __require2("client/gateway/src/trust-store.mjs");
       const { WakeStore } = __require2("client/gateway/src/wake-store.mjs");
@@ -122,6 +123,7 @@
           new HostsSettings({ document: document2, preferences }).mount()
         ];
         const wakePlay = new WakePlaySetting({ document: document2, storage }).mount();
+        const streamProfiles = createStreamProfiles(storage);
         const trust = new TrustStore(storage);
         let maintenance = null;
         const reapplyAll = () => reapply();
@@ -163,6 +165,11 @@
           preferences,
           scope,
           warnings,
+          profiles: streamProfiles,
+          hostUid: () => {
+            var _a2, _b2;
+            return (_b2 = (_a2 = library.entry) == null ? void 0 : _a2.fingerprint) != null ? _b2 : null;
+          },
           gateway: null,
           onStart: () => {
             updates == null ? void 0 : updates.cancel();
@@ -512,6 +519,7 @@
         return {
           preferences,
           panes,
+          streamProfiles,
           wakePlay,
           wakePlayFlow,
           mappingMenu,
@@ -1357,6 +1365,211 @@
         }
       }
       __exports.WakePlayFlow = WakePlayFlow;
+    });
+    __defs.set("client/gateway/src/stream-profiles.mjs", function(__exports, __require2) {
+      const RESOLUTIONS = ["854:480", "1280:720", "1920:1080", "2560:1440", "3840:2160"];
+      const FRAME_RATES = ["30", "60"];
+      const CODECS = ["H264", "HEVC", "AV1"];
+      const AUDIO = ["Stereo", "51Surround", "71Surround"];
+      function createStreamProfiles(storage) {
+        var key = "vibelight.stream-profiles.v1";
+        var FIELDS = ["resolution", "frameRate", "bitrate", "codec", "hdr", "audio"];
+        var MAX_HOSTS = 32, MAX_GAMES = 300;
+        var BLOCKED = ["__proto__", "constructor", "prototype"];
+        function validUid(uid) {
+          return typeof uid === "string" && uid.length > 0 && uid.length <= 128 && BLOCKED.indexOf(uid) === -1;
+        }
+        function validAppId(appId) {
+          return typeof appId === "number" && Number.isInteger(appId) && appId >= 0 && appId <= 9999999999 || typeof appId === "string" && /^[0-9]{1,10}$/.test(appId);
+        }
+        function validBitrate(value) {
+          return typeof value === "number" && isFinite(value) && value >= 0.5 && value <= 150 && Math.round(value * 2) === value * 2;
+        }
+        function valid(profile) {
+          if (!profile || typeof profile !== "object" || Array.isArray(profile)) return false;
+          var names = Object.keys(profile);
+          for (var i = 0; i < names.length; i++) if (FIELDS.indexOf(names[i]) === -1) return false;
+          if ("resolution" in profile && RESOLUTIONS.indexOf(profile.resolution) === -1) return false;
+          if ("frameRate" in profile && FRAME_RATES.indexOf(profile.frameRate) === -1) return false;
+          if ("bitrate" in profile && !validBitrate(profile.bitrate)) return false;
+          if ("codec" in profile && CODECS.indexOf(profile.codec) === -1) return false;
+          if ("hdr" in profile && typeof profile.hdr !== "boolean") return false;
+          if ("audio" in profile && AUDIO.indexOf(profile.audio) === -1) return false;
+          return !(profile.codec === "H264" && profile.hdr === true);
+        }
+        function copyProfile(profile) {
+          var out = {};
+          FIELDS.forEach(function(name) {
+            if (name in profile) out[name] = profile[name];
+          });
+          return out;
+        }
+        function isEmpty(profile) {
+          return Object.keys(profile).length === 0;
+        }
+        function sanitize(raw) {
+          var out = { version: 1, hosts: {} };
+          if (!raw || typeof raw !== "object" || raw.version !== 1 || !raw.hosts || typeof raw.hosts !== "object" || Array.isArray(raw.hosts)) return out;
+          Object.keys(raw.hosts).forEach(function(uid) {
+            if (!validUid(uid) || Object.keys(out.hosts).length >= MAX_HOSTS) return;
+            var entry = raw.hosts[uid], clean = {};
+            if (!entry || typeof entry !== "object") return;
+            if (entry.host && valid(entry.host) && !isEmpty(entry.host)) clean.host = copyProfile(entry.host);
+            if (entry.games && typeof entry.games === "object" && !Array.isArray(entry.games)) {
+              var games = {}, count2 = 0;
+              Object.keys(entry.games).forEach(function(appId) {
+                var profile = entry.games[appId];
+                if (!validAppId(appId) || !valid(profile) || isEmpty(profile) || count2 >= MAX_GAMES) return;
+                games[appId] = copyProfile(profile);
+                count2++;
+              });
+              if (count2) clean.games = games;
+            }
+            if (clean.host || clean.games) out.hosts[uid] = clean;
+          });
+          return out;
+        }
+        function clone(state2) {
+          return sanitize(JSON.parse(JSON.stringify(state2)));
+        }
+        var state = { version: 1, hosts: {} };
+        try {
+          state = sanitize(JSON.parse(storage.getItem(key)));
+        } catch (e) {
+        }
+        function commit(next) {
+          try {
+            storage.setItem(key, JSON.stringify(next));
+          } catch (e) {
+            return false;
+          }
+          state = next;
+          return true;
+        }
+        function get() {
+          return clone(state);
+        }
+        function gameCount(entry) {
+          return entry && entry.games ? Object.keys(entry.games).length : 0;
+        }
+        function setHost(uid, profile) {
+          if (!validUid(uid) || !valid(profile)) return false;
+          var next = clone(state), entry = next.hosts[uid] || {};
+          if (!next.hosts[uid] && Object.keys(next.hosts).length >= MAX_HOSTS) return false;
+          if (isEmpty(profile)) delete entry.host;
+          else entry.host = copyProfile(profile);
+          if (entry.host || entry.games) next.hosts[uid] = entry;
+          else delete next.hosts[uid];
+          return commit(next);
+        }
+        function setGame(uid, appId, profile) {
+          if (!validUid(uid) || !validAppId(appId) || !valid(profile)) return false;
+          var id = String(appId), next = clone(state), entry = next.hosts[uid] || {};
+          if (!next.hosts[uid] && Object.keys(next.hosts).length >= MAX_HOSTS) return false;
+          var games = entry.games || {};
+          if (!(id in games) && !isEmpty(profile) && gameCount(entry) >= MAX_GAMES) return false;
+          if (isEmpty(profile)) delete games[id];
+          else games[id] = copyProfile(profile);
+          if (Object.keys(games).length) entry.games = games;
+          else delete entry.games;
+          if (entry.host || entry.games) next.hosts[uid] = entry;
+          else delete next.hosts[uid];
+          return commit(next);
+        }
+        function clearHost(uid) {
+          return validUid(uid) ? setHost(uid, {}) : false;
+        }
+        function clearGame(uid, appId) {
+          return validUid(uid) && validAppId(appId) ? setGame(uid, appId, {}) : false;
+        }
+        function forgetHost(uid) {
+          if (!validUid(uid)) return false;
+          var next = clone(state);
+          delete next.hosts[uid];
+          return commit(next);
+        }
+        function clearAll() {
+          return commit({ version: 1, hosts: {} });
+        }
+        function count() {
+          var hosts = 0, games = 0;
+          Object.keys(state.hosts).forEach(function(uid) {
+            if (state.hosts[uid].host) hosts++;
+            games += gameCount(state.hosts[uid]);
+          });
+          return { hosts, games };
+        }
+        function hasGame(uid, appId) {
+          return validUid(uid) && validAppId(appId) && Object.prototype.hasOwnProperty.call(state.hosts, uid) && !!state.hosts[uid].games && Object.prototype.hasOwnProperty.call(state.hosts[uid].games, String(appId));
+        }
+        function resolve(uid, appId) {
+          var out = { source: "none", fields: {}, values: {} };
+          if (!validUid(uid) || !Object.prototype.hasOwnProperty.call(state.hosts, uid)) return out;
+          var entry = state.hosts[uid], layers = [];
+          if (entry.host) layers.push(["host", entry.host]);
+          if (validAppId(appId) && entry.games && Object.prototype.hasOwnProperty.call(entry.games, String(appId)))
+            layers.push(["game", entry.games[String(appId)]]);
+          layers.forEach(function(layer) {
+            FIELDS.forEach(function(name) {
+              if (name in layer[1]) {
+                out.values[name] = layer[1][name];
+                out.fields[name] = layer[0];
+              }
+            });
+            out.source = layer[0];
+          });
+          return out;
+        }
+        function effective(uid, appId, global, limits) {
+          var resolved = resolve(uid, appId), notes = [];
+          var values = {}, fields = {};
+          FIELDS.forEach(function(name) {
+            values[name] = global[name];
+          });
+          if (resolved.source === "none") return { source: "none", fields: {}, values, notes };
+          FIELDS.forEach(function(name) {
+            if (name in resolved.values) {
+              values[name] = resolved.values[name];
+              fields[name] = resolved.fields[name];
+            }
+          });
+          var maxWidth = limits && limits.maxWidth;
+          if (fields.resolution && typeof maxWidth === "number" && Number(values.resolution.split(":")[0]) > maxWidth) {
+            values.resolution = global.resolution;
+            delete fields.resolution;
+            notes.push("resolution-over-panel-limit");
+          }
+          if (values.hdr === true && values.codec === "H264") {
+            values.hdr = false;
+            notes.push("hdr-needs-hevc-or-av1");
+          }
+          return { source: resolved.source, fields, values, notes };
+        }
+        return {
+          FIELDS,
+          RESOLUTIONS,
+          FRAME_RATES,
+          CODECS,
+          AUDIO,
+          valid,
+          get,
+          count,
+          hasGame,
+          resolve,
+          effective,
+          setHost,
+          setGame,
+          clearHost,
+          clearGame,
+          forgetHost,
+          clearAll
+        };
+      }
+      __exports.RESOLUTIONS = RESOLUTIONS;
+      __exports.FRAME_RATES = FRAME_RATES;
+      __exports.CODECS = CODECS;
+      __exports.AUDIO = AUDIO;
+      __exports.createStreamProfiles = createStreamProfiles;
     });
     __defs.set("client/gateway/ui/settings-maintenance.mjs", function(__exports, __require2) {
       const { defaults } = __require2("client/gateway/src/preferences.mjs");
@@ -5112,6 +5325,7 @@ Fingerprint: ${entry.fingerprint}`;
       const { StreamMenu } = __require2("client/gateway/ui/stream-menu.mjs");
       const { StreamStartup } = __require2("client/gateway/ui/stream-startup.mjs");
       const { GameDiagnostics } = __require2("client/gateway/ui/statistics-view.mjs");
+      const { globalValues, applyProfile, profileSuffix } = __require2("client/gateway/src/stream-profile-settings.mjs");
       class GameScreen {
         constructor({
           document: document2 = globalThis.document,
@@ -5127,10 +5341,12 @@ Fingerprint: ${entry.fingerprint}`;
           },
           factories = {},
           warnings = null,
-          reconnect = null
+          reconnect = null,
+          profiles = null,
+          hostUid = () => null
         } = {}) {
           var _a, _b;
-          Object.assign(this, { document: document2, storage, preferences, gateway, scope, onExit, onStart, onPlayed, factories, warnings, reconnect });
+          Object.assign(this, { document: document2, storage, preferences, gateway, scope, onExit, onStart, onPlayed, factories, warnings, reconnect, profiles, hostUid });
           this.inGame = false;
           this.session = null;
           this.input = null;
@@ -5202,9 +5418,20 @@ Fingerprint: ${entry.fingerprint}`;
           this.refresh.stop();
           this.onStart();
           this.init();
-          const settings = this.preferences.load();
+          let settings = this.preferences.load(), suffix = "";
+          try {
+            const uid = this.hostUid();
+            const effective = this.profiles && uid ? this.profiles.effective(uid, appId, globalValues(settings)) : null;
+            if (effective && effective.source !== "none") {
+              settings = applyProfile(settings, effective);
+              const i18n = this.scope.MenuI18n;
+              suffix = profileSuffix(effective, (text) => typeof (i18n == null ? void 0 : i18n.text) === "function" ? i18n.text(text) : text);
+            }
+          } catch (_) {
+          }
           const video = this.el("wasm_module");
           this.startupFailed = false;
+          this.startup.suffix = suffix;
           this.startup.begin();
           const media = ((_c = this.factories.media) != null ? _c : ((v, gw) => new WebRtcMedia(v, (message) => gw.send(message), (channel) => this.input.channel(channel))))(video, this.gateway);
           let reconnect = null;
@@ -7811,6 +8038,7 @@ Fingerprint: ${entry.fingerprint}`;
           Object.assign(this, { document: document2, i18n, scope, onCancel });
           this.activeState = false;
           this.previousFocus = null;
+          this.suffix = "";
           this.panel = (_b = (_a = document2.getElementById) == null ? void 0 : _a.call(document2, "streamStartupPanel")) != null ? _b : null;
           this.message = (_d = (_c = document2.getElementById) == null ? void 0 : _c.call(document2, "streamStartupMessage")) != null ? _d : null;
           this.cancelButton = (_f = (_e = document2.getElementById) == null ? void 0 : _e.call(document2, "streamStartupCancel")) != null ? _f : null;
@@ -7832,18 +8060,19 @@ Fingerprint: ${entry.fingerprint}`;
           this.previousFocus = (_a = this.document.activeElement) != null ? _a : null;
           this.panel.hidden = false;
           (_d = (_c = (_b = this.document.body) == null ? void 0 : _b.classList) == null ? void 0 : _c.add) == null ? void 0 : _d.call(_c, "stream-starting");
-          this.stage(STAGES.begin);
+          this.stage(STAGES.begin, this.suffix);
           (_f = (_e = this.cancelButton) == null ? void 0 : _e.focus) == null ? void 0 : _f.call(_e);
           (_h = (_g = this.document).addEventListener) == null ? void 0 : _h.call(_g, "keydown", this.onKey, true);
           return true;
         }
-        stage(message) {
+        // The suffix (the profile in use, already translated) follows the first two stages, as in the release.
+        stage(message, suffix = "") {
           if (!this.activeState || !this.message) return false;
-          this.message.textContent = this.text(message);
+          this.message.textContent = this.text(message) + suffix;
           return true;
         }
         progress(state) {
-          if (state === "starting") this.stage(STAGES.host);
+          if (state === "starting") this.stage(STAGES.host, this.suffix);
           else if (state === "starting-webrtc" || state === "offer" || state === "connecting") this.stage(STAGES.player);
           return this.activeState;
         }
@@ -7877,6 +8106,7 @@ Fingerprint: ${entry.fingerprint}`;
           var _a, _b, _c, _d, _e;
           if (!this.activeState) return false;
           this.activeState = false;
+          this.suffix = "";
           if (this.panel) this.panel.hidden = true;
           (_c = (_b = (_a = this.document.body) == null ? void 0 : _a.classList) == null ? void 0 : _b.remove) == null ? void 0 : _c.call(_b, "stream-starting");
           (_e = (_d = this.document).removeEventListener) == null ? void 0 : _e.call(_d, "keydown", this.onKey, true);
@@ -9323,6 +9553,177 @@ Fingerprint: ${entry.fingerprint}`;
         }
       }
       __exports.DiagnosticTrend = DiagnosticTrend;
+    });
+    __defs.set("client/gateway/src/stream-profile-settings.mjs", function(__exports, __require2) {
+      const { describeProfile } = __require2("client/gateway/src/stream-profile-editor.mjs");
+      const AUDIO_BY_CHANNELS = { 2: "Stereo", 6: "51Surround", 8: "71Surround" };
+      const CHANNELS_BY_AUDIO = { Stereo: 2, "51Surround": 6, "71Surround": 8 };
+      function globalValues(settings) {
+        var _a;
+        return {
+          resolution: `${settings.width}:${settings.height}`,
+          frameRate: String(settings.fps),
+          bitrate: settings.bitrateKbps / 1e3,
+          codec: String(settings.codec).toUpperCase(),
+          hdr: settings.hdr === true,
+          audio: (_a = AUDIO_BY_CHANNELS[settings.audioChannels]) != null ? _a : "Stereo"
+        };
+      }
+      function applyProfile(settings, effective) {
+        var _a;
+        if (!effective || effective.source === "none") return settings;
+        const values = effective.values, [width, height] = values.resolution.split(":").map(Number);
+        return {
+          ...settings,
+          width,
+          height,
+          fps: Number(values.frameRate),
+          bitrateKbps: Math.round(values.bitrate * 1e3),
+          codec: String(values.codec).toLowerCase(),
+          hdr: values.hdr === true,
+          audioChannels: (_a = CHANNELS_BY_AUDIO[values.audio]) != null ? _a : settings.audioChannels
+        };
+      }
+      const NOTICES = {
+        "resolution-over-panel-limit": "This TV cannot show the profile resolution; using the Settings resolution.",
+        "hdr-needs-hevc-or-av1": "HDR is off in this profile: it needs HEVC or AV1."
+      };
+      function profileSuffix(effective, words = (text) => text) {
+        var _a, _b;
+        const parts = describeProfile(effective, words);
+        let text = " · " + words(effective.source === "game" ? "Game profile" : "PC profile") + (parts.length ? ": " + parts.join(" · ") : "");
+        for (const note of (_a = effective.notes) != null ? _a : []) text += " · " + words((_b = NOTICES[note]) != null ? _b : NOTICES["hdr-needs-hevc-or-av1"]);
+        return text;
+      }
+      __exports.globalValues = globalValues;
+      __exports.applyProfile = applyProfile;
+      __exports.profileSuffix = profileSuffix;
+    });
+    __defs.set("client/gateway/src/stream-profile-editor.mjs", function(__exports, __require2) {
+      const { RESOLUTIONS, FRAME_RATES, CODECS, AUDIO } = __require2("client/gateway/src/stream-profiles.mjs");
+      var BITRATE_MIN = 0.5, BITRATE_MAX = 150, FINE = 0.5, COARSE = 5;
+      var HOLD_GAP_MS = 400, HOLD_FAST_MS = 1e3;
+      var RESOLUTION_TEXT = { "854:480": "480p", "1280:720": "720p", "1920:1080": "1080p", "2560:1440": "1440p", "3840:2160": "4K" };
+      var CODEC_TEXT = { H264: "H.264", HEVC: "HEVC", AV1: "AV1" };
+      var AUDIO_TEXT = { Stereo: "Stereo", "51Surround": "5.1 Surround Sound", "71Surround": "7.1 Surround Sound" };
+      const EDITOR_ROWS = ["resolution", "frameRate", "bitrate", "codec", "hdr", "audio"];
+      var LABELS = { resolution: "Resolution", frameRate: "Frame rate", bitrate: "Bitrate", codec: "Codec", hdr: "HDR", audio: "Audio" };
+      function valueText(id, value) {
+        if (id === "resolution") return RESOLUTION_TEXT[value] || String(value);
+        if (id === "frameRate") return value + " FPS";
+        if (id === "bitrate") return value + " Mbps";
+        if (id === "codec") return CODEC_TEXT[value] || String(value);
+        if (id === "hdr") return value ? "On" : "Off";
+        return AUDIO_TEXT[value] || String(value);
+      }
+      function createProfileEditor(options) {
+        var settings = options.settings, limits = options.limits || {}, now = options.now || function() {
+          return Date.now();
+        };
+        var initial = {}, draft = {};
+        EDITOR_ROWS.forEach(function(id) {
+          if (options.profile && id in options.profile) {
+            initial[id] = options.profile[id];
+            draft[id] = options.profile[id];
+          }
+        });
+        var hold = { direction: 0, start: 0, last: -Infinity };
+        function choices(id) {
+          var list;
+          if (id === "resolution") {
+            list = RESOLUTIONS.filter(function(value) {
+              return typeof limits.maxWidth !== "number" || Number(value.split(":")[0]) <= limits.maxWidth;
+            });
+          } else if (id === "frameRate") list = FRAME_RATES.slice();
+          else if (id === "codec") list = CODECS.slice();
+          else if (id === "hdr") list = [true, false];
+          else list = AUDIO.slice();
+          return [void 0].concat(list);
+        }
+        function adjustBitrate(direction) {
+          var time = now();
+          var continuing = hold.direction === direction && time - hold.last <= HOLD_GAP_MS;
+          if (!continuing) hold.start = time;
+          hold.direction = direction;
+          hold.last = time;
+          var current = draft.bitrate;
+          if (current === void 0) {
+            if (continuing) return false;
+            draft.bitrate = settings.bitrate;
+            return true;
+          }
+          var step = time - hold.start >= HOLD_FAST_MS ? COARSE : FINE;
+          var next = Math.round((current + direction * step) * 2) / 2;
+          if (next < BITRATE_MIN) {
+            delete draft.bitrate;
+            return true;
+          }
+          next = Math.min(next, BITRATE_MAX);
+          if (next === current) return false;
+          draft.bitrate = next;
+          return true;
+        }
+        function adjust(id, direction) {
+          if (EDITOR_ROWS.indexOf(id) === -1) return false;
+          direction = direction < 0 ? -1 : 1;
+          if (id === "bitrate") return adjustBitrate(direction);
+          var list = choices(id), index = list.indexOf(draft[id]);
+          if (index === -1) index = 0;
+          var next = list[(index + direction + list.length) % list.length];
+          if (next === void 0) delete draft[id];
+          else draft[id] = next;
+          return true;
+        }
+        function defaultText(id) {
+          var value = id === "resolution" || id === "frameRate" || id === "bitrate" || id === "codec" || id === "hdr" || id === "audio" ? settings[id] : "";
+          return valueText(id, value);
+        }
+        function rows() {
+          return EDITOR_ROWS.map(function(id) {
+            var isDefault = !(id in draft);
+            return {
+              id,
+              label: LABELS[id],
+              text: isDefault ? "Default" : valueText(id, draft[id]),
+              defaultText: defaultText(id),
+              isDefault
+            };
+          });
+        }
+        function profile() {
+          var out = {};
+          EDITOR_ROWS.forEach(function(id) {
+            if (id in draft) out[id] = draft[id];
+          });
+          return out;
+        }
+        function problem() {
+          return draft.codec === "H264" && draft.hdr === true ? "hdr-needs-hevc-or-av1" : null;
+        }
+        function hint() {
+          if (problem() || !("codec" in draft) && !("hdr" in draft)) return null;
+          var codec = "codec" in draft ? draft.codec : settings.codec, hdr = "hdr" in draft ? draft.hdr : settings.hdr;
+          return hdr === true && codec === "H264" ? "hdr-needs-hevc-or-av1" : null;
+        }
+        function changed() {
+          return JSON.stringify(profile()) !== JSON.stringify(initial);
+        }
+        return { rows, adjust, profile, problem, hint, changed };
+      }
+      function describeProfile(effective, words) {
+        var say = words || function(text) {
+          return text;
+        };
+        return EDITOR_ROWS.filter(function(id) {
+          return effective.fields && effective.fields[id];
+        }).map(function(id) {
+          var value = effective.values[id];
+          return say(id === "hdr" ? value ? "HDR on" : "HDR off" : valueText(id, value));
+        });
+      }
+      __exports.EDITOR_ROWS = EDITOR_ROWS;
+      __exports.createProfileEditor = createProfileEditor;
+      __exports.describeProfile = describeProfile;
     });
     __defs.set("client/gateway/src/pairing-controller.mjs", function(__exports, __require2) {
       const { endpoint, isHex } = __require2("client/gateway/src/trust-store.mjs");

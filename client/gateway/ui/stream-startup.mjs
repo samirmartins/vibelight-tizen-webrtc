@@ -16,7 +16,7 @@ const FAILURES={
 export class StreamStartup {
   constructor({document=globalThis.document,i18n=null,scope=globalThis,onCancel=()=>{}}={}){
     Object.assign(this,{document,i18n,scope,onCancel});
-    this.activeState=false;this.previousFocus=null;
+    this.activeState=false;this.previousFocus=null;this.suffix='';
     this.panel=document.getElementById?.('streamStartupPanel')??null;
     this.message=document.getElementById?.('streamStartupMessage')??null;
     this.cancelButton=document.getElementById?.('streamStartupCancel')??null;
@@ -32,18 +32,19 @@ export class StreamStartup {
     this.previousFocus=this.document.activeElement??null;
     this.panel.hidden=false;
     this.document.body?.classList?.add?.('stream-starting');
-    this.stage(STAGES.begin);
+    this.stage(STAGES.begin,this.suffix);
     this.cancelButton?.focus?.();
     this.document.addEventListener?.('keydown',this.onKey,true);
     return true;
   }
-  stage(message){
+  // The suffix (the profile in use, already translated) follows the first two stages, as in the release.
+  stage(message,suffix=''){
     if(!this.activeState||!this.message)return false;
-    this.message.textContent=this.text(message);
+    this.message.textContent=this.text(message)+suffix;
     return true;
   }
   progress(state){
-    if(state==='starting')this.stage(STAGES.host);
+    if(state==='starting')this.stage(STAGES.host,this.suffix);
     else if(state==='starting-webrtc'||state==='offer'||state==='connecting')this.stage(STAGES.player);
     return this.activeState;
   }
@@ -70,7 +71,7 @@ export class StreamStartup {
   }
   finish(restoreFocus=true){
     if(!this.activeState)return false;
-    this.activeState=false;
+    this.activeState=false;this.suffix='';
     if(this.panel)this.panel.hidden=true;
     this.document.body?.classList?.remove?.('stream-starting');
     this.document.removeEventListener?.('keydown',this.onKey,true);

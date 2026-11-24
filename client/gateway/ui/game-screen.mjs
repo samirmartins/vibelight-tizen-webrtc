@@ -10,11 +10,12 @@ import {StreamOverlay} from '../src/stream-overlay.mjs';
 import {StreamMenu} from './stream-menu.mjs';
 import {StreamStartup} from './stream-startup.mjs';
 import {GameDiagnostics} from './statistics-view.mjs';
+import {globalValues,applyProfile,profileSuffix} from '../src/stream-profile-settings.mjs';
 
 export class GameScreen {
   constructor({document=globalThis.document,storage=globalThis.localStorage,preferences,gateway,scope=globalThis,
-    onExit=()=>{},onStart=()=>{},onPlayed=()=>{},factories={},warnings=null,reconnect=null}={}){
-    Object.assign(this,{document,storage,preferences,gateway,scope,onExit,onStart,onPlayed,factories,warnings,reconnect});
+    onExit=()=>{},onStart=()=>{},onPlayed=()=>{},factories={},warnings=null,reconnect=null,profiles=null,hostUid=()=>null}={}){
+    Object.assign(this,{document,storage,preferences,gateway,scope,onExit,onStart,onPlayed,factories,warnings,reconnect,profiles,hostUid});
     this.inGame=false;this.session=null;this.input=null;this.overlay=null;this.menu=null;
     this.startupFailed=false;
     this.recoveryUi=false;
@@ -54,9 +55,20 @@ export class GameScreen {
     this.refresh.stop();
     this.onStart();
     this.init();
-    const settings=this.preferences.load();
+    // A PC or game profile replaces only its own fields; without one the settings stay exactly the saved ones.
+    let settings=this.preferences.load(),suffix='';
+    try{
+      const uid=this.hostUid();
+      const effective=this.profiles&&uid?this.profiles.effective(uid,appId,globalValues(settings)):null;
+      if(effective&&effective.source!=='none'){
+        settings=applyProfile(settings,effective);
+        const i18n=this.scope.MenuI18n;
+        suffix=profileSuffix(effective,text=>typeof i18n?.text==='function'?i18n.text(text):text);
+      }
+    }catch(_){/* A broken profile must never stop Play: the saved settings are used. */}
     const video=this.el('wasm_module');
     this.startupFailed=false;
+    this.startup.suffix=suffix;
     this.startup.begin();
     const media=(this.factories.media??((v,gw)=>new WebRtcMedia(v,message=>gw.send(message),channel=>this.input.channel(channel))))(video,this.gateway);
     let reconnect=null;try{reconnect=this.reconnect?.(this.gateway)??null;}catch(_){/* Healthy Play remains available; recovery requires readable trust. */}
