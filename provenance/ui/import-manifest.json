@@ -283,7 +283,14 @@
     {
       "destination": "ui/platform/menu-translations.js",
       "reason": "Translate source-specific live WebRTC diagnostic rows, the WebRTC-only pairing, gateway and dialog texts and the fixed public error messages.",
-      "sha256": "cabd940a1884f11b81bae2725da90450dcdb9493ec240a3f64f424ebec46f61b"
+      "sha256": "3dce17f073e1d772260c257e22c52ecabf5554e5bd98b2afa71706125bf3a7c2",
+      "wasm_4_0_7_ports": [
+        {
+          "item": "text.wording-4.0.7",
+          "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
+          "note": "102 rows added in 4.0.7 appended verbatim from wasm/platform/menu-translations.js"
+        }
+      ]
     }
   ],
   "wired_surfaces": [

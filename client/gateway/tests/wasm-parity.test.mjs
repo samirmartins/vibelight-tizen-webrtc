@@ -42,3 +42,19 @@ test('the saved diagnosis screens use the WASM button labels and record shape',{
     assert.ok(wasm.includes("'"+label+"'")&&mine.includes("'"+label+"'"),label);
   assert.ok(labels(wasm).size>0);
 });
+
+// WASM 4.0.7 wording: every release row must exist here with the same PT-BR and ES text, and no
+// user-visible WebRTC string may keep a 4.0.4 wording that the release replaced.
+const releaseSkip=reference.current.available()?false:'WASM reference repository not available';
+test('every WASM 4.0.7 translation row is present with the same PT-BR and ES text',{skip:releaseSkip},()=>{
+  const wasm=table(reference.current.read('platform/menu-translations.js'));
+  const mine=new Map(table(fs.readFileSync(path.join(root,'ui/platform/menu-translations.js'),'utf8')).map(row=>[row[0],row]));
+  const missing=[],different=[];
+  for(const row of wasm){
+    const own=mine.get(row[0]);
+    if(!own){missing.push(row[0]);continue;}
+    if(own[1]!==row[1]||own[2]!==row[2])different.push(row[0]);
+  }
+  assert.deepEqual(missing,[]);
+  assert.deepEqual(different,[]);
+});
