@@ -10295,6 +10295,28 @@ Fingerprint: ${entry.fingerprint}`;
         const Keyboard = (_b = scope.KeyboardEvent) != null ? _b : globalThis.KeyboardEvent;
         return !target.dispatchEvent(new Keyboard("keydown", { key, code: key, bubbles: true, cancelable: true, repeat }));
       }
+      function addHostKey(key, document2, scope) {
+        var _a, _b, _c, _d, _e;
+        const numeric = ((_a = document2.getElementById("ipAddressFieldModeSwitch")) == null ? void 0 : _a.checked) === true;
+        const ids = numeric ? ["ipAddressField1", "ipAddressField2", "ipAddressField3", "ipAddressField4", "continueAddHost", "cancelAddHost"] : ["ipAddressTextInput", "continueAddHost", "cancelAddHost"];
+        const items = ids.map((id2) => document2.getElementById(id2));
+        const index = Math.max(0, items.indexOf(document2.activeElement)), id = ids[index];
+        const field = numeric && id.startsWith("ipAddressField");
+        const adjust = (delta) => {
+          var _a2;
+          const digit = items[index];
+          digit.value = String((parseInt(digit.value, 10) + delta + 256) % 256);
+          digit.dispatchEvent(new ((_a2 = scope.Event) != null ? _a2 : globalThis.Event)("change", { bubbles: true }));
+        };
+        if (key === "ArrowUp") {
+          if (field) adjust(1);
+          else (_b = items[0]) == null ? void 0 : _b.focus();
+        } else if (key === "ArrowDown") {
+          if (field) adjust(-1);
+          else if (id !== "continueAddHost" && id !== "cancelAddHost") (_c = items[1]) == null ? void 0 : _c.focus();
+        } else if (key === "ArrowLeft") (_d = items[Math.max(0, index - 1)]) == null ? void 0 : _d.focus();
+        else if (key === "ArrowRight") (_e = items[Math.min(items.length - 1, index + 1)]) == null ? void 0 : _e.focus();
+      }
       function dialogKey(event, document2, scope) {
         var _a, _b, _c, _d, _e;
         const dialog = document2.querySelector("dialog[open]");
@@ -10322,6 +10344,10 @@ Fingerprint: ${entry.fingerprint}`;
         }
         if (!action) return false;
         event.preventDefault();
+        if (dialog.id === "addHostDialog") {
+          addHostKey(event.key, document2, scope);
+          return true;
+        }
         if ((target == null ? void 0 : target.tagName) === "SELECT" && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
           const enabled = [...target.options].filter((option) => !option.disabled);
           if (enabled.length) {

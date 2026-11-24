@@ -53,6 +53,33 @@ function check(name,value){checks.push({name,value});}
     d.getElementById('cancelAddHost').click();await wait(30);
     check('add-pc-modes',true);
 
+    // WASM 4.0.7 Add PC dialog. Text mode: Down from the address goes to Continue and stays on
+    // Continue/Cancel, Up returns to the address. Numeric mode: Up/Down change the focused field
+    // by one (wrapping at 256) and Down on Continue or Cancel stays instead of jumping to a field.
+    const press=async key=>{(active()||d).dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));await wait(30);};
+    modeSwitch.checked=false;modeSwitch.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(shell.hosts.openAdd(),'Add PC dialog opens');await wait(50);
+    assert(active()?.id==='ipAddressTextInput','address box focused in text mode');
+    await press('ArrowDown');assert(active()?.id==='continueAddHost','Down goes from the address to Continue');
+    await press('ArrowDown');assert(active()?.id==='continueAddHost','Down on Continue stays');
+    await press('ArrowRight');assert(active()?.id==='cancelAddHost','Right moves to Cancel');
+    await press('ArrowDown');assert(active()?.id==='cancelAddHost','Down on Cancel stays');
+    await press('ArrowUp');assert(active()?.id==='ipAddressTextInput','Up returns to the address');
+    d.getElementById('cancelAddHost').click();await wait(30);
+    modeSwitch.checked=true;modeSwitch.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(shell.hosts.openAdd(),'Add PC dialog opens in numeric mode');await wait(50);
+    assert(active()?.id==='ipAddressField1','first numeric field focused');
+    const octet=d.getElementById('ipAddressField1');octet.value='0';
+    await press('ArrowDown');assert(octet.value==='255','Down lowers the field and wraps');
+    await press('ArrowUp');await press('ArrowUp');assert(octet.value==='1','Up raises the field');
+    assert(active()===octet,'adjusting a field keeps its focus');
+    for(const id of ['ipAddressField2','ipAddressField3','ipAddressField4','continueAddHost']){await press('ArrowRight');assert(active()?.id===id,'Right reaches '+id);}
+    await press('ArrowDown');assert(active()?.id==='continueAddHost','Down on Continue stays in numeric mode');
+    await press('ArrowRight');await press('ArrowDown');assert(active()?.id==='cancelAddHost','Down on Cancel stays in numeric mode');
+    d.getElementById('cancelAddHost').click();await wait(30);
+    modeSwitch.checked=false;modeSwitch.dispatchEvent(new w.Event('change',{bubbles:true}));
+    check('add-pc-keys',true);
+
     result.status='PASS';result.code='NAVIGATION_PARITY_OK';
   }catch(error){result.code=String(error&&error.message||error);}
   await post(result);

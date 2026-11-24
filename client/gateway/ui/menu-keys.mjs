@@ -10,6 +10,30 @@ export function dispatchMenuKey(document,scope,action,repeat=false){
   return !target.dispatchEvent(new Keyboard('keydown',{key,code:key,bubbles:true,cancelable:true,repeat}));
 }
 
+// Add PC keys as in WASM 4.0.7 (navigation.js AddHostDialog): the list does not wrap, Up/Down change the
+// focused numeric IP field by one (mod 256), Up elsewhere returns to the first item and Down elsewhere
+// goes to Continue, but Down on Continue or Cancel stays where it is.
+function addHostKey(key,document,scope){
+  const numeric=document.getElementById('ipAddressFieldModeSwitch')?.checked===true;
+  const ids=numeric?['ipAddressField1','ipAddressField2','ipAddressField3','ipAddressField4','continueAddHost','cancelAddHost']
+    :['ipAddressTextInput','continueAddHost','cancelAddHost'];
+  const items=ids.map(id=>document.getElementById(id));
+  const index=Math.max(0,items.indexOf(document.activeElement)),id=ids[index];
+  const field=numeric&&id.startsWith('ipAddressField');
+  const adjust=delta=>{
+    const digit=items[index];
+    digit.value=String((parseInt(digit.value,10)+delta+256)%256);
+    digit.dispatchEvent(new (scope.Event??globalThis.Event)('change',{bubbles:true}));
+  };
+  if(key==='ArrowUp'){if(field)adjust(1);else items[0]?.focus();}
+  else if(key==='ArrowDown'){
+    if(field)adjust(-1);
+    else if(id!=='continueAddHost'&&id!=='cancelAddHost')items[1]?.focus();
+  }
+  else if(key==='ArrowLeft')items[Math.max(0,index-1)]?.focus();
+  else if(key==='ArrowRight')items[Math.min(items.length-1,index+1)]?.focus();
+}
+
 export function dialogKey(event,document,scope){
   const dialog=document.querySelector('dialog[open]');
   if(!dialog||event.defaultPrevented)return false;
@@ -28,6 +52,7 @@ export function dialogKey(event,document,scope){
   if(event.key==='Enter'){event.preventDefault();target?.click?.();return true;}
   if(!action)return false;
   event.preventDefault();
+  if(dialog.id==='addHostDialog'){addHostKey(event.key,document,scope);return true;}
   if(target?.tagName==='SELECT'&&(event.key==='ArrowUp'||event.key==='ArrowDown')){
     const enabled=[...target.options].filter(option=>!option.disabled);
     if(enabled.length){const index=enabled.indexOf(target.selectedOptions[0]);target.value=enabled[(index+action+enabled.length)%enabled.length].value;
