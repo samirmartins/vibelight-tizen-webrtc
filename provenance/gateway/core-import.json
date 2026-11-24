@@ -1425,7 +1425,7 @@
     {
       "destination": "client/gateway/src/gameplay-input.mjs",
       "reason": "Mirror reliable button edges on the unordered gamepad channel; send neutral analog state on the low-latency channel while keeping the control fallback.",
-      "sha256": "4f0e7f7e9217fadfbfa5fff36fedcf952dbb4e7c57651b325b46a3d77b11a3de"
+      "sha256": "2b34ad873e400f586032ca89ce1f5190cd56e1b087f0d0c6d702db35da226845"
     },
     {
       "destination": "client/gateway/src/gateway-client.mjs",
@@ -1480,7 +1480,7 @@
     {
       "destination": "client/gateway/tests/gameplay.test.mjs",
       "reason": "Cover mirrored button edges, congested-control fallback and neutral analog state.",
-      "sha256": "0b39931fc090cd4bb6a7ccba3ab15a34f0cd2cc1309ce95873a15a8acb42fb2e"
+      "sha256": "ff4acc7438a204d27479496704fae522cff28d33d2eea091d4fcb7ccde32ba07"
     },
     {
       "destination": "client/gateway/tests/native-websocket.test.mjs",
@@ -1734,7 +1734,7 @@
     },
     {
       "destination": "client/gateway/src/stream-overlay.mjs",
-      "sha256": "68e9a6776335fc08a4913dcb83f46013a6c77c48e551513abac57203f0f4f2f3",
+      "sha256": "f3ae190efd520d775b2e8f9aaf3e286139e98a5b7a50374d0475476af8ebbc09",
       "note": "Headless canonical stream menu with existing host-stop confirmation/input guards, plus an inert accessor for the already-integrated diagnostics recording state; no new sampler or polling.",
       "reference_source": "wasm/platform/stream-overlay.js"
     },
@@ -1884,7 +1884,7 @@
     },
     {
       "destination": "client/gateway/ui/stream-startup.mjs",
-      "sha256": "b53ff11de0c92b0bd1cd64099516e8359bdf9f408e781d554917a3ce8922673f",
+      "sha256": "3fe24c831bf96bd36716fca74ef223dda8352640ea157c27ba1ed5cd38b3f3ea",
       "note": "Canonical startup panel: visible stages, Cancel and localized failure advice; drives the imported 4.0.4 markup/translations without polling or extra network work.",
       "reference_source": "wasm/platform/stream-startup.js"
     },
@@ -1902,7 +1902,7 @@
     },
     {
       "destination": "client/gateway/ui/menu-keys.mjs",
-      "sha256": "2e4c1f13b0d4bac0397f3ae1b8cda521d82f9306d9e1a10032bd0e0386a5ecdf",
+      "sha256": "f1239ca6b274bd963584403a6535c6fc19aa065e8f79240f8b569c6532f41f54",
       "note": "Keyboard event bridge for gamepad menu actions and focused dialog navigation; reuses the existing handlers instead of duplicating focus logic."
     },
     {
@@ -2009,12 +2009,12 @@
     },
     {
       "destination": "client/gateway/ui/statistics-history.mjs",
-      "sha256": "916a4be01df63c4fafb2f3d86503dc8cc16912fc3c5687ffa0cab849be027862",
+      "sha256": "029918166a6df30dec9015600ce4fc3ec652453f4e0959500d571355812c99e1",
       "note": "Refresh long-lived history and A/B selections; failed deletion keeps the target/confirmation, renders the existing localized error footer and supports retry/Cancel without deleting unseen sessions."
     },
     {
       "destination": "client/gateway/ui/game-screen.mjs",
-      "sha256": "1496d0f6b9f08637d959aa1f0cf2cf4a36ee3560ca58a6d272747711830b14a4",
+      "sha256": "56b1dd4dbcaf4aa4dbcaa206aa7ccfc1289bca822b84ecf5120d89ea44b4ead9",
       "note": "Record successful play once per logical session, preserve PC client identity, and reuse the localized cancellable panel after a failed host stop with media lost."
     },
     {
@@ -2034,22 +2034,22 @@
     },
     {
       "destination": "client/gateway/ui/library-screen.mjs",
-      "sha256": "70878ae5fc28ca03384a7a82a2079fdcd76aa28abde48930e4bb0f78d0711530",
+      "sha256": "02716f2d1555abb1bf74d5d04c48d49e25da3e080a13841f6f75270b96c63678",
       "note": "Canonical library UI consuming GatewayClient protocol envelopes through response.apps; retain validated store, cache, favorites, focus and Play/Resume behavior."
     },
     {
       "destination": "client/gateway/tests/library-catalog.test.mjs",
-      "sha256": "5cebbae686d7588d86b7dfd36d65a67e6bba49acb4458dc2cf83329fddd9fb23",
+      "sha256": "56fc70ab05b6bfaef5d4809dd673795d5891a5daec75a3b55c4c8c5e765b0e76",
       "note": "Real GatewayClient, LibraryScreen and LibraryStore contract regression: nonempty/empty/malformed catalogs, refresh, favorite/focus, running app, errors and retry."
     },
     {
       "destination": "test/library-screen.fixture.html",
-      "sha256": "5203127abc4b2a245477a3bfc33fd6537499d3b7b765ae960f4e0fc3e98707b1",
+      "sha256": "c78a7cc9d7df0f16d8193bd843b844d86512b11f543ee1e53070ddae542357b4",
       "note": "Canonical DOM with the actual GatewayClient and synthetic signaling transport; authentication, catalog envelopes, covers, favorite/filter/focus, Play/Resume and 720p/1080p/4K."
     },
     {
       "destination": "test/game-screen.fixture.html",
-      "sha256": "98ad378c1fec268587c874b83820efb2a4cdecc0718b24f3036c4d54a24bdbe3",
+      "sha256": "bf8e2a81fdfa6c1c0dc7c0dc8cd788ea431ecd6f0bacca13664c6f17666585d4",
       "note": "Canonical gameplay/recovery/Recent consumers plus long-lived history created before play, actual fresh Last diagnosis and hidden-recording label."
     },
     {
@@ -2059,7 +2059,7 @@
     },
     {
       "destination": "test/wake-dialog.fixture.html",
-      "sha256": "4eefd7dd12cee0695a3bcfacdaea0917c8c9ea49b00a2725a849f05fa09bdd6b",
+      "sha256": "8368afa7d8bc478a71ee4c492d65f936d30454fb4cf522fde9faa678567b76fb",
       "note": "Canonical WoL form consumer with current-PC resolution, detected MAC, menu-only validation and unchanged helper boundary."
     },
     {
@@ -2092,7 +2092,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "13740b72dd483a551c80e04888fc378c7734a76d7c990cdbbe66c3c3826a3f7d"
+      "sha256": "2648b33f7ce901d01a0f70e512211d274ead7744f8b864d5628a2670e3c20b51"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",
@@ -2102,7 +2102,7 @@
     {
       "destination": "client/gateway/ui/settings-picture.mjs",
       "note": "Canonical Picture settings persist a patch against the latest shared preferences, preserving choices from other panes.",
-      "sha256": "1851598ddc69ed9b1f439f0aa3e42d99f7bcb091d9a87d196d98c1edc13adcd7"
+      "sha256": "bc5be7bdf42fe4a1ca05740f76cfda189824b82b7e58ac1709083bfb17ed4c3e"
     },
     {
       "destination": "client/gateway/ui/settings-sound.mjs",
@@ -2122,7 +2122,7 @@
     {
       "destination": "client/gateway/ui/wake-dialog.mjs",
       "note": "Reuse the canonical wake helper; resolve active PC at open and associate detected MAC with the selected PC, preserving explicit host-menu targets.",
-      "sha256": "2aab47dc57470a7b19720fdfbd7cfd8904e7ed2ae8499ab505bd2cd4dcc70772"
+      "sha256": "69143b43ae7ddcfa1a7653741c3657f5dcd961723808a0f777cbc6c5ace88552"
     },
     {
       "destination": "client/gateway/tests/batch-one.test.mjs",
@@ -2146,7 +2146,7 @@
     },
     {
       "destination": "client/gateway/ui/stream-menu.mjs",
-      "sha256": "b2a4712240194754a26b2c58ee40c2f3065b0e5ada3a0f324829c629f2babe51",
+      "sha256": "a8d7a35215c34375a26561bef9c5f9ec0001495c2794151d5b40e544e99b2b86",
       "note": "Canonical stream-menu DOM with existing actions/focus/localization; label distinguishes visible, hidden-recording and OFF using the actual diagnostic session state."
     },
     {
