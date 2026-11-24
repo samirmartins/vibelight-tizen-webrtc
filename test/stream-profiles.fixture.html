@@ -117,6 +117,24 @@ function check(name,value){checks.push({name,value});}
     byId('libraryProfile').click();await wait(80);byId('sp-remove').click();await wait(60);
     assert(!dialog.open&&stored()===null&&byId('libraryProfile').textContent==='Profile','Remove deletes the profile and the dot');
     check('profile-editor-library',true);
+
+    // ---- PC profile from the PC card menu ----
+    shell.library.back();await wait(500);
+    byId('host-menu-'+FP).click();await wait(30);
+    assert(byId('host-menu-profile-'+FP),'the PC menu has a Stream profile entry');
+    assert(byId('host-menu-profile-'+FP).textContent==='Stream profile','entry label');
+    byId('host-menu-profile-'+FP).click();await wait(80);
+    assert(dialog.open&&byId('streamProfileTitle').textContent==='PC profile — 192.168.50.10','PC profile title, got '+byId('streamProfileTitle').textContent);
+    await press('ArrowDown');await press('ArrowDown');await press('ArrowRight');
+    assert(row('bitrate')[1]==='◀ 30 Mbps ▶','bitrate row');
+    await press('ArrowDown');await press('ArrowDown');await press('ArrowDown');await press('ArrowRight');
+    assert(row('audio')[1]==='◀ Stereo ▶','audio row');
+    await press('ArrowDown');assert(active()?.id==='sp-save','Save reached');await press('Enter');await wait(60);
+    assert(!dialog.open,'Save closes the PC editor');
+    const hostProfile=shell.streamProfiles.get().hosts[FP]?.host;
+    assert(hostProfile&&hostProfile.bitrate===30&&hostProfile.audio==='Stereo','the PC profile is stored, got '+JSON.stringify(hostProfile));
+    assert(active()?.id==='host-container-'+FP,'focus returns to the PC card, got '+active()?.id);
+    check('profile-editor-pc',true);
     result.status='PASS';result.code='STREAM_PROFILES_LAUNCH_OK';
   }catch(error){result.code=String(error&&error.message||error);}
   await post(result);

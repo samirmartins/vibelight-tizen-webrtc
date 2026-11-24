@@ -148,6 +148,8 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     active:()=>(game.inGame!==true||game.recoveryUi)&&!mappingMenu.testing&&document.visibilityState!=='hidden'});
   hosts.onOpen=entry=>{if(entry){hosts.openState=false;hosts.cancelDiscovery();library.open(entry);syncHeader();}};
   hosts.onDelete=entry=>maintenance.openHostDelete(entry);
+  hosts.onProfile=entry=>profileMenu.open({scope:'host',uid:entry.fingerprint,title:entry.host,
+    settings:globalValues(preferences.load()),limits:{},opener:'host-container-'+entry.fingerprint});
   hosts.onWake=entry=>wake.open(entry);
   hosts.onRefresh=hosts.onOpen;
   const restoreMenu=()=>{

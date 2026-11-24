@@ -6,8 +6,8 @@ import {parseGatewayAddress,formatEndpoint} from '../src/gateway-address.mjs';
 
 export class HostsScreen {
   constructor({document=globalThis.document,trust,pairingFactory,onOpen=()=>{},scope=globalThis,
-    discoveryFactory=null,networkInfo=null,crypto=globalThis.crypto,preferences=null,onDelete=()=>{},onWake=()=>{},onRefresh=()=>{}}={}){
-    Object.assign(this,{document,trust,pairingFactory,onOpen,scope,discoveryFactory,networkInfo,crypto,preferences,onDelete,onWake,onRefresh});
+    discoveryFactory=null,networkInfo=null,crypto=globalThis.crypto,preferences=null,onDelete=()=>{},onWake=()=>{},onRefresh=()=>{},onProfile=()=>{}}={}){
+    Object.assign(this,{document,trust,pairingFactory,onOpen,scope,discoveryFactory,networkInfo,crypto,preferences,onDelete,onWake,onRefresh,onProfile});
     this.discovered=[];this.discoveryPending=false;this.openState=false;this.focusId=null;
     this.discoveryRun=null;
     this.pairing=null;this.listeners=[];this.active=null;
@@ -179,6 +179,7 @@ export class HostsScreen {
         button.addEventListener('click',event=>{event.stopPropagation();panel.hidden=true;panel.style.display='none';handler();});panel.appendChild(button);};
       action('host-menu-refresh-'+entry.fingerprint,'Refresh games',()=>this.onRefresh(entry));
       action('host-menu-wake-'+entry.fingerprint,'Wake PC',()=>this.onWake(entry));
+      action('host-menu-profile-'+entry.fingerprint,'Stream profile',()=>this.onProfile(entry));
       action('host-menu-details-'+entry.fingerprint,'Details',()=>this.showDetails(entry));
       action('host-menu-delete-'+entry.fingerprint,'Delete PC',()=>this.onDelete(entry));
       entry.menuPanel=panel;

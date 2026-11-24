@@ -357,6 +357,14 @@
           }
         };
         hosts.onDelete = (entry) => maintenance.openHostDelete(entry);
+        hosts.onProfile = (entry) => profileMenu.open({
+          scope: "host",
+          uid: entry.fingerprint,
+          title: entry.host,
+          settings: globalValues(preferences.load()),
+          limits: {},
+          opener: "host-container-" + entry.fingerprint
+        });
         hosts.onWake = (entry) => wake.open(entry);
         hosts.onRefresh = hosts.onOpen;
         const restoreMenu = () => {
@@ -4392,9 +4400,11 @@
           onWake = () => {
           },
           onRefresh = () => {
+          },
+          onProfile = () => {
           }
         } = {}) {
-          Object.assign(this, { document: document2, trust, pairingFactory, onOpen, scope, discoveryFactory, networkInfo, crypto, preferences, onDelete, onWake, onRefresh });
+          Object.assign(this, { document: document2, trust, pairingFactory, onOpen, scope, discoveryFactory, networkInfo, crypto, preferences, onDelete, onWake, onRefresh, onProfile });
           this.discovered = [];
           this.discoveryPending = false;
           this.openState = false;
@@ -4701,6 +4711,7 @@ Fingerprint: ${entry.fingerprint}`;
             };
             action("host-menu-refresh-" + entry.fingerprint, "Refresh games", () => this.onRefresh(entry));
             action("host-menu-wake-" + entry.fingerprint, "Wake PC", () => this.onWake(entry));
+            action("host-menu-profile-" + entry.fingerprint, "Stream profile", () => this.onProfile(entry));
             action("host-menu-details-" + entry.fingerprint, "Details", () => this.showDetails(entry));
             action("host-menu-delete-" + entry.fingerprint, "Delete PC", () => this.onDelete(entry));
             entry.menuPanel = panel;
