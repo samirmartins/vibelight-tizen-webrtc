@@ -87,6 +87,20 @@
       "source_sha256": "fd7b2fa480394cb99b4935636502f4c6db0c431cdf0e2f9b779ca2aaf594b2eb",
       "destination": "ui/static/css/stream-overlay.css",
       "adaptation": "verbatim copy, also listed in the UI import manifest"
+    },
+    {
+      "item": "diagnostics.hints",
+      "source": "wasm/platform/diagnostic-hints.js",
+      "source_sha256": "896a2d772b9746d9114c20e05cfe6e36679b422cc9b72af8ba4710db0191e16a",
+      "destination": "client/gateway/src/diagnostic-hints.mjs",
+      "adaptation": "ES module importing DiagnosticHistory; rules, thresholds and wording unchanged and compared with the release by client/gateway/tests/diagnostic-hints.test.mjs"
+    },
+    {
+      "item": "diagnostics.hints",
+      "source": "wasm/platform/diagnostic-history.js",
+      "source_sha256": "b91459e9c41a433e2c26c932411dbd59c2e83e0a3f9fe9c2ac09f19d20c7a0de",
+      "destination": "client/gateway/src/diagnostic-history.mjs",
+      "adaptation": "metric(record,key) added from the release; the rest of the module is the earlier WebRTC port"
     }
   ]
 }

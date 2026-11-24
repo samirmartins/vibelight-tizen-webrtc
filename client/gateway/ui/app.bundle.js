@@ -4096,6 +4096,10 @@
           var ms = coverage(record, field);
           return field[3] ? ms > 0 ? n * 6e4 / ms : null : n;
         }
+        function metric(record, key2) {
+          for (var i = 0; i < fields.length; i++) if (fields[i][0] === key2) return value(record, fields[i]);
+          return null;
+        }
         function compare(a, b) {
           if (!a || !b || a.id === b.id) throw Error("Two distinct records required");
           return fields.map(function(field) {
@@ -4131,7 +4135,7 @@
             return true;
           } };
         }
-        return { key, legacyKey, create, valid, compare, fields, selection };
+        return { key, legacyKey, create, valid, compare, metric, fields, selection };
       })();
       __exports.DiagnosticHistory = DiagnosticHistory;
     });
