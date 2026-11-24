@@ -4,6 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),test=require('node:test'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const baseline=JSON.parse(fs.readFileSync(path.join(root,'provenance/wasm-baseline.json'))).files;
+const release=JSON.parse(fs.readFileSync(path.join(root,'provenance/wasm-4.0.7-delta.json'))).files;
 const inventory=JSON.parse(fs.readFileSync(path.join(root,'provenance/ui/control-ids.json'))).controls;
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'provenance/ui/import-manifest.json')));
 const sha=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -14,8 +15,9 @@ test('every imported presentation file matches the pinned 4.0.4 reference or its
   assert.ok(manifest.files.length>=40);
   const adapted=new Map((manifest.adaptations??[]).map(row=>[row.destination,row]));
   for(const file of manifest.files){
-    const expected=baseline[file.source]?.sha256;
-    assert.ok(expected,`${file.source} is not in the reference baseline`);
+    // A row may be refreshed from the 4.0.7 release; every other row still matches the 4.0.4 baseline.
+    const expected=(file.reference==='v4.0.7'?release:baseline)[file.source]?.sha256;
+    assert.ok(expected,`${file.source} is not in the pinned reference`);
     assert.equal(file.sha256,expected,file.destination);
     const destination=path.join(root,file.destination);
     const adaptation=adapted.get(file.destination);

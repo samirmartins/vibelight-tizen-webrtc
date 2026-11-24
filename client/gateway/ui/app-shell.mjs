@@ -9,6 +9,7 @@ import {SoundSettings} from './settings-sound.mjs';
 import {ControlsSettings} from './settings-controls.mjs';
 import {HostsSettings} from './settings-hosts.mjs';
 import {WakePlaySetting} from './settings-wake-play.mjs';
+import {WakePlayFlow} from './wake-play-flow.mjs';
 import {MaintenanceSettings} from './settings-maintenance.mjs';
 import {TrustStore} from '../src/trust-store.mjs';
 import {WakeStore} from '../src/wake-store.mjs';
@@ -82,11 +83,13 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   let quit=null;
   const library=new LibraryScreen({document,storage,trust,preferences,
     clientFactory:entry=>new GatewayClient(new NativeWebSocketNetwork(),scope),
-    onRender:()=>{quit?.sync();updates?.check();},onLeave:()=>updates?.cancel(),
-    onBack:()=>{if(!nav.navigation.isRunning())hosts.open();},onExit:()=>appActions.open('exit'),
-    onLaunch:(app,current)=>{updates?.cancel();game.gateway=library.client;
+    onRender:()=>{quit?.sync();updates?.check();},onLeave:()=>{wakePlayFlow.abort();updates?.cancel();},
+    onBack:()=>{wakePlayFlow.abort();if(!nav.navigation.isRunning())hosts.open();},onExit:()=>appActions.open('exit'),
+    onLaunch:(app,current)=>wakePlayFlow.play(app,()=>{updates?.cancel();game.gateway=library.client;
       if(current)quit.openSwitch(app,current,()=>game.play(app,{switching:true}));
-      else game.play(app);}}).mount();
+      else game.play(app);})}).mount();
+  const wakePlayFlow=new WakePlayFlow({document,scope,storage,library,
+    mac:entry=>wakeStore.mac(entry.fingerprint),transport:()=>wake.transport});
   quit=new QuitRunningApp({document,scope,
     gateway:()=>library.client,record:()=>library.record,
     onRefresh:()=>library.refresh(),clock:scope}).mount();
@@ -230,6 +233,6 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   });
   menuGamepad.start();
   maintenance.onHostDeleted=()=>hosts.render();
-  return {preferences,panes,wakePlay,mappingMenu,maintenance,trust,wakeStore,wake,guide,appActions,sounds,systemInfo,diagnosticsHistory,warnings,quit,hosts,library,game,navigation,input,reapply,syncHeader,quickHelp,menuGamepad,updates,releaseNotice,
+  return {preferences,panes,wakePlay,wakePlayFlow,mappingMenu,maintenance,trust,wakeStore,wake,guide,appActions,sounds,systemInfo,diagnosticsHistory,warnings,quit,hosts,library,game,navigation,input,reapply,syncHeader,quickHelp,menuGamepad,updates,releaseNotice,
     open:()=>{updates.cancel();return nav.openSettings();},close:nav.closeSettings,onKey};
 }

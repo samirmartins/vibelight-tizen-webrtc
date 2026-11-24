@@ -108,6 +108,12 @@ export class LibraryScreen {
     this.refreshing=operation;
     return operation.promise;
   }
+  // One silent reachability check for the wait after Wake PC: a separate session that is closed again.
+  async probe(){
+    const entry=this.entry;if(!entry)return false;
+    const client=this.clientFactory(entry);
+    try{await client.connect?.(entry);return true;}catch(_){return false;}finally{client.close?.();}
+  }
   // While a new check runs, the last finished answer for this PC still counts.
   decisionState(){return this.reach==='unknown'&&this.lastReachEntry===this.entry?this.lastReach:this.reach;}
   status(text){const node=this.el('libraryStatus');if(node&&node.textContent!==text)node.textContent=text;}

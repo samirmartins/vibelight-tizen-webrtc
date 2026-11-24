@@ -64,7 +64,8 @@
     {
       "source": "wasm/static/css/menu-tools.css",
       "destination": "ui/static/css/menu-tools.css",
-      "sha256": "e82e4167c55666a90b7ebbc67a299a5b10b1e685d7e0e728971e128d578bfdb7"
+      "sha256": "7bd2b5c3d1f002a079d7166fb3f84a3210391ab2dea48637ebc31ce6e8710e35",
+      "reference": "v4.0.7"
     },
     {
       "source": "wasm/static/css/roboto.css",
@@ -242,7 +243,7 @@
     {
       "destination": "ui/index.html",
       "base_sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd",
-      "sha256": "797dcc01d2e9506628d1b5ee42f7752b30534f253b6b52d155e39482bc589fbd",
+      "sha256": "6a6b51fdc7e1b6dbc757045cd1df04bdf41733b69105c70f20ac1bbda06668e8",
       "insertion": "  <script type=\"text/javascript\" src=\"../client/gateway/ui/app.bundle.js\"></script>\n",
       "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash.",
       "wasm_4_0_7_ports": [
@@ -250,6 +251,11 @@
           "item": "wake.setting",
           "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
           "note": "When the PC is off option copied from wasm/index.html"
+        },
+        {
+          "item": "wake.flow",
+          "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
+          "note": "wakePlayDialog copied from wasm/index.html"
         }
       ]
     },

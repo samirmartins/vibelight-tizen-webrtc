@@ -10,6 +10,13 @@
       "source_sha256": "d3f29cbf04d10f6d2bd7c362b9dd7ba2f5932d31a479eec2f974959d2c4300ef",
       "destination": "client/gateway/src/wake-and-play.mjs",
       "adaptation": "IIFE converted to ES module exports (module-level var became const so the classic-script bundler accepts it); logic unchanged and checked against the release by client/gateway/tests/wake-and-play.test.mjs"
+    },
+    {
+      "item": "wake.flow",
+      "source": "wasm/platform/console-library.js",
+      "source_sha256": "8b31875f3e0d24b718fcc1793d90ccccab35979f4ff70f66c58f9721f05e540e",
+      "destination": "client/gateway/ui/wake-play-flow.mjs",
+      "adaptation": "askWakePlay/startWakePlay/endWakePlay re-expressed for the WebRTC library: same steps, texts, 4 s checks over 120 s, focus return and end states; the PC check is a silent gateway connection and a ready PC reconnects the library before the game starts"
     }
   ]
 }

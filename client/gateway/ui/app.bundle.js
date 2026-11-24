@@ -71,6 +71,7 @@
       const { ControlsSettings } = __require2("client/gateway/ui/settings-controls.mjs");
       const { HostsSettings } = __require2("client/gateway/ui/settings-hosts.mjs");
       const { WakePlaySetting } = __require2("client/gateway/ui/settings-wake-play.mjs");
+      const { WakePlayFlow } = __require2("client/gateway/ui/wake-play-flow.mjs");
       const { MaintenanceSettings } = __require2("client/gateway/ui/settings-maintenance.mjs");
       const { TrustStore } = __require2("client/gateway/src/trust-store.mjs");
       const { WakeStore } = __require2("client/gateway/src/wake-store.mjs");
@@ -193,18 +194,30 @@
             quit == null ? void 0 : quit.sync();
             updates == null ? void 0 : updates.check();
           },
-          onLeave: () => updates == null ? void 0 : updates.cancel(),
+          onLeave: () => {
+            wakePlayFlow.abort();
+            updates == null ? void 0 : updates.cancel();
+          },
           onBack: () => {
+            wakePlayFlow.abort();
             if (!nav.navigation.isRunning()) hosts.open();
           },
           onExit: () => appActions.open("exit"),
-          onLaunch: (app, current) => {
+          onLaunch: (app, current) => wakePlayFlow.play(app, () => {
             updates == null ? void 0 : updates.cancel();
             game.gateway = library.client;
             if (current) quit.openSwitch(app, current, () => game.play(app, { switching: true }));
             else game.play(app);
-          }
+          })
         }).mount();
+        const wakePlayFlow = new WakePlayFlow({
+          document: document2,
+          scope,
+          storage,
+          library,
+          mac: (entry) => wakeStore.mac(entry.fingerprint),
+          transport: () => wake.transport
+        });
         quit = new QuitRunningApp({
           document: document2,
           scope,
@@ -499,6 +512,7 @@
           preferences,
           panes,
           wakePlay,
+          wakePlayFlow,
           mappingMenu,
           maintenance,
           trust,
@@ -1193,6 +1207,155 @@
       __exports.INTERVAL_MS = INTERVAL_MS;
       __exports.LIMIT_MS = LIMIT_MS;
       __exports.wait = wait;
+    });
+    __defs.set("client/gateway/ui/wake-play-flow.mjs", function(__exports, __require2) {
+      const { policy, setPolicy, decide, remembered, wait, LIMIT_MS } = __require2("client/gateway/src/wake-and-play.mjs");
+      const TIMEOUT_TEXT = "The PC did not respond in 2 minutes. Check that it is on the network by cable and that Wake-on-LAN is enabled.";
+      const SEND_FAILED_TEXT = "Could not send the wake signal. Check the saved MAC and the local network.";
+      class WakePlayFlow {
+        constructor({
+          document: document2 = globalThis.document,
+          scope = globalThis,
+          storage = globalThis.localStorage,
+          library,
+          mac,
+          transport,
+          clock = { now: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id) }
+        } = {}) {
+          Object.assign(this, { document: document2, scope, storage, library, mac, transport, clock });
+          this.current = null;
+          this.answered = false;
+        }
+        el(id) {
+          return this.document.getElementById(id);
+        }
+        // Decide what Play does. run() starts the game exactly as it always did.
+        play(app, run) {
+          if (this.current) return false;
+          const entry = this.library.entry, mac = entry ? this.mac(entry) : null;
+          const mode = decide({ policy: policy(this.storage), state: this.library.decisionState(), mac });
+          if (mode === "ask") return this.ask(app, run);
+          if (mode === "wake") return this.start(app, run, true);
+          run();
+          return true;
+        }
+        opener(app) {
+          const card = this.el("game-container-" + app.id);
+          return card && card.parentNode === this.el("game-grid") ? card.id : "libraryPlay";
+        }
+        open(opener) {
+          this.opener_ = opener;
+          this.el("wakePlayDialogOverlay").style.display = "flex";
+          this.el("wakePlayDialog").showModal();
+          this.scope.isDialogOpen = true;
+          this.el("wakePlayCancel").focus();
+        }
+        close() {
+          var _a;
+          const dialog = this.el("wakePlayDialog");
+          if (dialog.open) dialog.close();
+          this.el("wakePlayDialogOverlay").style.display = "none";
+          this.scope.isDialogOpen = false;
+          (_a = this.el(this.opener_)) == null ? void 0 : _a.focus();
+        }
+        show(ids, visible) {
+          for (const id of ids) this.el(id).style.display = visible ? "" : "none";
+        }
+        ask(app, run) {
+          this.answered = false;
+          const answer = (kind) => {
+            if (this.answered) return;
+            this.answered = true;
+            const saved = remembered(kind, this.el("wakePlayRemember").checked === true);
+            if (saved) setPolicy(this.storage, saved);
+            if (kind === "wake") {
+              this.start(app, run, false);
+              return;
+            }
+            this.close();
+            if (kind === "try") run();
+          };
+          this.el("wakePlayTitle").textContent = "The PC is off";
+          this.el("wakePlayStatus").textContent = "Turn the PC on and start the game?";
+          this.el("wakePlayNote").textContent = "It only works if the PC is set up to turn on over the network (Wake-on-LAN).";
+          this.el("wakePlayStatus").hidden = false;
+          this.el("wakePlayNote").hidden = false;
+          this.el("wakePlaySteps").hidden = true;
+          this.show(["wakePlayWake", "wakePlayTry", "wakePlayRememberRow"], true);
+          this.el("wakePlayRemember").checked = false;
+          this.el("wakePlayWake").onclick = () => answer("wake");
+          this.el("wakePlayTry").onclick = () => answer("try");
+          this.el("wakePlayCancel").onclick = () => answer("cancel");
+          this.open(this.opener(app));
+          return true;
+        }
+        start(app, run, openDialog) {
+          const current = { app, run, handle: null, tick: 0 };
+          this.current = current;
+          this.el("wakePlayTitle").textContent = "Waking the PC";
+          this.el("wakePlayStatus").hidden = true;
+          this.el("wakePlayNote").hidden = true;
+          this.el("wakePlaySteps").hidden = false;
+          this.el("wakePlayStepSent").textContent = "… Sending the wake signal";
+          this.el("wakePlayStepStart").textContent = "○ Start the game";
+          const started = this.clock.now(), longest = Math.round(LIMIT_MS / 1e3);
+          const showElapsed = () => {
+            this.el("wakePlayStepWait").textContent = "… Waiting for the PC to answer: " + Math.max(0, Math.floor((this.clock.now() - started) / 1e3)) + " s of a maximum of " + longest + " s";
+          };
+          const tick = () => {
+            showElapsed();
+            current.tick = this.clock.setTimeout(tick, 1e3);
+          };
+          showElapsed();
+          current.tick = this.clock.setTimeout(tick, 1e3);
+          this.show(["wakePlayWake", "wakePlayTry", "wakePlayRememberRow"], false);
+          this.el("wakePlayCancel").onclick = () => {
+            var _a;
+            return (_a = current.handle) == null ? void 0 : _a.cancel();
+          };
+          if (openDialog) this.open(this.opener(app));
+          this.el("wakePlayCancel").focus();
+          const entry = this.library.entry;
+          current.handle = wait({
+            send: () => {
+              var _a;
+              return Promise.resolve((_a = this.transport()) == null ? void 0 : _a.wake(this.mac(entry))).then((value) => {
+                if (this.current === current) this.el("wakePlayStepSent").textContent = "✔ Wake signal sent";
+                return value;
+              });
+            },
+            // The PC counts as ready once the gateway answers and the saved pairing is accepted.
+            probe: () => this.library.probe(),
+            setTimeout: (fn, ms) => this.clock.setTimeout(fn, ms),
+            clearTimeout: (id) => this.clock.clearTimeout(id),
+            now: () => this.clock.now()
+          });
+          current.handle.promise.then((outcome) => this.end(outcome.result, current));
+          return true;
+        }
+        async end(result, current) {
+          var _a;
+          if (this.current !== current) return;
+          this.current = null;
+          this.clock.clearTimeout(current.tick);
+          this.close();
+          if (result === "ready") {
+            this.library.reach = this.library.lastReach = "online";
+            this.library.lastReachEntry = this.library.entry;
+            this.library.status("PC online");
+            if (await this.library.refresh() && ((_a = this.library.client) == null ? void 0 : _a.ready)) current.run();
+            return;
+          }
+          if (result === "timeout") this.library.status(TIMEOUT_TEXT);
+          else if (result === "send-failed") this.library.status(SEND_FAILED_TEXT);
+        }
+        // Leaving the library or the app ends a wait without starting anything.
+        abort() {
+          var _a, _b;
+          (_b = (_a = this.current) == null ? void 0 : _a.handle) == null ? void 0 : _b.cancel();
+        }
+      }
+      __exports.WakePlayFlow = WakePlayFlow;
     });
     __defs.set("client/gateway/ui/settings-maintenance.mjs", function(__exports, __require2) {
       const { defaults } = __require2("client/gateway/src/preferences.mjs");
@@ -4287,6 +4450,21 @@ Fingerprint: ${entry.fingerprint}`;
           });
           this.refreshing = operation;
           return operation.promise;
+        }
+        // One silent reachability check for the wait after Wake PC: a separate session that is closed again.
+        async probe() {
+          var _a, _b;
+          const entry = this.entry;
+          if (!entry) return false;
+          const client = this.clientFactory(entry);
+          try {
+            await ((_a = client.connect) == null ? void 0 : _a.call(client, entry));
+            return true;
+          } catch (_) {
+            return false;
+          } finally {
+            (_b = client.close) == null ? void 0 : _b.call(client);
+          }
         }
         // While a new check runs, the last finished answer for this PC still counts.
         decisionState() {
