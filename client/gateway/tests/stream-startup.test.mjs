@@ -19,21 +19,21 @@ class Document {
   addEventListener(type,handler){this.listeners.set(type,handler);}
   removeEventListener(type){this.listeners.delete(type);}
 }
-const i18n={text:value=>({'Checking PC…':'Verificando PC…','Starting the game on the PC…':'Iniciando o jogo no PC…',
-  'Starting video and audio…':'Iniciando vídeo e áudio…'}[value]??value)};
+const i18n={text:value=>({'Checking PC...':'Verificando PC…','Starting the game on the PC...':'Iniciando o jogo no PC…',
+  'Starting video and audio...':'Iniciando vídeo e áudio…'}[value]??value)};
 
 test('startup shows the canonical panel, focuses Cancel and translates stages',()=>{
   const document=new Document();
   const startup=new StreamStartup({document,i18n});
   const previous=new Node('previous');document.activeElement=previous;
   assert.equal(startup.active(),false);
-  startup.begin();startup.stage('Checking PC…');
+  startup.begin();startup.stage('Checking PC...');
   assert.equal(startup.active(),true);
   assert.equal(document.getElementById('streamStartupPanel').hidden,false);
   assert.equal(document.getElementById('streamStartupCancel').focused,1);
   assert.equal(document.getElementById('streamStartupMessage').textContent,'Verificando PC…');
   assert.equal(document.body.classList.contains('stream-starting'),true);
-  startup.stage('Starting video and audio…');
+  startup.stage('Starting video and audio...');
   assert.equal(document.getElementById('streamStartupMessage').textContent,'Iniciando vídeo e áudio…');
   startup.finish();
   assert.equal(startup.active(),false);

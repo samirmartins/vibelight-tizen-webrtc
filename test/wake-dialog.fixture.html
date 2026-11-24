@@ -41,7 +41,7 @@ function check(name,value){checks.push({name,value});}
     assert(shell.wakeStore.mac(fingerprint)==='12:34:56:78:9a:bc','MAC saved for the PC');
     byId('wakeSend').click();await wait(40);
     assert(sends[0]==='12:34:56:78:9a:bc','wake packet requested through the WASM transport');
-    assert(byId('wakeStatus').textContent==='Wake packet sent. This does not confirm the PC is awake.','success reported');
+    assert(byId('wakeStatus').textContent==='Wake signal sent. This does not confirm the PC is awake.','success reported');
     check('send','valid + saved');
 
     shell.game.inGame=true;

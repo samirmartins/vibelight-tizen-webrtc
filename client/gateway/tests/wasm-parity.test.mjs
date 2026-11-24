@@ -58,3 +58,15 @@ test('every WASM 4.0.7 translation row is present with the same PT-BR and ES tex
   assert.deepEqual(missing,[]);
   assert.deepEqual(different,[]);
 });
+test('no WebRTC text keeps a 4.0.4 wording that WASM 4.0.7 replaced',{skip:releaseSkip},()=>{
+  const current=new Set(table(reference.current.read('platform/menu-translations.js')).map(row=>row[0]));
+  const removed=table(reference.base.read('platform/menu-translations.js')).map(row=>row[0]).filter(key=>!current.has(key));
+  const files=['ui/index.html',...fs.readdirSync(path.join(root,'client/gateway/ui')).filter(name=>name.endsWith('.mjs')).map(name=>'client/gateway/ui/'+name),
+    ...fs.readdirSync(path.join(root,'client/gateway/src')).filter(name=>name.endsWith('.mjs')).map(name=>'client/gateway/src/'+name)];
+  const stale=[];
+  for(const file of files){
+    const text=fs.readFileSync(path.join(root,file),'utf8');
+    for(const key of removed)if(text.includes(key))stale.push(`${file}: ${key}`);
+  }
+  assert.deepEqual(stale,[]);
+});

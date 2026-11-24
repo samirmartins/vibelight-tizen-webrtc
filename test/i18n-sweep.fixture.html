@@ -29,13 +29,13 @@ function check(name,value){checks.push({name,value});}
         probe.textContent='';await wait(10);probe.textContent=source;await wait(60);
         assert(probe.textContent===row(source)[index],code+' '+state+': "'+probe.textContent+'" instead of "'+row(source)[index]+'"');
       };
-      await expectProbe('PC list','Checking PC…');
+      await expectProbe('PC list','Checking PC...');
       shell.open();await wait(60);assert(shell.navigation.isRunning(),'settings navigation is running');shell.close();await wait(60);
       assert(!shell.navigation.isRunning(),'settings navigation is stopped');
-      await expectProbe('after settings closed','Checking PC…');
+      await expectProbe('after settings closed','Checking PC...');
       w.dispatchEvent(new w.CustomEvent('vibelight-game-state',{detail:{inGame:true}}));
       w.dispatchEvent(new w.CustomEvent('vibelight-game-state',{detail:{inGame:false}}));await wait(60);
-      await expectProbe('after a game','PC online · Loading games…');
+      await expectProbe('after a game','PC online · Loading games...');
       probe.remove();
       check('language-'+code,'follows the menu outside settings');
     }

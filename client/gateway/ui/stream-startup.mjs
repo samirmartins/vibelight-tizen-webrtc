@@ -2,9 +2,9 @@
 // The panel and translations already exist in the imported 4.0.4 page; this
 // module only drives them, without polling or additional network work.
 const STAGES={
-  begin:'Checking PC…',
-  host:'Starting the game on the PC…',
-  player:'Starting video and audio…'
+  begin:'Checking PC...',
+  host:'Starting the game on the PC...',
+  player:'Starting video and audio...'
 };
 const FAILURES={
   timeout:'The PC did not respond in time. Check the host and network, then try Play again.',

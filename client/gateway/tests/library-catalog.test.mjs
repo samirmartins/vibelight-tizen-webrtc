@@ -37,7 +37,7 @@ test('malformed catalogs cannot replace the previous valid library',async()=>{
   for(const invalid of [undefined,null,{},'not a catalog',[apps[0],apps[0]],[{id:'7',title:123}]]){
     const pending=f.library.refresh();f.respond({type:'apps',apps:invalid});
     assert.equal(await pending,false);assert.equal(f.library.record,original);
-    assert.equal(f.renders.length,renders);assert.equal(f.statuses.at(-1),'Games unavailable · Refresh the library.');
+    assert.equal(f.renders.length,renders);assert.equal(f.statuses.at(-1),'Games unavailable · Use Refresh PC and library.');
     assert.equal(f.client.pending.size,0);assert.equal(f.timers.size,0);
   }
   f.client.close();
@@ -57,7 +57,7 @@ test('a gateway error keeps the previous catalog and a later refresh succeeds',a
   const f=fixture();assert.equal(await load(f),true);const original=f.library.record;
   const pending=f.library.refresh();f.respond({type:'error',requestType:'get-apps',message:'Synthetic host unavailable'});
   assert.equal(await pending,false);assert.equal(f.library.record,original);
-  assert.equal(f.statuses.at(-1),'Games unavailable · Refresh the library.');
+  assert.equal(f.statuses.at(-1),'Games unavailable · Use Refresh PC and library.');
   assert.equal(await load(f,[apps[0]]),true);assert.equal(f.library.record.apps.length,1);
   assert.equal(f.timers.size,0);f.client.close();
 });

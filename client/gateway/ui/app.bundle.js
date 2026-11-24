@@ -1441,10 +1441,10 @@
             this.status("The WASM wake helper is not packaged in this build yet.");
             return false;
           }
-          this.status("Sending Wake-on-LAN...");
-          Promise.resolve(this.transport.wake(mac)).then(() => this.status("Wake packet sent. This does not confirm the PC is awake."), (error) => {
+          this.status("Sending the wake signal...");
+          Promise.resolve(this.transport.wake(mac)).then(() => this.status("Wake signal sent. This does not confirm the PC is awake."), (error) => {
             var _a, _b;
-            this.status(String((_b = (_a = error == null ? void 0 : error.message) != null ? _a : error) != null ? _b : "Could not send the wake packet. Check the saved MAC and local network."));
+            this.status(String((_b = (_a = error == null ? void 0 : error.message) != null ? _a : error) != null ? _b : "Could not send the wake signal. Check the saved MAC and the local network."));
           });
           return true;
         }
@@ -3738,7 +3738,7 @@ Fingerprint: ${entry.fingerprint}`;
               });
               panel.appendChild(button);
             };
-            action("host-menu-refresh-" + entry.fingerprint, "Refresh apps", () => this.onRefresh(entry));
+            action("host-menu-refresh-" + entry.fingerprint, "Refresh games", () => this.onRefresh(entry));
             action("host-menu-wake-" + entry.fingerprint, "Wake PC", () => this.onWake(entry));
             action("host-menu-details-" + entry.fingerprint, "Details", () => this.showDetails(entry));
             action("host-menu-delete-" + entry.fingerprint, "Delete PC", () => this.onDelete(entry));
@@ -4044,7 +4044,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.show();
           this.el("libraryHost").textContent = entry.host;
           this.render();
-          this.status("Checking PC…");
+          this.status("Checking PC...");
           this.client = this.clientFactory(entry);
           ++this.epoch;
           this.refresh();
@@ -4069,7 +4069,7 @@ Fingerprint: ${entry.fingerprint}`;
           const client = this.client, entry = this.entry;
           const active = () => epoch === this.epoch && client === this.client;
           const operation = { epoch };
-          this.status("Checking PC…");
+          this.status("Checking PC...");
           operation.promise = (async () => {
             var _a2, _b, _c, _d;
             if (!active()) return false;
@@ -4078,12 +4078,12 @@ Fingerprint: ${entry.fingerprint}`;
                 await ((_a2 = client.connect) == null ? void 0 : _a2.call(client, entry));
               } catch (error) {
                 operation.unreachable = true;
-                if (active()) this.status("PC unavailable. Turn it on or use Wake PC, then refresh the library.");
+                if (active()) this.status("PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.");
                 throw error;
               }
             }
             if (!active()) return false;
-            this.status("PC online · Loading games…");
+            this.status("PC online · Loading games...");
             const response = await client.listApps();
             if (!active()) return false;
             this.record = this.store.update(entry.fingerprint, "gateway", response.apps);
@@ -4095,7 +4095,7 @@ Fingerprint: ${entry.fingerprint}`;
             return true;
           })().catch(() => {
             if (active()) {
-              if (!operation.unreachable) this.status("Games unavailable · Refresh the library.");
+              if (!operation.unreachable) this.status("Games unavailable · Use Refresh PC and library.");
               this.loadCovers(epoch, false);
             }
             return false;
@@ -7414,9 +7414,9 @@ Fingerprint: ${entry.fingerprint}`;
     });
     __defs.set("client/gateway/ui/stream-startup.mjs", function(__exports, __require2) {
       const STAGES = {
-        begin: "Checking PC…",
-        host: "Starting the game on the PC…",
-        player: "Starting video and audio…"
+        begin: "Checking PC...",
+        host: "Starting the game on the PC...",
+        player: "Starting video and audio..."
       };
       const FAILURES = {
         timeout: "The PC did not respond in time. Check the host and network, then try Play again.",

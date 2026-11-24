@@ -177,7 +177,7 @@ export class HostsScreen {
       const action=(id,text,handler)=>{const button=this.document.createElement('button');
         button.type='button';button.id=id;button.className='mdl-button mdl-js-button';button.textContent=text;
         button.addEventListener('click',event=>{event.stopPropagation();panel.hidden=true;panel.style.display='none';handler();});panel.appendChild(button);};
-      action('host-menu-refresh-'+entry.fingerprint,'Refresh apps',()=>this.onRefresh(entry));
+      action('host-menu-refresh-'+entry.fingerprint,'Refresh games',()=>this.onRefresh(entry));
       action('host-menu-wake-'+entry.fingerprint,'Wake PC',()=>this.onWake(entry));
       action('host-menu-details-'+entry.fingerprint,'Details',()=>this.showDetails(entry));
       action('host-menu-delete-'+entry.fingerprint,'Delete PC',()=>this.onDelete(entry));

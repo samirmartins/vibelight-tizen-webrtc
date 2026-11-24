@@ -242,7 +242,7 @@
     {
       "destination": "ui/index.html",
       "base_sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd",
-      "sha256": "695642fdbf899eee9eb329a0be64321ec69aa06b3bf050ca6f2a9f80e4d2b42a",
+      "sha256": "977fb5c00e2bc2ccec85489a79ba7329d51d83b6f55174d902e5650221f78f04",
       "insertion": "  <script type=\"text/javascript\" src=\"../client/gateway/ui/app.bundle.js\"></script>\n",
       "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash."
     },

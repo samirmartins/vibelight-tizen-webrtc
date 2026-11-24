@@ -62,9 +62,9 @@ export class WakeDialog {
     const mac=this.mac();
     if(!validWakeMac(mac)){this.status('Invalid MAC. Use six pairs, e.g. 12:34:56:78:9A:BC (physical LAN adapter).');return false;}
     if(!this.transport){this.status('The WASM wake helper is not packaged in this build yet.');return false;}
-    this.status('Sending Wake-on-LAN...');
-    Promise.resolve(this.transport.wake(mac)).then(()=>this.status('Wake packet sent. This does not confirm the PC is awake.'),error=>{
-      this.status(String(error?.message??error??'Could not send the wake packet. Check the saved MAC and local network.'));
+    this.status('Sending the wake signal...');
+    Promise.resolve(this.transport.wake(mac)).then(()=>this.status('Wake signal sent. This does not confirm the PC is awake.'),error=>{
+      this.status(String(error?.message??error??'Could not send the wake signal. Check the saved MAC and the local network.'));
     });
     return true;
   }
