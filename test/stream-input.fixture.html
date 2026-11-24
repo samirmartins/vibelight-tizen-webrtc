@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>In-game shortcuts and typed text reach the PC, parity with WASM 4.0.7</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
+    const FP='a'.repeat(64),sent=[];let stateCb=null;
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:FP,deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    shell.hosts.render();
+    shell.library.clientFactory=()=>({
+      ready:true,connect:async()=>{},listApps:async()=>({version:1,type:'apps',apps:[{id:'7',title:'Alpha'}]}),
+      artwork:async()=>({available:false}),send:async()=>{},close(){}
+    });
+    shell.game.factories={
+      sampler:()=>({active:false,start(){},stop(){return {groups:{},notes:[]};},snapshot(){return {live:{},groups:{},samples:1,durationMs:1};}}),
+      media:()=>({}),
+      input:()=>({attach(){},channel(){},prepare(){},start(){},stop(){},suppress(){},
+        send(message){throw new Error('masked sends must not be used for user actions: '+JSON.stringify(message));},
+        sendUser(message){sent.push(message);}}),
+      session:(gw,media,input,onState)=>{stateCb=onState;return {start:async()=>{},dispose(){},disconnect(){return true;},
+        endHostGame(){return Promise.resolve();},isPending(){return false;},isEndingHostGame(){return false;}};}
+    };
+    d.querySelector('#host-grid .host-container').click();await wait(80);
+    shell.library.focusCard('7');await wait(30);byId('libraryPlay').click();await wait(60);
+    stateCb('streaming');await wait(60);
+    assert(shell.game.inGame===true,'in game');
+    const overlay=shell.game.overlay;
+    assert(overlay.actionIds().join()==='resume,volume,stats,shortcuts,text,disconnect,end','the real menu lists Shortcuts and Type text, got '+overlay.actionIds());
+
+    // Shortcuts reach the PC as keyboard messages with the Alt flag a real keyboard reports.
+    assert(overlay.open(),'menu opens');
+    overlay.select(3);overlay.accept();overlay.select(1);overlay.accept();
+    await wait(120);
+    const keys=sent.filter(m=>m.type==='keyboard').map(m=>`${m.key}:${m.pressed?'down':'up'}:${m.modifiers}`);
+    assert(keys.join()==='18:down:4,9:down:4,9:up:4,18:up:0','Alt+Tab goes down in order and up in reverse, got '+keys.join());
+    overlay.tick(0,true);
+    // A shortcut still held when the menu is taken away is released at once.
+    assert(overlay.open(),'menu reopens');
+    overlay.select(3);overlay.accept();overlay.select(3);overlay.accept();
+    overlay.terminate();
+    const after=sent.filter(m=>m.type==='keyboard').slice(4).map(m=>`${m.key}:${m.pressed?'down':'up'}:${m.modifiers}`);
+    assert(after.join()==='91:down:0,68:down:0,68:up:0,91:up:0','Win+D is released when the menu ends, got '+after.join());
+    // Typed text goes out as text messages that never cut a character.
+    assert(overlay.open(),'menu reopens for text');
+    overlay.select(4);overlay.accept();
+    overlay.setText('日'.repeat(12)+'😀');overlay.select(1);overlay.accept();
+    const texts=sent.filter(m=>m.type==='text').map(m=>m.text);
+    assert(texts.join('')==='日'.repeat(12)+'😀'&&texts.length===2&&texts.every(t=>new TextEncoder().encode(t).length<=32),'text blocks of at most 32 bytes, got '+JSON.stringify(texts));
+    check('in-game-input',true);
+    result.status='PASS';result.code='STREAM_INPUT_OK';
+  }catch(error){result.code=String(error&&error.message||error);}
+  await post(result);
+})();
+</script>
+</body>
+</html>

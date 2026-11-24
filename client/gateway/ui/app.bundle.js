@@ -5818,6 +5818,8 @@ Fingerprint: ${entry.fingerprint}`;
       const { StreamMenu } = __require2("client/gateway/ui/stream-menu.mjs");
       const { StreamStartup } = __require2("client/gateway/ui/stream-startup.mjs");
       const { GameDiagnostics } = __require2("client/gateway/ui/statistics-view.mjs");
+      const { createStreamShortcuts } = __require2("client/gateway/src/stream-shortcuts.mjs");
+      const { createStreamText } = __require2("client/gateway/src/stream-text.mjs");
       const { globalValues, applyProfile, profileSuffix } = __require2("client/gateway/src/stream-profile-settings.mjs");
       class GameScreen {
         constructor({
@@ -5882,12 +5884,28 @@ Fingerprint: ${entry.fingerprint}`;
           const tuning = new ControllerTuning(this.storage);
           const surface = this.el("wasm_module");
           const volume = this.volume();
+          const shortcuts = createStreamShortcuts({
+            sendKeyboardEvent: (key, action, modifiers) => this.input.sendUser({ type: "keyboard", key, pressed: action === 3, modifiers }),
+            isInGame: () => this.inGame,
+            setTimeout: (fn, ms) => this.scope.setTimeout(fn, ms),
+            clearTimeout: (id) => this.scope.clearTimeout(id)
+          });
+          const decoder = new TextDecoder("utf-8");
+          const text = createStreamText({
+            isInGame: () => this.inGame,
+            sendBlock: (bytes) => {
+              this.input.sendUser({ type: "text", text: decoder.decode(Uint8Array.from(bytes)) });
+              return 0;
+            }
+          });
           this.overlay = new StreamOverlay({
             input: null,
             volume,
             session: null,
             clock: this.scope,
             storage: this.storage,
+            shortcuts,
+            text,
             isInGame: () => this.inGame,
             isHidden: () => this.document.hidden === true,
             isStartup: () => this.startup.active(),
@@ -6971,6 +6989,13 @@ Fingerprint: ${entry.fingerprint}`;
         }
         send(message) {
           if (this.suppressed) return;
+          const channel = this.channels.get("control");
+          if ((channel == null ? void 0 : channel.readyState) !== "open" || channel.bufferedAmount > 65536) throw new Error("Controller channel is not ready");
+          channel.send(JSON.stringify({ v: 2, ...message }));
+        }
+        // An action the user asked for in the stream menu (a shortcut, typed text): it is sent even while the menu
+        // masks gameplay input, and a channel that is not ready is reported to the caller.
+        sendUser(message) {
           const channel = this.channels.get("control");
           if ((channel == null ? void 0 : channel.readyState) !== "open" || channel.bufferedAmount > 65536) throw new Error("Controller channel is not ready");
           channel.send(JSON.stringify({ v: 2, ...message }));
@@ -10273,6 +10298,162 @@ Fingerprint: ${entry.fingerprint}`;
         }
       }
       __exports.DiagnosticTrend = DiagnosticTrend;
+    });
+    __defs.set("client/gateway/src/stream-shortcuts.mjs", function(__exports, __require2) {
+      function createStreamShortcuts(deps) {
+        var KEY_DOWN = 3, KEY_UP = 4, MODIFIER_ALT = 4, HOLD_MS = 40;
+        var ALT = 18, TAB = 9, ENTER = 13, ESC = 27, WIN = 91, D = 68;
+        var LIST = [
+          { id: "esc", label: "Esc", keys: [ESC] },
+          { id: "alt-tab", label: "Alt+Tab", keys: [ALT, TAB] },
+          { id: "win", label: "Win", keys: [WIN] },
+          { id: "win-d", label: "Win+D", keys: [WIN, D] },
+          { id: "alt-enter", label: "Alt+Enter", keys: [ALT, ENTER] },
+          { id: "enter", label: "Enter", keys: [ENTER] }
+        ];
+        var pending = null, timer = 0;
+        function find(id) {
+          for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i];
+          return null;
+        }
+        function flags(held) {
+          return held.indexOf(ALT) !== -1 ? MODIFIER_ALT : 0;
+        }
+        function releaseAll() {
+          if (!pending) return;
+          var held = pending.held.slice();
+          pending = null;
+          while (held.length) {
+            var code = held.pop();
+            try {
+              deps.sendKeyboardEvent(code, KEY_UP, flags(held));
+            } catch (e) {
+            }
+          }
+        }
+        function finish() {
+          timer = 0;
+          releaseAll();
+        }
+        function send(id) {
+          var shortcut = typeof id === "string" ? find(id) : null;
+          if (!shortcut || pending) return false;
+          if (!deps.isInGame()) return false;
+          if (typeof deps.sendKeyboardEvent !== "function") return false;
+          pending = { held: [] };
+          for (var i = 0; i < shortcut.keys.length; i++) {
+            pending.held.push(shortcut.keys[i]);
+            try {
+              deps.sendKeyboardEvent(shortcut.keys[i], KEY_DOWN, flags(pending.held));
+            } catch (e) {
+              pending.held.pop();
+              releaseAll();
+              return false;
+            }
+          }
+          timer = deps.setTimeout(finish, HOLD_MS);
+          return true;
+        }
+        function cancel() {
+          if (!pending) return false;
+          if (timer) {
+            deps.clearTimeout(timer);
+            timer = 0;
+          }
+          releaseAll();
+          return true;
+        }
+        function list() {
+          return LIST.map(function(item) {
+            return { id: item.id, label: item.label };
+          });
+        }
+        return { list, send, cancel, busy: function() {
+          return !!pending;
+        } };
+      }
+      __exports.createStreamShortcuts = createStreamShortcuts;
+    });
+    __defs.set("client/gateway/src/stream-text.mjs", function(__exports, __require2) {
+      const MAX_CHARACTERS = 256;
+      const BLOCK_BYTES = 32;
+      function createStreamText(deps) {
+        function isControl(codePoint) {
+          return codePoint < 32 || codePoint >= 127 && codePoint <= 159;
+        }
+        function codePointsOf(text) {
+          var out = [];
+          for (var i = 0; i < text.length; i++) {
+            var unit = text.charCodeAt(i);
+            if (unit >= 55296 && unit <= 56319 && i + 1 < text.length) {
+              var next = text.charCodeAt(i + 1);
+              if (next >= 56320 && next <= 57343) {
+                out.push(65536 + (unit - 55296 << 10) + (next - 56320));
+                i++;
+                continue;
+              }
+            }
+            out.push(unit >= 55296 && unit <= 57343 ? 65533 : unit);
+          }
+          return out;
+        }
+        function utf8Of(codePoint) {
+          if (codePoint < 128) return [codePoint];
+          if (codePoint < 2048) return [192 | codePoint >> 6, 128 | codePoint & 63];
+          if (codePoint < 65536) {
+            return [224 | codePoint >> 12, 128 | codePoint >> 6 & 63, 128 | codePoint & 63];
+          }
+          return [
+            240 | codePoint >> 18,
+            128 | codePoint >> 12 & 63,
+            128 | codePoint >> 6 & 63,
+            128 | codePoint & 63
+          ];
+        }
+        function clean(text) {
+          return typeof text === "string" ? codePointsOf(text).filter(function(point) {
+            return !isControl(point);
+          }) : [];
+        }
+        function sanitize(text) {
+          var points = clean(text), out = "";
+          for (var i = 0; i < points.length; i++) out += String.fromCodePoint(points[i]);
+          return out;
+        }
+        function blocks(text) {
+          var out = [], block = [];
+          clean(text).forEach(function(point) {
+            var encoded = utf8Of(point);
+            if (block.length + encoded.length > BLOCK_BYTES) {
+              out.push(block);
+              block = [];
+            }
+            block = block.concat(encoded);
+          });
+          if (block.length) out.push(block);
+          return out;
+        }
+        function send(text) {
+          var points = clean(text);
+          if (!points.length) return { ok: false, reason: "empty" };
+          if (points.length > MAX_CHARACTERS) return { ok: false, reason: "too-long" };
+          if (!deps.isInGame()) return { ok: false, reason: "no-stream" };
+          if (typeof deps.sendBlock !== "function") return { ok: false, reason: "unavailable" };
+          var parts = blocks(text), sent = 0;
+          try {
+            for (var i = 0; i < parts.length; i++) {
+              if (deps.sendBlock(parts[i]) !== 0) return { ok: false, reason: "failed", sent };
+              sent++;
+            }
+          } catch (e) {
+            return { ok: false, reason: "failed", sent };
+          }
+          return { ok: true, blocks: sent };
+        }
+        return { send, blocks, sanitize, MAX_CHARACTERS };
+      }
+      __exports.MAX_CHARACTERS = MAX_CHARACTERS;
+      __exports.createStreamText = createStreamText;
     });
     __defs.set("client/gateway/src/pairing-controller.mjs", function(__exports, __require2) {
       const { endpoint, isHex } = __require2("client/gateway/src/trust-store.mjs");

@@ -33,6 +33,11 @@ export class GameplayInput {
   send(message){if(this.suppressed)return;const channel=this.channels.get('control');
     if(channel?.readyState!=='open'||channel.bufferedAmount>65536)throw new Error('Controller channel is not ready');
     channel.send(JSON.stringify({v:2,...message}));}
+  // An action the user asked for in the stream menu (a shortcut, typed text): it is sent even while the menu
+  // masks gameplay input, and a channel that is not ready is reported to the caller.
+  sendUser(message){const channel=this.channels.get('control');
+    if(channel?.readyState!=='open'||channel.bufferedAmount>65536)throw new Error('Controller channel is not ready');
+    channel.send(JSON.stringify({v:2,...message}));}
   sendButtons(message){
     if(this.suppressed)return;
     const text=JSON.stringify({v:2,...message});

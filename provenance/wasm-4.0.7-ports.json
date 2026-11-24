@@ -66,6 +66,27 @@
       "source_sha256": "e98d69305769a0f35f4cc6a59d42468778a70f70dcc532c2c5a870617f625916",
       "destination": "client/gateway/src/stream-text.mjs",
       "adaptation": "ES module; blocks of at most 32 bytes go to a sendBlock callback (a text message to the gateway) instead of the WASM text buffer; sanitizing, limits and splitting unchanged and compared with the release by client/gateway/tests/stream-text.test.mjs"
+    },
+    {
+      "item": "overlay.shortcuts",
+      "source": "wasm/platform/stream-overlay.js",
+      "source_sha256": "97e9d2455d51c5d87b84000d117d645328189300bd8217468b99d99fc60548a9",
+      "destination": "client/gateway/src/stream-overlay.mjs",
+      "adaptation": "Shortcuts/Type text submenu rules (actions, grid row stepping with column memory, text row, Back, resets) re-expressed in the headless overlay service; checked by stream-overlay-submenus.test.mjs"
+    },
+    {
+      "item": "overlay.shortcuts",
+      "source": "wasm/platform/stream-overlay.js",
+      "source_sha256": "97e9d2455d51c5d87b84000d117d645328189300bd8217468b99d99fc60548a9",
+      "destination": "client/gateway/ui/stream-menu.mjs",
+      "adaptation": "Shortcut grid and text field DOM with the release ids, classes, texts and focus order; checked by stream-menu-submenus-browser.cjs"
+    },
+    {
+      "item": "overlay.shortcuts",
+      "source": "wasm/static/css/stream-overlay.css",
+      "source_sha256": "fd7b2fa480394cb99b4935636502f4c6db0c431cdf0e2f9b779ca2aaf594b2eb",
+      "destination": "ui/static/css/stream-overlay.css",
+      "adaptation": "verbatim copy, also listed in the UI import manifest"
     }
   ]
 }

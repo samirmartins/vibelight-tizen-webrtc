@@ -10,6 +10,8 @@ import {StreamOverlay} from '../src/stream-overlay.mjs';
 import {StreamMenu} from './stream-menu.mjs';
 import {StreamStartup} from './stream-startup.mjs';
 import {GameDiagnostics} from './statistics-view.mjs';
+import {createStreamShortcuts} from '../src/stream-shortcuts.mjs';
+import {createStreamText} from '../src/stream-text.mjs';
 import {globalValues,applyProfile,profileSuffix} from '../src/stream-profile-settings.mjs';
 
 export class GameScreen {
@@ -36,7 +38,15 @@ export class GameScreen {
     const tuning=new ControllerTuning(this.storage);
     const surface=this.el('wasm_module');
     const volume=this.volume();
-    this.overlay=new StreamOverlay({input:null,volume,session:null,clock:this.scope,storage:this.storage,
+    // Keys and text typed in the stream menu are explicit user actions: they reach the PC even while the menu
+    // masks gameplay input (WASM 4.0.7 Shortcuts and Type text).
+    const shortcuts=createStreamShortcuts({
+      sendKeyboardEvent:(key,action,modifiers)=>this.input.sendUser({type:'keyboard',key,pressed:action===0x03,modifiers}),
+      isInGame:()=>this.inGame,setTimeout:(fn,ms)=>this.scope.setTimeout(fn,ms),clearTimeout:id=>this.scope.clearTimeout(id)});
+    const decoder=new TextDecoder('utf-8');
+    const text=createStreamText({isInGame:()=>this.inGame,
+      sendBlock:bytes=>{this.input.sendUser({type:'text',text:decoder.decode(Uint8Array.from(bytes))});return 0;}});
+    this.overlay=new StreamOverlay({input:null,volume,session:null,clock:this.scope,storage:this.storage,shortcuts,text,
       isInGame:()=>this.inGame,isHidden:()=>this.document.hidden===true,isStartup:()=>this.startup.active(),
       onResume:()=>surface.focus()});
     this.input=(this.factories.input??(()=>new GameplayInput(mapping,this.scope.navigator,this.scope,()=>this.scope.performance.now(),tuning,this.overlay)))();

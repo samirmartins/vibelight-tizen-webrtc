@@ -130,7 +130,7 @@ function check(name,value){checks.push({name,value});}
     assert(shell.game.overlay.open(),'stream menu reopens after recovery');
     check('recovery','one panel, no overlaps, controller cancel, one diagnosis');
 
-    shell.game.overlay.select(3);shell.game.overlay.accept();await wait(20);
+    shell.game.overlay.select(shell.game.overlay.actionIds().indexOf('disconnect'));shell.game.overlay.accept();await wait(20);
     assert(disconnects===1,'menu Disconnect reaches the session');
     stateCb('idle');await wait(40);
     assert(shell.game.inGame===false&&w.isInGame===false,'leaving the stream restores the UI');

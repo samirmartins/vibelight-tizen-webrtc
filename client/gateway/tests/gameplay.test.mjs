@@ -253,3 +253,18 @@ test('the busy end-game menu remains usable after channels close, without forwar
   f.pads[0].buttons[1].pressed=true;f.clock.frame();assert.equal(disconnects,1);
   assert.equal(f.input.running,false);assert.equal(f.input.suppressed,false);assert.equal(f.clock.frames.size,0);
 });
+
+test('an explicit user action (menu shortcut or typed text) is sent while the menu masks gameplay input',()=>{
+  const f=setup();
+  f.input.suppress(true);
+  const control=f.input.channels.get('control');
+  const before=control.sent.length;
+  f.input.send({type:'keyboard',key:27,pressed:true,modifiers:0});
+  assert.equal(control.sent.length,before,'ordinary sends stay masked while the menu is open');
+  f.input.sendUser({type:'keyboard',key:27,pressed:true,modifiers:0});
+  f.input.sendUser({type:'text',text:'olá'});
+  const sent=control.sent.slice(before);
+  assert.deepEqual(sent,[{v:2,type:'keyboard',key:27,pressed:true,modifiers:0},{v:2,type:'text',text:'olá'}]);
+  f.input.channels.get('control').readyState='closing';
+  assert.throws(()=>f.input.sendUser({type:'text',text:'x'}),/not ready/,'a closed channel is reported to the caller');
+});
