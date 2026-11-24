@@ -80,7 +80,8 @@
     {
       "source": "wasm/static/css/stream-overlay.css",
       "destination": "ui/static/css/stream-overlay.css",
-      "sha256": "ab2db6df286863fda8e11fa1731a8045051074adbdddaa68984e141d7353e45b"
+      "sha256": "fd7b2fa480394cb99b4935636502f4c6db0c431cdf0e2f9b779ca2aaf594b2eb",
+      "reference": "v4.0.7"
     },
     {
       "source": "wasm/static/css/style.css",

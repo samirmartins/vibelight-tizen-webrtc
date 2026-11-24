@@ -7862,7 +7862,6 @@ Fingerprint: ${entry.fingerprint}`;
         }
         return true;
       }
-      const actions = ["resume", "volume", "stats", "disconnect", "end"];
       class StreamOverlay {
         constructor({
           input = null,
@@ -7871,6 +7870,8 @@ Fingerprint: ${entry.fingerprint}`;
           diagnostics = null,
           storage = null,
           clock = globalThis,
+          shortcuts = null,
+          text = null,
           now = () => Date.now(),
           isInGame = () => true,
           isHidden = () => false,
@@ -7878,15 +7879,22 @@ Fingerprint: ${entry.fingerprint}`;
           onState = () => {
           },
           onResume = () => {
+          },
+          onTextField = () => {
           }
         } = {}) {
-          Object.assign(this, { input, volume, session, diagnostics, storage, clock, now, isInGame, isHidden, isStartup, onState, onResume });
+          Object.assign(this, { input, volume, session, diagnostics, storage, clock, shortcuts, text, now, isInGame, isHidden, isStartup, onState, onResume, onTextField });
           this.openState = false;
           this.closing = false;
           this.confirm = false;
           this.busy = false;
           this.focus = 0;
           this.message = "";
+          this.shortcutsOpen = false;
+          this.textOpen = false;
+          this.textBuffer = "";
+          this.shortcutColumn = 0;
+          this.textButton = 1;
           this.mask = false;
           this.timer = null;
           this.pads = /* @__PURE__ */ new Map();
@@ -7910,6 +7918,21 @@ Fingerprint: ${entry.fingerprint}`;
         error() {
           return this.message;
         }
+        isShortcuts() {
+          return this.shortcutsOpen;
+        }
+        isText() {
+          return this.textOpen;
+        }
+        textValue() {
+          return this.textBuffer;
+        }
+        setText(value) {
+          this.textBuffer = String(value != null ? value : "");
+        }
+        shortcutIds() {
+          return this.shortcuts ? this.shortcuts.list().map((item) => item.id) : [];
+        }
         config() {
           var _a, _b, _c;
           return normalizeOverlayConfig((_c = (_b = (_a = this.storage) == null ? void 0 : _a.getItem) == null ? void 0 : _b.call(_a, CONFIG_KEY)) != null ? _c : null);
@@ -7928,10 +7951,24 @@ Fingerprint: ${entry.fingerprint}`;
           return typeof ((_a = this.diagnostics) == null ? void 0 : _a.toggle) === "function";
         }
         actionIds() {
-          return [...actions];
+          const ids = ["resume", "volume", "stats"];
+          if (this.shortcuts) ids.push("shortcuts");
+          if (this.text) ids.push("text");
+          ids.push("disconnect", "end");
+          return ids;
         }
         actions() {
-          return actions.map((id) => ({ id, enabled: id === "disconnect" || !this.busy && (id !== "stats" || this.statisticsAvailable()) }));
+          return this.actionIds().map((id) => ({ id, enabled: id === "disconnect" || !this.busy && (id !== "stats" || this.statisticsAvailable()) }));
+        }
+        // Leaves every submenu and forgets typed text: the field never keeps anything.
+        resetModes() {
+          this.confirm = false;
+          this.shortcutsOpen = false;
+          this.textOpen = false;
+          this.textBuffer = "";
+        }
+        listSize() {
+          return this.shortcutsOpen ? this.shortcutIds().length + 1 : this.textOpen ? 3 : this.confirm ? 2 : this.actionIds().length;
         }
         suppress(value) {
           var _a, _b;
@@ -7946,7 +7983,7 @@ Fingerprint: ${entry.fingerprint}`;
           if (!this.isInGame() || this.isHidden() || this.isStartup()) return false;
           if (((_b = (_a = this.session) == null ? void 0 : _a.isPending) == null ? void 0 : _b.call(_a)) && !((_d = (_c = this.session) == null ? void 0 : _c.isEndingHostGame) == null ? void 0 : _d.call(_c))) return false;
           this.openState = true;
-          this.confirm = false;
+          this.resetModes();
           this.busy = false;
           this.message = "";
           this.focus = 0;
@@ -7963,7 +8000,7 @@ Fingerprint: ${entry.fingerprint}`;
           if (this.busy) return false;
           if (!this.openState) return false;
           this.openState = false;
-          this.confirm = false;
+          this.resetModes();
           this.busy = false;
           this.message = "";
           this.closing = true;
@@ -7974,18 +8011,22 @@ Fingerprint: ${entry.fingerprint}`;
         }
         // Keeps the mask while the stream stops; native termination releases it.
         hide() {
+          var _a, _b;
+          (_b = (_a = this.shortcuts) == null ? void 0 : _a.cancel) == null ? void 0 : _b.call(_a);
           if (!this.openState) return false;
           this.openState = false;
-          this.confirm = false;
+          this.resetModes();
           this.busy = false;
           this.onState("hidden");
           return true;
         }
         terminate() {
+          var _a, _b;
+          (_b = (_a = this.shortcuts) == null ? void 0 : _a.cancel) == null ? void 0 : _b.call(_a);
           this.endRequest = null;
           this.openState = false;
           this.closing = false;
-          this.confirm = false;
+          this.resetModes();
           this.busy = false;
           this.message = "";
           this.clock.clearTimeout(this.timer);
@@ -8016,9 +8057,15 @@ Fingerprint: ${entry.fingerprint}`;
             this.selectConfirm(this.focus === 0 ? 1 : 0);
             return;
           }
+          const step = direction === "up" || direction === "left" ? -1 : 1;
+          if (this.shortcutsOpen || this.textOpen) {
+            const size = this.listSize();
+            this.focus = (this.focus + step + size) % size;
+            this.onState("focus");
+            return;
+          }
           const enabled = this.actions().map((action, index) => action.enabled ? index : -1).filter((index) => index >= 0);
           if (!enabled.length) return;
-          const step = direction === "up" || direction === "left" ? -1 : 1;
           const current = enabled.indexOf(this.focus);
           const position = current < 0 ? 0 : (current + step + enabled.length) % enabled.length;
           this.focus = enabled[position];
@@ -8026,15 +8073,51 @@ Fingerprint: ${entry.fingerprint}`;
         }
         select(index) {
           if (!this.openState || this.confirm) return false;
-          if (!Number.isInteger(index) || index < 0 || index >= actions.length) return false;
-          if (!this.actions()[index].enabled) return false;
+          if (!Number.isInteger(index) || index < 0 || index >= this.listSize()) return false;
+          if (!this.shortcutsOpen && !this.textOpen && !this.actions()[index].enabled) return false;
           this.focus = index;
           this.onState("focus");
           return true;
         }
+        // The shortcuts form a grid (two columns) with Back below it: up and down move one row and keep the
+        // column; Back remembers the column it was reached from.
+        stepShortcutRow(down) {
+          const count = this.shortcutIds().length, current = this.focus, columns = 2;
+          if (!count) return;
+          if (current < count) this.shortcutColumn = current % columns;
+          const rows = Math.ceil(count / columns);
+          let target;
+          if (current >= count) target = down ? this.shortcutColumn : (rows - 1) * columns + this.shortcutColumn;
+          else {
+            const row = Math.floor(current / columns);
+            if (down) target = row + 1 < rows ? current + columns : count;
+            else target = row > 0 ? current - columns : count;
+          }
+          if (target > count) target = count - 1;
+          this.focus = target;
+          this.onState("focus");
+        }
+        // Typed text: the field on top, Send and Back below. Up and down switch between the field and the
+        // button row and return to the button they left.
+        stepTextRow() {
+          if (this.focus === 0) this.focus = this.textButton;
+          else {
+            this.textButton = this.focus;
+            this.focus = 0;
+          }
+          this.onState("focus");
+        }
         navigate(direction) {
           var _a;
-          if (this.confirm) {
+          if (this.shortcutsOpen && (direction === "up" || direction === "down")) {
+            this.stepShortcutRow(direction === "down");
+            return;
+          }
+          if (this.textOpen && (direction === "up" || direction === "down")) {
+            this.stepTextRow();
+            return;
+          }
+          if (this.confirm || this.shortcutsOpen || this.textOpen) {
             this.move(direction);
             return;
           }
@@ -8050,6 +8133,26 @@ Fingerprint: ${entry.fingerprint}`;
             this.disconnect();
             return;
           }
+          if (this.textOpen) {
+            if (this.focus === 0) this.onTextField();
+            else if (this.focus === 1) this.sendText();
+            else this.closeText();
+            return;
+          }
+          if (this.shortcutsOpen) {
+            const ids = this.shortcutIds();
+            if (this.focus >= ids.length) {
+              this.closeShortcuts();
+              return;
+            }
+            if (this.shortcuts.send(ids[this.focus])) this.close();
+            else {
+              this.closeShortcuts();
+              this.message = "Could not send the shortcut.";
+              this.onState("error");
+            }
+            return;
+          }
           if (this.confirm) {
             if (this.focus === 0) this.endGame();
             else this.cancelConfirm();
@@ -8059,6 +8162,8 @@ Fingerprint: ${entry.fingerprint}`;
           if (id === "resume") this.close();
           else if (id === "volume") this.toggleMute();
           else if (id === "stats") this.toggleStatistics();
+          else if (id === "shortcuts") this.openShortcuts();
+          else if (id === "text") this.openText();
           else if (id === "disconnect") this.disconnect();
           else if (id === "end") this.askEnd();
         }
@@ -8071,7 +8176,57 @@ Fingerprint: ${entry.fingerprint}`;
             this.cancelConfirm();
             return;
           }
+          if (this.shortcutsOpen) {
+            this.closeShortcuts();
+            return;
+          }
+          if (this.textOpen) {
+            this.closeText();
+            return;
+          }
           this.close();
+        }
+        openShortcuts() {
+          if (this.busy || !this.shortcutIds().length) return false;
+          this.shortcutsOpen = true;
+          this.message = "";
+          this.focus = 0;
+          this.onState("shortcuts");
+          return true;
+        }
+        closeShortcuts() {
+          this.shortcutsOpen = false;
+          this.focus = this.actionIds().indexOf("shortcuts");
+          this.onState("focus");
+          return true;
+        }
+        openText() {
+          if (this.busy || !this.text) return false;
+          this.textOpen = true;
+          this.textButton = 1;
+          this.message = "";
+          this.textBuffer = "";
+          this.focus = 0;
+          this.onState("text");
+          return true;
+        }
+        closeText() {
+          this.textOpen = false;
+          this.textBuffer = "";
+          this.focus = this.actionIds().indexOf("text");
+          this.onState("focus");
+          return true;
+        }
+        sendText() {
+          const result = this.text.send(this.textBuffer);
+          if (result == null ? void 0 : result.ok) {
+            this.textBuffer = "";
+            this.close();
+            return true;
+          }
+          this.message = (result == null ? void 0 : result.reason) === "empty" ? "Type some text first." : (result == null ? void 0 : result.reason) === "too-long" ? "The text is too long." : "Could not send the text.";
+          this.onState("error");
+          return false;
         }
         askEnd() {
           if (this.busy) return false;
@@ -8089,7 +8244,7 @@ Fingerprint: ${entry.fingerprint}`;
         }
         cancelConfirm() {
           this.confirm = false;
-          this.focus = 4;
+          this.focus = this.actionIds().indexOf("end");
           this.onState("focus");
           return true;
         }
@@ -8120,8 +8275,8 @@ Fingerprint: ${entry.fingerprint}`;
           const token = {};
           this.endRequest = token;
           this.busy = true;
-          this.confirm = false;
-          this.focus = 3;
+          this.resetModes();
+          this.focus = this.actionIds().indexOf("disconnect");
           this.onState("busy");
           let request;
           try {
@@ -8131,7 +8286,7 @@ Fingerprint: ${entry.fingerprint}`;
           }
           if (!request || typeof request.then !== "function") {
             this.busy = false;
-            this.focus = 4;
+            this.focus = this.actionIds().indexOf("end");
             this.fail("Could not close the game on the PC.");
             return false;
           }
@@ -8140,7 +8295,7 @@ Fingerprint: ${entry.fingerprint}`;
           }, () => {
             if (this.endRequest !== token || !this.busy) return;
             this.busy = false;
-            this.focus = 4;
+            this.focus = this.actionIds().indexOf("end");
             this.fail("Could not close the game on the PC.");
           });
           return true;
@@ -8269,13 +8424,14 @@ Fingerprint: ${entry.fingerprint}`;
     });
     __defs.set("client/gateway/ui/stream-menu.mjs", function(__exports, __require2) {
       const { FocusList } = __require2("client/gateway/ui/focus-manager.mjs");
-      const actions = ["resume", "volume", "stats", "disconnect", "end"];
-      const icons = { resume: "play_arrow", volume: "volume_up", stats: "bar_chart", disconnect: "link_off", end: "power_settings_new" };
-      const labels = { resume: "Resume", disconnect: "Disconnect", end: "End game on PC" };
+      const icons = { resume: "play_arrow", volume: "volume_up", stats: "bar_chart", shortcuts: "keyboard", text: "edit", disconnect: "link_off", end: "power_settings_new" };
+      const labels = { resume: "Resume", shortcuts: "Shortcuts", text: "Type text", disconnect: "Disconnect", end: "End game on PC" };
       const metas = {
         resume: "Back to the game",
         volume: "Left/Right adjusts",
         stats: "Only on this TV · History in Settings → Diagnosis",
+        shortcuts: "Keys sent to the PC",
+        text: "Typed on the TV, sent to the PC",
         disconnect: "Keeps the game on the PC",
         end: "Closes the game on the PC"
       };
@@ -8290,6 +8446,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.labelNodes = [];
           this.metaNodes = [];
           this.confirmButtons = [];
+          this.shortcutButtons = [];
           this.previousOnState = null;
           this.bound = false;
         }
@@ -8319,6 +8476,7 @@ Fingerprint: ${entry.fingerprint}`;
           return id === "volume" ? this.volumeLabel() : id === "stats" ? this.statsLabel() : this.text(labels[id]);
         }
         mount() {
+          var _a, _b, _c, _d, _e;
           if (this.root) return this.root;
           const root = this.root = this.create("div", "streamOverlay");
           root.hidden = true;
@@ -8342,7 +8500,8 @@ Fingerprint: ${entry.fingerprint}`;
           this.status = this.create("div", "streamOverlayStatus", "streamOverlayStatus");
           this.status.setAttribute("aria-live", "polite");
           this.list = this.create("div", "streamOverlayActions", "streamOverlayActions");
-          for (const id of actions) {
+          this.actions = this.overlay.actionIds();
+          for (const id of this.actions) {
             const button = this.create("button", "streamOverlay-" + id, "console-button streamOverlayAction");
             button.type = "button";
             button.dataset.action = id;
@@ -8375,28 +8534,84 @@ Fingerprint: ${entry.fingerprint}`;
             button.type = "button";
             button.textContent = name;
             button.addEventListener("click", () => {
-              var _a, _b;
-              if ((_b = (_a = this.overlay).selectConfirm) == null ? void 0 : _b.call(_a, index)) this.overlay.accept();
+              var _a2, _b2;
+              if ((_b2 = (_a2 = this.overlay).selectConfirm) == null ? void 0 : _b2.call(_a2, index)) this.overlay.accept();
             });
             confirmActions.appendChild(button);
             this.confirmButtons.push(button);
           });
           this.confirmBox.appendChild(this.confirmText);
           this.confirmBox.appendChild(confirmActions);
+          this.shortcutBox = this.create("div", "streamOverlayShortcuts", "streamOverlayShortcuts");
+          this.shortcutBox.hidden = true;
+          this.shortcutTitle = this.create("p", "streamOverlayShortcutTitle", "streamOverlayShortcutTitle");
+          const grid = this.create("div", "streamOverlayShortcutGrid", "streamOverlayShortcutGrid");
+          for (const item of (_c = (_b = (_a = this.overlay.shortcuts) == null ? void 0 : _a.list) == null ? void 0 : _b.call(_a)) != null ? _c : []) {
+            const button = this.create("button", "streamOverlayShortcut-" + item.id, "console-button streamOverlayShortcutButton", item.label);
+            button.type = "button";
+            button.setAttribute("data-shortcut", item.id);
+            button.addEventListener("click", () => this.pick(this.shortcutButtons.indexOf(button)));
+            grid.appendChild(button);
+            this.shortcutButtons.push(button);
+          }
+          this.shortcutBack = this.create("button", "streamOverlayShortcutBack", "console-button streamOverlayShortcutButton streamOverlayShortcutBack");
+          this.shortcutBack.type = "button";
+          this.shortcutBack.addEventListener("click", () => this.pick(this.shortcutButtons.length));
+          this.shortcutBox.appendChild(this.shortcutTitle);
+          this.shortcutBox.appendChild(grid);
+          this.shortcutBox.appendChild(this.shortcutBack);
+          this.textBox = this.create("div", "streamOverlayText", "streamOverlayText");
+          this.textBox.hidden = true;
+          this.textTitle = this.create("p", "streamOverlayTextTitle", "streamOverlayTextTitle");
+          this.textInput = this.create("input", "streamOverlayTextInput", "streamOverlayTextInput");
+          this.textInput.setAttribute("type", "text");
+          this.textInput.setAttribute("maxlength", String((_e = (_d = this.overlay.text) == null ? void 0 : _d.MAX_CHARACTERS) != null ? _e : 256));
+          this.textInput.setAttribute("autocomplete", "off");
+          this.textInput.setAttribute("spellcheck", "false");
+          this.textInput.setAttribute("autocapitalize", "off");
+          this.textInput.addEventListener("input", () => this.overlay.setText(this.textInput.value));
+          this.textHint = this.create("p", "streamOverlayTextHint", "streamOverlayTextHint");
+          const textActions = this.create("div", "streamOverlayTextActions", "streamOverlayTextActions");
+          this.textSend = this.create("button", "streamOverlayTextSend", "console-button streamOverlayTextButton");
+          this.textBack = this.create("button", "streamOverlayTextBack", "console-button streamOverlayTextButton");
+          this.textSend.type = "button";
+          this.textBack.type = "button";
+          this.textSend.addEventListener("click", () => this.pickText(1));
+          this.textBack.addEventListener("click", () => this.pickText(2));
+          textActions.appendChild(this.textSend);
+          textActions.appendChild(this.textBack);
+          this.textBox.appendChild(this.textTitle);
+          this.textBox.appendChild(this.textInput);
+          this.textBox.appendChild(this.textHint);
+          this.textBox.appendChild(textActions);
           panel.appendChild(header);
           panel.appendChild(this.status);
           panel.appendChild(this.list);
           panel.appendChild(this.hint);
           panel.appendChild(this.confirmBox);
+          panel.appendChild(this.shortcutBox);
+          panel.appendChild(this.textBox);
           root.appendChild(panel);
           this.document.body.appendChild(root);
           this.bind();
           return root;
         }
+        pick(index) {
+          var _a, _b;
+          if ((_b = (_a = this.overlay).select) == null ? void 0 : _b.call(_a, index)) this.overlay.accept();
+        }
+        pickText(index) {
+          var _a, _b;
+          if ((_b = (_a = this.overlay).select) == null ? void 0 : _b.call(_a, index)) this.overlay.accept();
+        }
         bind() {
           if (this.bound || !this.overlay) return;
           this.bound = true;
           this.previousOnState = this.overlay.onState;
+          this.overlay.onTextField = () => {
+            this.textInput.focus();
+            if (typeof this.textInput.click === "function") this.textInput.click();
+          };
           this.overlay.onState = (state) => {
             var _a;
             (_a = this.previousOnState) == null ? void 0 : _a.call(this, state);
@@ -8415,27 +8630,38 @@ Fingerprint: ${entry.fingerprint}`;
             this.focus.close();
             return;
           }
-          const confirming = this.overlay.isConfirming();
+          const confirming = this.overlay.isConfirming(), shortcuts = this.overlay.isShortcuts(), typing = this.overlay.isText();
           this.title.textContent = this.text("Stream menu");
           this.guideText.textContent = this.text("Guide closes");
           this.hint.textContent = this.text("Volume: Left/Right adjusts; Confirm toggles mute.");
-          this.hint.hidden = confirming;
+          this.hint.hidden = confirming || shortcuts || typing;
           this.status.textContent = this.overlay.isBusy() ? this.text("Ending the game on the PC...") : this.text(this.overlay.error() || "");
           const state = this.overlay.actions();
           for (let index = 0; index < this.buttons.length; index++) {
             const action = state[index], button = this.buttons[index];
-            const label = this.actionLabel(actions[index]);
+            const label = this.actionLabel(this.actions[index]);
             this.labelNodes[index].textContent = label;
-            this.metaNodes[index].textContent = this.text(actions[index] === "disconnect" && this.overlay.isBusy() ? "Closing on the PC may continue." : metas[actions[index]]);
+            this.metaNodes[index].textContent = this.text(this.actions[index] === "disconnect" && this.overlay.isBusy() ? "Closing on the PC may continue." : metas[this.actions[index]]);
             button.disabled = !action.enabled;
             button.setAttribute("aria-label", label + ". " + this.metaNodes[index].textContent);
           }
-          this.list.hidden = confirming;
+          this.list.hidden = confirming || shortcuts || typing;
           this.confirmBox.hidden = !confirming;
+          this.shortcutBox.hidden = !shortcuts;
+          this.textBox.hidden = !typing;
+          this.shortcutTitle.textContent = this.text("Send a shortcut to the PC");
+          this.shortcutBack.textContent = this.text("Back");
+          this.textTitle.textContent = this.text("Type text for the PC");
+          this.textHint.textContent = this.text("Press OK on the field to open the keyboard.");
+          this.textSend.textContent = this.text("Send");
+          this.textBack.textContent = this.text("Back");
+          if (!typing && this.textInput.value !== "") this.textInput.value = "";
           this.confirmText.textContent = this.text("End the game on the PC?") + " " + this.text("The running game will be closed. Unsaved progress may be lost.");
           this.confirmButtons[0].textContent = this.text("Yes");
           this.confirmButtons[1].textContent = this.text("No");
           if (confirming) this.focus.open(this.confirmButtons, this.overlay.focusIndex() === 0 ? 0 : 1);
+          else if (shortcuts) this.focus.open(this.shortcutButtons.concat([this.shortcutBack]), this.overlay.focusIndex());
+          else if (typing) this.focus.open([this.textInput, this.textSend, this.textBack], this.overlay.focusIndex());
           else this.focus.open(this.buttons, this.overlay.focusIndex());
         }
         destroy() {
@@ -8451,6 +8677,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.labelNodes = [];
           this.metaNodes = [];
           this.confirmButtons = [];
+          this.shortcutButtons = [];
         }
       }
       __exports.StreamMenu = StreamMenu;

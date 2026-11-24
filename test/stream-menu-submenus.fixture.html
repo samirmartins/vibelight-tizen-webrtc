@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Stream menu submenus, parity with WASM 4.0.7</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {StreamOverlay} from '/files/client/gateway/src/stream-overlay.mjs';
+import {StreamMenu} from '/files/client/gateway/ui/stream-menu.mjs';
+import {createStreamShortcuts} from '/files/client/gateway/src/stream-shortcuts.mjs';
+import {createStreamText} from '/files/client/gateway/src/stream-text.mjs';
+
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    await wait(300);
+    const w=frame.contentWindow,d=frame.contentDocument;
+    if(!w?.MenuI18n)throw new Error('MenuI18n unavailable');
+    const input={suppressed:false,suppress(value){this.suppressed=!!value;}};
+    const keys=[],blocks=[];
+    const shortcuts=createStreamShortcuts({sendKeyboardEvent:(code,action,flags)=>keys.push([code,action,flags]),isInGame:()=>true,
+      setTimeout:(fn,ms)=>w.setTimeout(fn,ms),clearTimeout:id=>w.clearTimeout(id)});
+    const text=createStreamText({isInGame:()=>true,sendBlock:block=>{blocks.push(block);return 0;}});
+    const session={disconnect(){return true;},endHostGame(){return Promise.resolve();}};
+    const surface=d.getElementById('wasm_module');surface.style.display='block';
+    const overlay=new StreamOverlay({clock:w,now:()=>Date.now(),input,session,shortcuts,text,onResume:()=>surface.focus()});
+    const view=new StreamMenu({document:d,overlay,i18n:w.MenuI18n});
+    view.mount();
+    const byId=id=>d.getElementById(id),visible=id=>!byId(id).hidden&&byId(id).getClientRects().length>0;
+    assert(overlay.open(),'menu opens');
+
+    // Seven entries in the release order, with their icons, labels and descriptions.
+    const order=['resume','volume','stats','shortcuts','text','disconnect','end'];
+    assert(order.every(id=>byId('streamOverlay-'+id)),'all seven entries exist');
+    assert([...d.querySelectorAll('#streamOverlayActions .streamOverlayAction')].map(b=>b.dataset.action).join()===order.join(),'entries follow the release order');
+    assert(byId('streamOverlay-shortcuts-label').textContent==='Shortcuts'&&byId('streamOverlay-shortcuts-meta').textContent==='Keys sent to the PC','Shortcuts entry texts');
+    assert(byId('streamOverlay-text-label').textContent==='Type text'&&byId('streamOverlay-text-meta').textContent==='Typed on the TV, sent to the PC','Type text entry texts');
+    assert(byId('streamOverlay-shortcuts').querySelector('.material-icons').textContent==='keyboard'&&byId('streamOverlay-text').querySelector('.material-icons').textContent==='edit','icons');
+    check('entries',order);
+
+    // Shortcuts: a two-column grid with Back below; the first shortcut is focused.
+    overlay.select(3);overlay.accept();
+    assert(visible('streamOverlayShortcuts')&&byId('streamOverlayActions').hidden===true,'the grid replaces the list');
+    assert(byId('streamOverlayShortcutTitle').textContent==='Send a shortcut to the PC','grid title');
+    const grid=[...d.querySelectorAll('#streamOverlayShortcutGrid button')];
+    assert(grid.map(b=>b.textContent).join()==='Esc,Alt+Tab,Win,Win+D,Alt+Enter,Enter','shortcut labels in release order, got '+grid.map(b=>b.textContent));
+    assert(byId('streamOverlayShortcutBack').textContent==='Back','Back button');
+    const r0=grid[0].getBoundingClientRect(),r1=grid[1].getBoundingClientRect(),r2=grid[2].getBoundingClientRect();
+    assert(Math.abs(r0.top-r1.top)<2&&r1.left>r0.left&&r2.top>r0.top,'two columns');
+    assert(d.activeElement===grid[0],'the first shortcut is focused');
+    assert(byId('streamOverlayHint').hidden===true,'the volume hint is hidden in the grid');
+    overlay.navigate('down');assert(d.activeElement===grid[2],'Down moves one row');
+    overlay.navigate('right');assert(d.activeElement===grid[3],'Right moves one entry');
+    grid[3].click();
+    assert(keys.slice(0,2).map(k=>k.join(':')).join()==='91:3:0,68:3:0','Win+D presses Win then D, got '+JSON.stringify(keys));
+    assert(byId('streamOverlay').hidden===true,'the menu closes after a shortcut');
+    await wait(80);
+    assert(keys.map(k=>k.join(':')).join()==='91:3:0,68:3:0,68:4:0,91:4:0','keys are released in reverse order after the hold, got '+JSON.stringify(keys));
+    overlay.tick(0,true);
+    check('shortcuts','Win+D');
+
+    // Type text: the field, Send and Back; OK on the field opens the TV keyboard; Send closes the menu.
+    assert(overlay.open(),'menu reopens');
+    overlay.select(4);overlay.accept();
+    assert(visible('streamOverlayText')&&byId('streamOverlayActions').hidden===true,'the text box replaces the list');
+    assert(byId('streamOverlayTextTitle').textContent==='Type text for the PC'&&byId('streamOverlayTextHint').textContent==='Press OK on the field to open the keyboard.','text box texts');
+    assert(byId('streamOverlayTextSend').textContent==='Send'&&byId('streamOverlayTextBack').textContent==='Back','Send and Back');
+    const field=byId('streamOverlayTextInput');
+    assert(field.getAttribute('maxlength')==='256'&&field.value==='','field limits and empty value');
+    assert(d.activeElement===field,'the field is focused first');
+    d.activeElement.blur();overlay.accept();
+    assert(d.activeElement===field,'OK on the field gives it focus so the TV keyboard opens');
+    field.value='olá';field.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert(overlay.textValue()==='olá','typing reaches the menu');
+    overlay.navigate('down');assert(d.activeElement===byId('streamOverlayTextSend'),'Down goes to Send');
+    byId('streamOverlayTextBack').click();
+    assert(!visible('streamOverlayText')&&field.value==='','Back leaves the field and forgets the text');
+    overlay.select(4);overlay.accept();
+    byId('streamOverlayTextSend').click();
+    assert(byId('streamOverlayStatus').textContent==='Type some text first.','an empty text is refused with a message, got '+byId('streamOverlayStatus').textContent);
+    field.value='olá';field.dispatchEvent(new w.Event('input',{bubbles:true}));
+    byId('streamOverlayTextSend').click();
+    assert(blocks.length===1&&blocks[0].join()==='111,108,195,161','the text goes out as UTF-8 blocks, got '+JSON.stringify(blocks));
+    assert(byId('streamOverlay').hidden===true,'Send closes the menu');
+    overlay.tick(0,true);overlay.open();overlay.select(4);overlay.accept();
+    assert(field.value==='','the field never keeps a previous text');
+    check('type-text','olá');
+
+    // The new texts follow the language.
+    overlay.back();overlay.select(3);overlay.accept();
+    w.MenuI18n.choose('pt-BR');view.sync();
+    assert(byId('streamOverlayShortcutTitle').textContent!=='Send a shortcut to the PC'&&byId('streamOverlayShortcutBack').textContent==='Voltar','pt-BR grid texts, got '+byId('streamOverlayShortcutTitle').textContent);
+    overlay.back();view.sync();
+    assert(byId('streamOverlay-shortcuts-label').textContent!=='Shortcuts'&&byId('streamOverlay-text-label').textContent!=='Type text','pt-BR entry labels');
+    w.MenuI18n.choose('en');view.sync();
+    overlay.terminate();
+
+    for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
+      frame.style.width=width+'px';frame.style.height=height+'px';await wait(120);
+      overlay.open();overlay.select(3);overlay.accept();view.sync();
+      let panel=byId('streamOverlayPanel').getBoundingClientRect();
+      assert(panel.left>=-1&&panel.top>=-1&&panel.right<=width+1&&panel.bottom<=height+1,`shortcut grid clipped at ${width}x${height}`);
+      overlay.back();overlay.select(4);overlay.accept();view.sync();
+      panel=byId('streamOverlayPanel').getBoundingClientRect();
+      assert(panel.left>=-1&&panel.top>=-1&&panel.right<=width+1&&panel.bottom<=height+1,`text box clipped at ${width}x${height}`);
+      check('layout',`${width}x${height}`);overlay.terminate();
+    }
+    result.status='PASS';result.code='STREAM_MENU_SUBMENUS_OK';
+  }catch(error){
+    result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);
+  }
+  await post(result);
+})();
+</script>
+</body>
+</html>
