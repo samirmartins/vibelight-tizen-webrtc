@@ -242,20 +242,32 @@
     {
       "destination": "ui/index.html",
       "base_sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd",
-      "sha256": "977fb5c00e2bc2ccec85489a79ba7329d51d83b6f55174d902e5650221f78f04",
+      "sha256": "797dcc01d2e9506628d1b5ee42f7752b30534f253b6b52d155e39482bc589fbd",
       "insertion": "  <script type=\"text/javascript\" src=\"../client/gateway/ui/app.bundle.js\"></script>\n",
-      "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash."
+      "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash.",
+      "wasm_4_0_7_ports": [
+        {
+          "item": "wake.setting",
+          "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
+          "note": "When the PC is off option copied from wasm/index.html"
+        }
+      ]
     },
     {
       "destination": "ui/platform/navigation.js",
       "base_sha256": "76c42dbecd3f9788ab960f7bd503487ed766ac3a75b041fc8081faf8786e9473",
-      "sha256": "cb6707df8ce3473e74cbe7c2c169e198158c313d3dd2b0c99f40630e639b06de",
+      "sha256": "fe13de4a003a03a434b1af7c37f2e04050352903016f2ccb205362fa912ce1dd",
       "reason": "Remove focus entries for the playback controls deleted by user decision D1 (frame pacing, game mode, adaptive audio jitter).",
       "wasm_4_0_7_ports": [
         {
           "item": "nav.settings-left-right",
           "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
           "note": "textEntryFocused plus Right on a category and Left on a page, copied verbatim from wasm/platform/navigation.js"
+        },
+        {
+          "item": "wake.setting",
+          "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
+          "note": "wakePlayPolicyBtn added to the HostSettings focus list"
         }
       ]
     },

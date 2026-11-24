@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Wake and play parity with WASM 4.0.7</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    await wait(400);
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'actual product shell did not boot');
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id),active=()=>d.activeElement;
+    const KEY='vibelight.wake-play.policy',stored=()=>w.localStorage.getItem(KEY);
+    w.localStorage.removeItem(KEY);
+
+    // Settings: "When the PC is off" in the Library section, three choices, persisted, reset by Restore defaults.
+    shell.open();await wait(50);
+    for(let step=0;step<8&&active()?.dataset?.category!=='hostSettings';step++){shell.input('down');await wait(30);}
+    assert(active()?.dataset?.category==='hostSettings','Host category focused');
+    shell.input('accept');await wait(320);
+    const button=byId('wakePlayPolicyBtn');
+    assert(button,'the When the PC is off button exists');
+    assert(button.textContent.trim()==='Ask','default choice is Ask');
+    let steps=0;
+    while(!button.classList.contains('hovered')&&steps++<12){shell.input('down');await wait(30);}
+    assert(button.classList.contains('hovered'),'the remote reaches the button in the Host list');
+    const names=[];
+    shell.input('accept');await wait(30);names.push([button.textContent.trim(),stored()]);
+    shell.input('accept');await wait(30);names.push([button.textContent.trim(),stored()]);
+    shell.input('accept');await wait(30);names.push([button.textContent.trim(),stored()]);
+    assert(JSON.stringify(names)===JSON.stringify([['Wake and play','wake'],['Try to play anyway','never'],['Ask','ask']]),'cycle and persistence: '+JSON.stringify(names));
+    shell.input('accept');await wait(30);
+    assert(stored()==='wake','a saved choice survives');
+    shell.maintenance.openRestore();await wait(30);
+    byId('continueRestoreDefaults').click();await wait(60);
+    assert(button.textContent.trim()==='Ask'&&stored()==='ask','Restore defaults resets the choice to Ask');
+    check('wake-play-setting',true);
+
+    result.status='PASS';result.code='WAKE_PLAY_OK';
+  }catch(error){result.code=String(error&&error.message||error);}
+  await post(result);
+})();
+</script>
+</body>
+</html>

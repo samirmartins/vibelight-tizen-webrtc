@@ -1027,6 +1027,7 @@ const Views = {
       'ipAddressFieldModeBtn',
       'optimizeGamesBtn',
       'sortAppsListBtn',
+      'wakePlayPolicyBtn',
       'removeAllHostsBtn'
     ]),
     up: function() {

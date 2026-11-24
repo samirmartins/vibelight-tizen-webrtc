@@ -3,9 +3,9 @@
 // before a stream starts and never during one. Pure rules: no DOM, no timers.
 // Ported verbatim from VibeLight WASM v4.0.7 (b59b80e) wasm/platform/wake-and-play.js (GPL-3.0). The
 // only change is the module wrapper: the IIFE became ES module exports.
-export var KEY = 'vibelight.wake-play.policy';
-export var POLICIES = ['ask', 'wake', 'never'];
-export var DEFAULT = 'ask';
+export const KEY = 'vibelight.wake-play.policy';
+export const POLICIES = ['ask', 'wake', 'never'];
+export const DEFAULT = 'ask';
 
 function valid(value) { return POLICIES.indexOf(value) !== -1; }
 
@@ -62,8 +62,8 @@ export function reset(button, storage) {
 // ready to stream). Returns {promise, cancel}; the promise resolves once with
 // {result: 'ready' | 'timeout' | 'cancelled' | 'send-failed', elapsedMs}. The checks never
 // overlap, a late answer after the end is ignored, and no timer survives the end.
-export var INTERVAL_MS = 4000;
-export var LIMIT_MS = 120000;
+export const INTERVAL_MS = 4000;
+export const LIMIT_MS = 120000;
 export function wait(options) {
   var set = options.setTimeout, clear = options.clearTimeout, now = options.now;
   var interval = options.intervalMs > 0 ? options.intervalMs : INTERVAL_MS;

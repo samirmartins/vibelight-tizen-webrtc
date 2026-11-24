@@ -70,6 +70,7 @@
       const { SoundSettings } = __require2("client/gateway/ui/settings-sound.mjs");
       const { ControlsSettings } = __require2("client/gateway/ui/settings-controls.mjs");
       const { HostsSettings } = __require2("client/gateway/ui/settings-hosts.mjs");
+      const { WakePlaySetting } = __require2("client/gateway/ui/settings-wake-play.mjs");
       const { MaintenanceSettings } = __require2("client/gateway/ui/settings-maintenance.mjs");
       const { TrustStore } = __require2("client/gateway/src/trust-store.mjs");
       const { WakeStore } = __require2("client/gateway/src/wake-store.mjs");
@@ -119,6 +120,7 @@
           new ControlsSettings({ document: document2, preferences }).mount(),
           new HostsSettings({ document: document2, preferences }).mount()
         ];
+        const wakePlay = new WakePlaySetting({ document: document2, storage }).mount();
         const trust = new TrustStore(storage);
         let maintenance = null;
         const reapplyAll = () => reapply();
@@ -339,6 +341,7 @@
           scope,
           onRestored: () => {
             reapplyAll();
+            wakePlay.reset();
             warnings.sync();
           },
           onHostsCleared: () => {
@@ -376,6 +379,7 @@
         const reapply = () => {
           const value = preferences.load();
           for (const pane of panes) pane.apply(value);
+          wakePlay.apply();
           return value;
         };
         const input = (action) => {
@@ -494,6 +498,7 @@
         return {
           preferences,
           panes,
+          wakePlay,
           mappingMenu,
           maintenance,
           trust,
@@ -1020,6 +1025,174 @@
         }
       }
       __exports.HostsSettings = HostsSettings;
+    });
+    __defs.set("client/gateway/ui/settings-wake-play.mjs", function(__exports, __require2) {
+      const { show, cycle, reset } = __require2("client/gateway/src/wake-and-play.mjs");
+      class WakePlaySetting {
+        constructor({ document: document2 = globalThis.document, storage = globalThis.localStorage } = {}) {
+          this.document = document2;
+          this.storage = storage;
+          this.listeners = [];
+        }
+        mount() {
+          if (this.mounted) return this;
+          this.mounted = true;
+          const button = this.button();
+          if (!button) return this;
+          show(button, this.storage);
+          const onClick = () => cycle(button, this.storage);
+          button.addEventListener("click", onClick);
+          this.listeners.push(() => button.removeEventListener("click", onClick));
+          return this;
+        }
+        button() {
+          return this.document.getElementById("wakePlayPolicyBtn");
+        }
+        apply() {
+          show(this.button(), this.storage);
+          return this;
+        }
+        reset() {
+          reset(this.button(), this.storage);
+          return this;
+        }
+        destroy() {
+          this.listeners.splice(0).forEach((remove) => remove());
+          this.mounted = false;
+        }
+      }
+      __exports.WakePlaySetting = WakePlaySetting;
+    });
+    __defs.set("client/gateway/src/wake-and-play.mjs", function(__exports, __require2) {
+      const KEY = "vibelight.wake-play.policy";
+      const POLICIES = ["ask", "wake", "never"];
+      const DEFAULT = "ask";
+      function valid(value) {
+        return POLICIES.indexOf(value) !== -1;
+      }
+      function policy(storage) {
+        try {
+          var value = storage && storage.getItem(KEY);
+          return valid(value) ? value : DEFAULT;
+        } catch (e) {
+          return DEFAULT;
+        }
+      }
+      function setPolicy(storage, value) {
+        if (!valid(value)) return false;
+        try {
+          storage.setItem(KEY, value);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+      function nextPolicy(current) {
+        var at = POLICIES.indexOf(valid(current) ? current : DEFAULT);
+        return POLICIES[(at + 1) % POLICIES.length];
+      }
+      function decide(options) {
+        if (!options || options.state !== "offline" || !options.mac) return "play";
+        var chosen = valid(options.policy) ? options.policy : DEFAULT;
+        return chosen === "never" ? "play" : chosen;
+      }
+      function remembered(answer, remember) {
+        if (!remember) return null;
+        if (answer === "wake") return "wake";
+        if (answer === "try") return "never";
+        return null;
+      }
+      var LABELS = { ask: "Ask", wake: "Wake and play", never: "Try to play anyway" };
+      function choiceLabel(value) {
+        return LABELS[valid(value) ? value : DEFAULT];
+      }
+      function show(button, storage) {
+        if (button) button.textContent = choiceLabel(policy(storage));
+      }
+      function cycle(button, storage) {
+        setPolicy(storage, nextPolicy(policy(storage)));
+        show(button, storage);
+      }
+      function reset(button, storage) {
+        setPolicy(storage, DEFAULT);
+        if (button) button.textContent = choiceLabel(DEFAULT);
+      }
+      const INTERVAL_MS = 4e3;
+      const LIMIT_MS = 12e4;
+      function wait(options) {
+        var set = options.setTimeout, clear = options.clearTimeout, now = options.now;
+        var interval = options.intervalMs > 0 ? options.intervalMs : INTERVAL_MS;
+        var limit = options.limitMs > 0 ? options.limitMs : LIMIT_MS;
+        var started = now(), done = false, timer = 0, deadline = 0, resolveOutcome;
+        var promise = new Promise(function(resolve) {
+          resolveOutcome = resolve;
+        });
+        function progress() {
+          if (typeof options.onProgress !== "function") return;
+          try {
+            options.onProgress(now() - started);
+          } catch (e) {
+          }
+        }
+        function finish(result) {
+          if (done) return;
+          done = true;
+          clear(timer);
+          clear(deadline);
+          resolveOutcome({ result, elapsedMs: now() - started });
+        }
+        function schedule() {
+          if (!done) timer = set(tick, interval);
+        }
+        function tick() {
+          if (done) return;
+          progress();
+          var check;
+          try {
+            check = Promise.resolve(options.probe());
+          } catch (e) {
+            check = Promise.reject(e);
+          }
+          check.then(function(ready) {
+            if (done) return;
+            if (ready === true) finish("ready");
+            else schedule();
+          }, function() {
+            schedule();
+          });
+        }
+        progress();
+        deadline = set(function() {
+          finish("timeout");
+        }, limit);
+        var sent;
+        try {
+          sent = Promise.resolve(options.send());
+        } catch (e) {
+          sent = Promise.reject(e);
+        }
+        sent.then(schedule, function() {
+          finish("send-failed");
+        });
+        return { promise, cancel: function() {
+          finish("cancelled");
+        } };
+      }
+      __exports.KEY = KEY;
+      __exports.POLICIES = POLICIES;
+      __exports.DEFAULT = DEFAULT;
+      __exports.policy = policy;
+      __exports.setPolicy = setPolicy;
+      __exports.nextPolicy = nextPolicy;
+      __exports.decide = decide;
+      __exports.remembered = remembered;
+      __exports.choiceLabel = choiceLabel;
+      __exports.show = show;
+      __exports.cycle = cycle;
+      __exports.reset = reset;
+      __exports.INTERVAL_MS = INTERVAL_MS;
+      __exports.LIMIT_MS = LIMIT_MS;
+      __exports.wait = wait;
     });
     __defs.set("client/gateway/ui/settings-maintenance.mjs", function(__exports, __require2) {
       const { defaults } = __require2("client/gateway/src/preferences.mjs");

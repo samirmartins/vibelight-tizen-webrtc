@@ -8,6 +8,7 @@ import {PictureSettings} from './settings-picture.mjs';
 import {SoundSettings} from './settings-sound.mjs';
 import {ControlsSettings} from './settings-controls.mjs';
 import {HostsSettings} from './settings-hosts.mjs';
+import {WakePlaySetting} from './settings-wake-play.mjs';
 import {MaintenanceSettings} from './settings-maintenance.mjs';
 import {TrustStore} from '../src/trust-store.mjs';
 import {WakeStore} from '../src/wake-store.mjs';
@@ -48,6 +49,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     new ControlsSettings({document,preferences}).mount(),
     new HostsSettings({document,preferences}).mount(),
   ];
+  const wakePlay=new WakePlaySetting({document,storage}).mount();
   const trust=new TrustStore(storage);
   let maintenance=null;
   const reapplyAll=()=>reapply();
@@ -150,7 +152,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     if(typeof scope.MenuI18n?.openSettings==='function'&&!scope.isDialogOpen)scope.MenuI18n.openSettings();
   });
   maintenance=new MaintenanceSettings({document,preferences,trust,scope,
-    onRestored:()=>{reapplyAll();warnings.sync();},
+    onRestored:()=>{reapplyAll();wakePlay.reset();warnings.sync();},
     onHostsCleared:()=>{library.back();hosts.render();}
   }).mount();
   const nav=install({scope,onOpen:()=>{
@@ -167,7 +169,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     canCheck:canCheckUpdate,canShow:canCheckUpdate,onRelease:release=>releaseNotice.show(release),onCancel:()=>releaseNotice.close()});
   document.getElementById('settingsBtn')?.addEventListener('click',()=>updates.cancel(),true);
   const navigation=nav.navigation;
-  const reapply=()=>{const value=preferences.load();for(const pane of panes)pane.apply(value);return value;};
+  const reapply=()=>{const value=preferences.load();for(const pane of panes)pane.apply(value);wakePlay.apply();return value;};
   const input=action=>{
     if(!navigation.isRunning()||!hasOwn(navigation,action))return false;
     navigation[action]();
@@ -228,6 +230,6 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   });
   menuGamepad.start();
   maintenance.onHostDeleted=()=>hosts.render();
-  return {preferences,panes,mappingMenu,maintenance,trust,wakeStore,wake,guide,appActions,sounds,systemInfo,diagnosticsHistory,warnings,quit,hosts,library,game,navigation,input,reapply,syncHeader,quickHelp,menuGamepad,updates,releaseNotice,
+  return {preferences,panes,wakePlay,mappingMenu,maintenance,trust,wakeStore,wake,guide,appActions,sounds,systemInfo,diagnosticsHistory,warnings,quit,hosts,library,game,navigation,input,reapply,syncHeader,quickHelp,menuGamepad,updates,releaseNotice,
     open:()=>{updates.cancel();return nav.openSettings();},close:nav.closeSettings,onKey};
 }
