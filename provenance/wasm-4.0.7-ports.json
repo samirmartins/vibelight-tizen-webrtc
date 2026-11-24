@@ -45,6 +45,13 @@
       "source_sha256": "9b60b48ba34564d129f7c29c4b1ea970edcccde7c82745bb0b582219a9e2ec4c",
       "destination": "ui/static/css/stream-profile.css",
       "adaptation": "verbatim copy, also listed in the UI import manifest"
+    },
+    {
+      "item": "profiles.default-bitrate",
+      "source": "wasm/platform/index.js",
+      "source_sha256": "199f9d60eb5fbfe3465bc1847580f47ade9cb5c1d254684a27fc5777fa2792d5",
+      "destination": "client/gateway/src/bitrate-presets.mjs",
+      "adaptation": "Table produced by running standardBitratePresets() of the release for every resolution and frame rate; compared with the release by client/gateway/tests/bitrate-presets.test.mjs"
     }
   ]
 }
