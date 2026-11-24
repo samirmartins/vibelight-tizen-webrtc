@@ -249,8 +249,15 @@
     {
       "destination": "ui/platform/navigation.js",
       "base_sha256": "76c42dbecd3f9788ab960f7bd503487ed766ac3a75b041fc8081faf8786e9473",
-      "sha256": "8ccc1b2346a185a015b3671a67f5445e0a945ca9cb6a8300592895092b3584cb",
-      "reason": "Remove focus entries for the playback controls deleted by user decision D1 (frame pacing, game mode, adaptive audio jitter)."
+      "sha256": "cb6707df8ce3473e74cbe7c2c169e198158c313d3dd2b0c99f40630e639b06de",
+      "reason": "Remove focus entries for the playback controls deleted by user decision D1 (frame pacing, game mode, adaptive audio jitter).",
+      "wasm_4_0_7_ports": [
+        {
+          "item": "nav.settings-left-right",
+          "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
+          "note": "textEntryFocused plus Right on a category and Left on a page, copied verbatim from wasm/platform/navigation.js"
+        }
+      ]
     },
     {
       "destination": "ui/static/css/vibelight.css",

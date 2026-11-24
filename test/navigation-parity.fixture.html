@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Navigation parity with WASM 4.0.7</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    await wait(400);
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'actual product shell did not boot');
+    const shell=w.__vibelightShell,active=()=>d.activeElement;
+
+    // WASM 4.0.7 settings: Right on a category opens its page (like OK); Left inside a page returns
+    // to the categories (like Back) unless a text field is being edited.
+    shell.open();await wait(50);
+    assert(active()?.dataset?.category==='basicSettings','Picture category focused');
+    shell.input('right');await wait(320);
+    assert(active()?.id==='selectResolution','Right opens the focused category');
+    shell.input('left');await wait(320);
+    assert(active()?.dataset?.category==='basicSettings','Left returns to the categories');
+    shell.input('right');await wait(320);
+    const field=d.createElement('input');field.type='text';d.body.appendChild(field);field.focus();
+    shell.input('left');await wait(100);
+    assert(active()===field,'Left keeps moving the cursor while a text field is focused');
+    field.remove();
+    d.getElementById('selectResolution').focus();
+    shell.input('left');await wait(320);
+    assert(active()?.dataset?.category==='basicSettings','Left returns again after the field is gone');
+    check('settings-left-right',true);
+
+    result.status='PASS';result.code='NAVIGATION_PARITY_OK';
+  }catch(error){result.code=String(error&&error.message||error);}
+  await post(result);
+})();
+</script>
+</body>
+</html>
