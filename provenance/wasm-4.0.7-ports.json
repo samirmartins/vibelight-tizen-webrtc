@@ -17,6 +17,20 @@
       "source_sha256": "8b31875f3e0d24b718fcc1793d90ccccab35979f4ff70f66c58f9721f05e540e",
       "destination": "client/gateway/ui/wake-play-flow.mjs",
       "adaptation": "askWakePlay/startWakePlay/endWakePlay re-expressed for the WebRTC library: same steps, texts, 4 s checks over 120 s, focus return and end states; the PC check is a silent gateway connection and a ready PC reconnects the library before the game starts"
+    },
+    {
+      "item": "profiles.model",
+      "source": "wasm/platform/stream-profiles.js",
+      "source_sha256": "f7ddaeee3e42ad4a48fc796b781b7b96c0c80b8e933275d62415a4bc08e65a10",
+      "destination": "client/gateway/src/stream-profiles.mjs",
+      "adaptation": "ES module with the storage passed in instead of the global localStorage; the four option lists are exported; logic unchanged and compared with the release by client/gateway/tests/stream-profiles.test.mjs"
+    },
+    {
+      "item": "profiles.editor",
+      "source": "wasm/platform/stream-profile-menu.js",
+      "source_sha256": "d05c33fdce7847bdf0930655aae3109d374b75b446cb71235da8420e6a011b11",
+      "destination": "client/gateway/src/stream-profile-editor.mjs",
+      "adaptation": "Only the StreamProfileEditor model part: ES module, create/describe/ROWS renamed, option lists imported; logic unchanged and compared with the release by client/gateway/tests/stream-profiles.test.mjs"
     }
   ]
 }
