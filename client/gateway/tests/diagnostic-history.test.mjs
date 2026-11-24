@@ -7,8 +7,8 @@ const reference=require('../../../test/wasm-reference.cjs');
 
 // The saved-report format and the compare table are the WASM 4.0.4 ones. The reference script
 // itself is the oracle (read-only checkout); without it these cases are skipped, never passed.
-const skip=reference.available()?false:'WASM reference checkout not found';
-const wasm=()=>reference.load('platform/diagnostic-history.js',{localStorage:null},['DiagnosticHistory']).DiagnosticHistory;
+const skip=reference.base.available()?false:'WASM reference checkout not found';
+const wasm=()=>reference.base.load('platform/diagnostic-history.js',{localStorage:null},['DiagnosticHistory']).DiagnosticHistory;
 const storage=()=>{const map=new Map();return {getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k),map};};
 const record=(id,metrics={})=>({version:2,id,createdAt:1000+Number(id.length),durationMs:60000,recordedMs:59000,nativeMs:59000,game:'G',title:'t',
   config:{stream:'1920×1080 H264 60fps'},metrics,device:'TV',rows:[['FPS','a']],details:[],finding:'Stopped',peak:'',foot:''});
