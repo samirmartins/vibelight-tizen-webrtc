@@ -4,11 +4,11 @@ import {LibraryStore} from '../src/library-store.mjs';
 import {CoverCache,artworkBlob} from '../src/cover-cache.mjs';
 
 export class LibraryScreen {
-  constructor({document=globalThis.document,storage=globalThis.localStorage,trust,clientFactory,onStatus=()=>{},onLaunch=null,preferences=null,onRender=()=>{},onBack=()=>{},onExit=()=>{},onLeave=()=>{},cache=null}={}){
-    Object.assign(this,{document,storage,trust,clientFactory,onStatus,onLaunch,preferences,onRender,onBack,onExit,onLeave,cache:cache??new CoverCache()});
+  constructor({document=globalThis.document,storage=globalThis.localStorage,trust,clientFactory,onStatus=()=>{},onLaunch=null,preferences=null,onRender=()=>{},onBack=()=>{},onExit=()=>{},onLeave=()=>{},cache=null,profiles=null,onProfile=null}={}){
+    Object.assign(this,{document,storage,trust,clientFactory,onStatus,onLaunch,preferences,onRender,onBack,onExit,onLeave,profiles,onProfile,cache:cache??new CoverCache()});
     this.openState=false;this.focusId=null;this.zone='cards';this.actionIndex=0;
     this.actionIds=['libraryPCsBtn','languageBtn','settingsBtn','quitRunningAppBtn',
-      'libraryWake','libraryPlay','libraryFavorite','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'];
+      'libraryWake','libraryPlay','libraryFavorite','libraryProfile','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'];
     // What the last finished check found: online, offline or unknown (not checked, or checking), and the
     // last finished answer kept while a new check runs (WASM 4.0.7 reachState/lastReach).
     this.reach='unknown';this.lastReach='unknown';this.lastReachEntry=null;
@@ -29,6 +29,7 @@ export class LibraryScreen {
     for(const [id,filter] of [['libraryAll','all'],['libraryFavorites','favorites'],['libraryRecent','recent']])
       this.bind(this.el(id),'click',()=>this.setFilter(filter));
     this.bind(this.el('libraryFavorite'),'click',()=>this.toggleFavorite());
+    this.bind(this.el('libraryProfile'),'click',()=>this.editProfile());
     this.bind(this.el('libraryRefresh'),'click',()=>this.refresh());
     this.bind(this.el('libraryPlay'),'click',()=>this.launchSelected());
     this.el('libraryPlay').disabled=!this.onLaunch;
@@ -193,8 +194,19 @@ export class LibraryScreen {
     favorite.textContent=marked?'★ Favorite':'☆ Favorite';
     favorite.disabled=!app;
     favorite.setAttribute('aria-pressed',String(marked));
+    const profile=this.el('libraryProfile');
+    if(profile){
+      profile.disabled=!app;
+      profile.textContent=app&&this.profiles&&this.entry&&this.profiles.hasGame(this.entry.fingerprint,app.id)?'Profile ●':'Profile';
+    }
     const card=app&&this.el('game-container-'+app.id);
     if(card){card.classList.add('hovered','console-card-selected');card.tabIndex=0;}
+  }
+  // The game profile editor for the selected game; the dot on the button shows that one exists.
+  editProfile(){
+    const app=this.record?.apps.find(item=>item.id===this.selected);
+    if(!app||!this.entry||!this.onProfile)return false;
+    return this.onProfile(this.entry,app)!==false;
   }
   isOpen(){return this.openState;}
   visibleActions(){

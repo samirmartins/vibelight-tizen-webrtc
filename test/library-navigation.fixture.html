@@ -2,7 +2,7 @@
 <html lang="en">
 <head><meta charset="utf-8"><title>Library navigation parity with WASM 4.0.7</title></head>
 <body style="margin:0;background:#111">
-<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<iframe id="ui" src="/ui/index.html" style="width:1920px;height:1080px;border:0"></iframe>
 <script type="module">
 import {GatewayClient} from '/client/gateway/src/gateway-client.mjs';
 const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
@@ -50,15 +50,18 @@ function check(name,value){checks.push({name,value});}
     // the control row just above it at the card's horizontal position.
     const lib=shell.library,at=()=>d.activeElement?.id,go=async action=>{lib.input(action);await wait(30);};
     lib.focusCard('1');await wait(30);
-    await go('up');assert(at()==='libraryAll','Up from the first card reaches the filter nearest to it, got '+at());
-    await go('up');assert(at()==='libraryWake','Up from All goes to the nearest control of the action row, got '+at());
+    await go('up');assert(at()==='libraryFavorites','Up from the first card reaches the filter nearest to it (Favorites, 67 px away; All is 72), got '+at());
+    await go('up');assert(at()==='libraryWake','Up from Favorites goes to the nearest control of the action row, got '+at());
     await go('up');assert(at()==='libraryPCsBtn','Up from Wake goes to the nearest control of the top row, got '+at());
     await go('up');assert(at()==='libraryPCsBtn','Up from the first row stays, got '+at());
     await go('right');assert(at()==='languageBtn','Right stays in the row (Language), got '+at());
     await go('right');assert(at()==='settingsBtn','Right stays in the row (Settings), got '+at());
     await go('right');assert(at()==='settingsBtn','Right at the end of a row stays, got '+at());
-    await go('down');assert(at()==='libraryFavorite','Down from Settings goes to the nearest control below, got '+at());
-    await go('left');assert(at()==='libraryPlay','Left stays in the row (Play), got '+at());
+    await go('down');assert(at()==='libraryProfile','Down from Settings goes to the nearest control below, got '+at());
+    await go('left');assert(at()==='libraryFavorite','Left stays in the row (Favorite), got '+at());
+    await go('right');assert(at()==='libraryProfile','Right reaches Profile, got '+at());
+    await go('right');assert(at()==='libraryProfile','Right at the end of the action row stays, got '+at());
+    await go('left');await go('left');assert(at()==='libraryPlay','Left stays in the row (Play), got '+at());
     await go('left');assert(at()==='libraryWake','Left stays in the row (Wake), got '+at());
     await go('left');assert(at()==='libraryWake','Left at the start of a row stays, got '+at());
     await go('down');assert(at()==='libraryRefresh','Down from Wake goes to the nearest filter-row control, got '+at());

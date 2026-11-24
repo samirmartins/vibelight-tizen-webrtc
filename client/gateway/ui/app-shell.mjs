@@ -10,6 +10,8 @@ import {ControlsSettings} from './settings-controls.mjs';
 import {HostsSettings} from './settings-hosts.mjs';
 import {WakePlaySetting} from './settings-wake-play.mjs';
 import {WakePlayFlow} from './wake-play-flow.mjs';
+import {StreamProfileMenu} from './stream-profile-menu.mjs';
+import {globalValues} from '../src/stream-profile-settings.mjs';
 import {createStreamProfiles} from '../src/stream-profiles.mjs';
 import {MaintenanceSettings} from './settings-maintenance.mjs';
 import {TrustStore} from '../src/trust-store.mjs';
@@ -83,7 +85,12 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
       const saved=trust.load(entry.fingerprint);return saved?()=>gateway.connect(saved):null;
     }});
   let quit=null;
-  const library=new LibraryScreen({document,storage,trust,preferences,
+  const profileMenu=new StreamProfileMenu({document,scope,profiles:streamProfiles,
+    toast:message=>{try{document.querySelector?.('#snackbar')?.MaterialSnackbar?.showSnackbar({message,timeout:5000});}catch(_){/* No toast container. */}},
+    onChange:()=>library.updateSelection()});
+  const library=new LibraryScreen({document,storage,trust,preferences,profiles:streamProfiles,
+    onProfile:(entry,app)=>profileMenu.open({scope:'game',uid:entry.fingerprint,appId:app.id,title:app.title,
+      settings:globalValues(preferences.load()),limits:{},opener:'libraryProfile'}),
     clientFactory:entry=>new GatewayClient(new NativeWebSocketNetwork(),scope),
     onRender:()=>{quit?.sync();updates?.check();},onLeave:()=>{wakePlayFlow.abort();updates?.cancel();},
     onBack:()=>{wakePlayFlow.abort();if(!nav.navigation.isRunning())hosts.open();},onExit:()=>appActions.open('exit'),
@@ -235,6 +242,6 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   });
   menuGamepad.start();
   maintenance.onHostDeleted=()=>hosts.render();
-  return {preferences,panes,streamProfiles,wakePlay,wakePlayFlow,mappingMenu,maintenance,trust,wakeStore,wake,guide,appActions,sounds,systemInfo,diagnosticsHistory,warnings,quit,hosts,library,game,navigation,input,reapply,syncHeader,quickHelp,menuGamepad,updates,releaseNotice,
+  return {preferences,panes,streamProfiles,profileMenu,wakePlay,wakePlayFlow,mappingMenu,maintenance,trust,wakeStore,wake,guide,appActions,sounds,systemInfo,diagnosticsHistory,warnings,quit,hosts,library,game,navigation,input,reapply,syncHeader,quickHelp,menuGamepad,updates,releaseNotice,
     open:()=>{updates.cancel();return nav.openSettings();},close:nav.closeSettings,onKey};
 }

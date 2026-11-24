@@ -31,6 +31,20 @@
       "source_sha256": "d05c33fdce7847bdf0930655aae3109d374b75b446cb71235da8420e6a011b11",
       "destination": "client/gateway/src/stream-profile-editor.mjs",
       "adaptation": "Only the StreamProfileEditor model part: ES module, create/describe/ROWS renamed, option lists imported; logic unchanged and compared with the release by client/gateway/tests/stream-profiles.test.mjs"
+    },
+    {
+      "item": "profiles.editor",
+      "source": "wasm/platform/stream-profile-menu.js",
+      "source_sha256": "d05c33fdce7847bdf0930655aae3109d374b75b446cb71235da8420e6a011b11",
+      "destination": "client/gateway/ui/stream-profile-menu.mjs",
+      "adaptation": "StreamProfileMenu re-expressed as an ES class: same dialog, rows, ids, key behavior, texts and reopen guard; keys are handled on the dialog instead of the Navigation engine view; toast through the page snackbar"
+    },
+    {
+      "item": "profiles.editor",
+      "source": "wasm/static/css/stream-profile.css",
+      "source_sha256": "9b60b48ba34564d129f7c29c4b1ea970edcccde7c82745bb0b582219a9e2ec4c",
+      "destination": "ui/static/css/stream-profile.css",
+      "adaptation": "verbatim copy, also listed in the UI import manifest"
     }
   ]
 }

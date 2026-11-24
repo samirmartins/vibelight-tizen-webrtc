@@ -70,6 +70,53 @@ function check(name,value){checks.push({name,value});}
     shell.game.cancelStartup();await wait(60);
     shell.preferences.save(saved);
     check('profiles-launch',true);
+
+    // ---- Profile editor from the library (WASM 4.0.7 stream-profile-menu) ----
+    shell.streamProfiles.clearAll();
+    // The editor dialog is created on first use.
+    const dialog={get open(){return byId('streamProfileDialog')?.open===true;}},active=()=>d.activeElement;
+    const press=async key=>{(active()||d).dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));await wait(30);};
+    const row=id=>{const node=byId('sp-'+id);return [node.children[0].textContent,node.children[1].textContent,node.children[2].textContent];};
+    const stored=()=>shell.streamProfiles.get().hosts[FP]?.games?.['7']??null;
+    assert(byId('libraryProfile'),'the library has a Profile button');
+    assert(byId('libraryProfile').textContent==='Profile','no profile yet: plain label');
+    shell.library.focusCard('7');await wait(30);
+    byId('libraryProfile').click();await wait(80);
+    assert(dialog?.open,'Profile opens the editor');
+    assert(byId('streamProfileTitle').textContent==='Game profile — Alpha','title names the game, got '+byId('streamProfileTitle').textContent);
+    assert(JSON.stringify(row('resolution'))===JSON.stringify(['Resolution','◀ Default ▶','Settings: 1080p']),'resolution row, got '+JSON.stringify(row('resolution')));
+    assert(row('bitrate')[2]==='Settings: 30 Mbps'&&row('audio')[2]==='Settings: Stereo'&&row('hdr')[2]==='Settings: Off','Settings values are shown');
+    assert(byId('sp-remove').disabled===true,'Remove is disabled without a profile');
+    assert(active()?.id==='sp-resolution'&&w.isDialogOpen===true,'focus starts on the resolution row');
+    await press('ArrowRight');assert(row('resolution')[1]==='◀ 480p ▶','Right picks the first resolution');
+    await press('ArrowDown');await press('ArrowRight');assert(row('frameRate')[1]==='◀ 30 FPS ▶','frame rate');
+    await press('ArrowDown');await press('ArrowRight');assert(row('bitrate')[1]==='◀ 30 Mbps ▶','bitrate starts from the Settings value');
+    await press('ArrowRight');assert(row('bitrate')[1]==='◀ 30.5 Mbps ▶','bitrate moves in half steps');
+    await press('ArrowDown');await press('ArrowRight');assert(row('codec')[1]==='◀ H.264 ▶','codec');
+    await press('ArrowDown');await press('ArrowRight');assert(row('hdr')[1]==='◀ On ▶','HDR');
+    assert(byId('sp-status').textContent==='HDR needs HEVC or AV1.','H.264 with HDR is explained, got '+byId('sp-status').textContent);
+    await press('ArrowDown');await press('ArrowDown');assert(active()?.id==='sp-save','Down from the last row reaches Save');
+    await press('Enter');assert(dialog.open&&stored()===null,'H.264 with HDR can never be saved');
+    await press('ArrowUp');assert(active()?.id==='sp-audio','Up from the actions returns to the last row');
+    await press('ArrowUp');await press('ArrowRight');assert(row('hdr')[1]==='◀ Off ▶','HDR off clears the problem');
+    assert(byId('sp-status').textContent==='','status is empty again');
+    await press('ArrowDown');await press('ArrowDown');await press('Enter');await wait(60);
+    assert(!dialog.open&&w.isDialogOpen===false,'Save closes the editor');
+    assert(JSON.stringify(stored())==='{"resolution":"854:480","frameRate":"30","bitrate":30.5,"codec":"H264","hdr":false}','the profile is stored, got '+JSON.stringify(stored()));
+    assert(active()?.id==='libraryProfile','focus returns to the Profile button');
+    assert(byId('libraryProfile').textContent==='Profile ●','a game with a profile shows the dot');
+    assert((d.querySelector('#snackbar')?.textContent||'').includes('Profile saved. It applies to the next stream.'),'a toast says it applies to the next stream, got '+d.querySelector('#snackbar')?.textContent);
+
+    // Back cancels without saving; Remove deletes the profile.
+    await wait(450);
+    byId('libraryProfile').click();await wait(80);
+    assert(row('resolution')[1]==='◀ 480p ▶'&&byId('sp-remove').disabled===false,'the saved profile is loaded and Remove is enabled');
+    await press('ArrowRight');await press('Escape');await wait(60);
+    assert(!dialog.open&&JSON.stringify(stored()).includes('854:480'),'Back cancels without saving');
+    await wait(450);
+    byId('libraryProfile').click();await wait(80);byId('sp-remove').click();await wait(60);
+    assert(!dialog.open&&stored()===null&&byId('libraryProfile').textContent==='Profile','Remove deletes the profile and the dot');
+    check('profile-editor-library',true);
     result.status='PASS';result.code='STREAM_PROFILES_LAUNCH_OK';
   }catch(error){result.code=String(error&&error.message||error);}
   await post(result);

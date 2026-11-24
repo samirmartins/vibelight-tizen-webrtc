@@ -72,6 +72,8 @@
       const { HostsSettings } = __require2("client/gateway/ui/settings-hosts.mjs");
       const { WakePlaySetting } = __require2("client/gateway/ui/settings-wake-play.mjs");
       const { WakePlayFlow } = __require2("client/gateway/ui/wake-play-flow.mjs");
+      const { StreamProfileMenu } = __require2("client/gateway/ui/stream-profile-menu.mjs");
+      const { globalValues } = __require2("client/gateway/src/stream-profile-settings.mjs");
       const { createStreamProfiles } = __require2("client/gateway/src/stream-profiles.mjs");
       const { MaintenanceSettings } = __require2("client/gateway/ui/settings-maintenance.mjs");
       const { TrustStore } = __require2("client/gateway/src/trust-store.mjs");
@@ -191,11 +193,34 @@
           }
         });
         let quit = null;
+        const profileMenu = new StreamProfileMenu({
+          document: document2,
+          scope,
+          profiles: streamProfiles,
+          toast: (message) => {
+            var _a2, _b2, _c2;
+            try {
+              (_c2 = (_b2 = (_a2 = document2.querySelector) == null ? void 0 : _a2.call(document2, "#snackbar")) == null ? void 0 : _b2.MaterialSnackbar) == null ? void 0 : _c2.showSnackbar({ message, timeout: 5e3 });
+            } catch (_) {
+            }
+          },
+          onChange: () => library.updateSelection()
+        });
         const library = new LibraryScreen({
           document: document2,
           storage,
           trust,
           preferences,
+          profiles: streamProfiles,
+          onProfile: (entry, app) => profileMenu.open({
+            scope: "game",
+            uid: entry.fingerprint,
+            appId: app.id,
+            title: app.title,
+            settings: globalValues(preferences.load()),
+            limits: {},
+            opener: "libraryProfile"
+          }),
           clientFactory: (entry) => new GatewayClient(new NativeWebSocketNetwork(), scope),
           onRender: () => {
             quit == null ? void 0 : quit.sync();
@@ -520,6 +545,7 @@
           preferences,
           panes,
           streamProfiles,
+          profileMenu,
           wakePlay,
           wakePlayFlow,
           mappingMenu,
@@ -1366,6 +1392,346 @@
       }
       __exports.WakePlayFlow = WakePlayFlow;
     });
+    __defs.set("client/gateway/ui/stream-profile-menu.mjs", function(__exports, __require2) {
+      const { createProfileEditor, EDITOR_ROWS } = __require2("client/gateway/src/stream-profile-editor.mjs");
+      const CONTROLS = ["sp-resolution", "sp-frameRate", "sp-bitrate", "sp-codec", "sp-hdr", "sp-audio", "sp-save", "sp-remove", "sp-cancel"];
+      const ROW_COUNT = 6, ACTIONS = ["sp-save", "sp-remove", "sp-cancel"];
+      const REOPEN_GUARD_MS = 400;
+      const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "accept", Escape: "back", Backspace: "back" };
+      class StreamProfileMenu {
+        constructor({ document: document2 = globalThis.document, scope = globalThis, profiles, toast = () => {
+        }, onChange = () => {
+        } } = {}) {
+          Object.assign(this, { document: document2, scope, profiles, toast, onChange });
+          this.root = null;
+          this.dialog = null;
+          this.editor = null;
+          this.request = null;
+          this.existing = false;
+          this.focused = "sp-resolution";
+          this.closedAt = -Infinity;
+          this.onHidden = () => {
+            if (this.document.hidden) this.close();
+          };
+        }
+        now() {
+          var _a, _b, _c;
+          return (_c = (_b = (_a = this.scope.performance) == null ? void 0 : _a.now) == null ? void 0 : _b.call(_a)) != null ? _c : Date.now();
+        }
+        el(id) {
+          return this.document.getElementById(id);
+        }
+        translate(text) {
+          var _a;
+          return typeof ((_a = this.scope.MenuI18n) == null ? void 0 : _a.text) === "function" ? this.scope.MenuI18n.text(text) : text;
+        }
+        make(tag, id, className, text) {
+          const node = this.document.createElement(tag);
+          if (id) node.setAttribute("id", id);
+          if (className) node.className = className;
+          if (text !== void 0) node.textContent = text;
+          return node;
+        }
+        ensure() {
+          if (this.root) return;
+          this.root = this.make("div", "streamProfileOverlay", "sp-overlay");
+          this.root.style.display = "none";
+          this.dialog = this.make("dialog", "streamProfileDialog", "sp-dialog");
+          this.dialog.appendChild(this.make("h3", "streamProfileTitle", "sp-title"));
+          const rows = this.make("div", null, "sp-rows");
+          for (const id of EDITOR_ROWS) {
+            const button = this.make("button", "sp-" + id, "sp-row");
+            button.setAttribute("type", "button");
+            button.appendChild(this.make("span", null, "sp-label"));
+            button.appendChild(this.make("span", null, "sp-value"));
+            button.appendChild(this.make("span", null, "sp-default"));
+            rows.appendChild(button);
+          }
+          this.dialog.appendChild(rows);
+          this.dialog.appendChild(this.make("p", "sp-status", "sp-status"));
+          const actions = this.make("div", null, "sp-actions");
+          for (const [id, text, handler] of [["sp-save", "Save", () => this.save()], ["sp-remove", "Remove profile", () => this.remove()], ["sp-cancel", "Cancel", () => this.close()]]) {
+            const button = this.make("button", id, "sp-action", this.translate(text));
+            button.setAttribute("type", "button");
+            button.onclick = handler;
+            actions.appendChild(button);
+          }
+          this.dialog.appendChild(actions);
+          this.root.appendChild(this.dialog);
+          this.document.body.appendChild(this.root);
+          this.dialog.addEventListener("keydown", (event) => this.key(event));
+          this.dialog.addEventListener("cancel", (event) => {
+            event.preventDefault();
+            this.close();
+          });
+        }
+        setStatus(text) {
+          this.el("sp-status").textContent = text ? this.translate(text) : "";
+        }
+        note(code) {
+          return code === "hdr-needs-hevc-or-av1" ? "HDR needs HEVC or AV1." : "";
+        }
+        render() {
+          for (const row of this.editor.rows()) {
+            const node = this.el("sp-" + row.id);
+            node.children[0].textContent = this.translate(row.label);
+            node.children[1].textContent = "◀ " + this.translate(row.text) + " ▶";
+            node.children[2].textContent = this.translate("Settings") + ": " + this.translate(row.defaultText);
+          }
+          this.el("sp-remove").disabled = !this.existing;
+          const problem = this.editor.problem(), hint = this.editor.hint();
+          this.setStatus(problem ? this.note(problem) : hint ? this.note(hint) + " " + this.translate("This stream will start without HDR.") : "");
+        }
+        storedProfile() {
+          const entry = this.profiles.get().hosts[this.request.uid];
+          if (!entry) return null;
+          if (this.request.scope === "host") return entry.host || null;
+          return entry.games && entry.games[String(this.request.appId)] || null;
+        }
+        close() {
+          var _a;
+          if (!this.dialog || !this.dialog.open) return false;
+          this.document.removeEventListener("visibilitychange", this.onHidden);
+          this.closedAt = this.now();
+          this.dialog.close();
+          this.root.style.display = "none";
+          this.scope.isDialogOpen = false;
+          const opener = this.request && this.request.opener;
+          this.editor = null;
+          if (opener) (_a = this.el(opener)) == null ? void 0 : _a.focus();
+          return true;
+        }
+        write(profile) {
+          return this.request.scope === "host" ? this.profiles.setHost(this.request.uid, profile) : this.profiles.setGame(this.request.uid, this.request.appId, profile);
+        }
+        save() {
+          if (!this.editor) return;
+          if (this.editor.problem()) {
+            this.render();
+            return;
+          }
+          const profile = this.editor.profile();
+          if (!this.editor.changed()) {
+            this.close();
+            return;
+          }
+          if (!this.write(profile)) {
+            this.setStatus("Could not save the profile. Check storage; your previous profile is unchanged.");
+            return;
+          }
+          const empty = Object.keys(profile).length === 0;
+          this.close();
+          this.onChange();
+          this.toast(this.translate(empty ? "Profile removed." : "Profile saved. It applies to the next stream."));
+        }
+        remove() {
+          if (!this.editor || !this.existing) return;
+          if (!this.write({})) {
+            this.setStatus("Could not save the profile. Check storage; your previous profile is unchanged.");
+            return;
+          }
+          this.close();
+          this.onChange();
+          this.toast(this.translate("Profile removed."));
+        }
+        focus(id) {
+          var _a;
+          this.focused = id;
+          (_a = this.el(id)) == null ? void 0 : _a.focus();
+        }
+        usable(id) {
+          const node = this.el(id);
+          return node && !node.disabled;
+        }
+        moveAction(delta) {
+          const index = ACTIONS.indexOf(this.focused);
+          for (let i = index + delta; i >= 0 && i < ACTIONS.length; i += delta) {
+            if (this.usable(ACTIONS[i])) {
+              this.focus(ACTIONS[i]);
+              return;
+            }
+          }
+        }
+        change(direction) {
+          if (!this.editor) return;
+          const index = CONTROLS.indexOf(this.focused);
+          if (index >= ROW_COUNT) {
+            this.moveAction(direction);
+            return;
+          }
+          this.editor.adjust(EDITOR_ROWS[index], direction);
+          this.render();
+        }
+        key(event) {
+          var _a;
+          const action = (_a = KEYS[event.key]) != null ? _a : event.keyCode === 10009 ? "back" : null;
+          if (!action || !this.editor) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const index = CONTROLS.indexOf(this.focused);
+          if (action === "up") {
+            if (index >= ROW_COUNT) this.focus(CONTROLS[ROW_COUNT - 1]);
+            else if (index > 0) this.focus(CONTROLS[index - 1]);
+          } else if (action === "down") {
+            if (index < ROW_COUNT - 1) this.focus(CONTROLS[index + 1]);
+            else if (index === ROW_COUNT - 1) this.focus("sp-save");
+          } else if (action === "left") this.change(-1);
+          else if (action === "right") this.change(1);
+          else if (action === "accept") {
+            if (index >= ROW_COUNT) {
+              const node = this.el(this.focused);
+              if (node && !node.disabled) node.click();
+            } else this.change(1);
+          } else this.close();
+        }
+        // request: {scope: 'game'|'host', uid, appId, title, settings, limits, opener}
+        open(options) {
+          if (this.scope.isInGame || this.scope.isDialogOpen || this.document.hidden) return false;
+          if (this.now() - this.closedAt < REOPEN_GUARD_MS) return false;
+          this.ensure();
+          this.request = options;
+          const prefix = options.scope === "host" ? "PC profile" : "Game profile";
+          this.el("streamProfileTitle").textContent = this.translate(prefix) + " — " + options.title;
+          const profile = this.storedProfile();
+          this.existing = !!profile;
+          this.editor = createProfileEditor({ profile, settings: options.settings, limits: options.limits, now: () => this.now() });
+          this.render();
+          this.root.style.display = "flex";
+          this.dialog.showModal();
+          this.scope.isDialogOpen = true;
+          this.document.addEventListener("visibilitychange", this.onHidden);
+          this.focus("sp-resolution");
+          return true;
+        }
+      }
+      __exports.StreamProfileMenu = StreamProfileMenu;
+    });
+    __defs.set("client/gateway/src/stream-profile-editor.mjs", function(__exports, __require2) {
+      const { RESOLUTIONS, FRAME_RATES, CODECS, AUDIO } = __require2("client/gateway/src/stream-profiles.mjs");
+      var BITRATE_MIN = 0.5, BITRATE_MAX = 150, FINE = 0.5, COARSE = 5;
+      var HOLD_GAP_MS = 400, HOLD_FAST_MS = 1e3;
+      var RESOLUTION_TEXT = { "854:480": "480p", "1280:720": "720p", "1920:1080": "1080p", "2560:1440": "1440p", "3840:2160": "4K" };
+      var CODEC_TEXT = { H264: "H.264", HEVC: "HEVC", AV1: "AV1" };
+      var AUDIO_TEXT = { Stereo: "Stereo", "51Surround": "5.1 Surround Sound", "71Surround": "7.1 Surround Sound" };
+      const EDITOR_ROWS = ["resolution", "frameRate", "bitrate", "codec", "hdr", "audio"];
+      var LABELS = { resolution: "Resolution", frameRate: "Frame rate", bitrate: "Bitrate", codec: "Codec", hdr: "HDR", audio: "Audio" };
+      function valueText(id, value) {
+        if (id === "resolution") return RESOLUTION_TEXT[value] || String(value);
+        if (id === "frameRate") return value + " FPS";
+        if (id === "bitrate") return value + " Mbps";
+        if (id === "codec") return CODEC_TEXT[value] || String(value);
+        if (id === "hdr") return value ? "On" : "Off";
+        return AUDIO_TEXT[value] || String(value);
+      }
+      function createProfileEditor(options) {
+        var settings = options.settings, limits = options.limits || {}, now = options.now || function() {
+          return Date.now();
+        };
+        var initial = {}, draft = {};
+        EDITOR_ROWS.forEach(function(id) {
+          if (options.profile && id in options.profile) {
+            initial[id] = options.profile[id];
+            draft[id] = options.profile[id];
+          }
+        });
+        var hold = { direction: 0, start: 0, last: -Infinity };
+        function choices(id) {
+          var list;
+          if (id === "resolution") {
+            list = RESOLUTIONS.filter(function(value) {
+              return typeof limits.maxWidth !== "number" || Number(value.split(":")[0]) <= limits.maxWidth;
+            });
+          } else if (id === "frameRate") list = FRAME_RATES.slice();
+          else if (id === "codec") list = CODECS.slice();
+          else if (id === "hdr") list = [true, false];
+          else list = AUDIO.slice();
+          return [void 0].concat(list);
+        }
+        function adjustBitrate(direction) {
+          var time = now();
+          var continuing = hold.direction === direction && time - hold.last <= HOLD_GAP_MS;
+          if (!continuing) hold.start = time;
+          hold.direction = direction;
+          hold.last = time;
+          var current = draft.bitrate;
+          if (current === void 0) {
+            if (continuing) return false;
+            draft.bitrate = settings.bitrate;
+            return true;
+          }
+          var step = time - hold.start >= HOLD_FAST_MS ? COARSE : FINE;
+          var next = Math.round((current + direction * step) * 2) / 2;
+          if (next < BITRATE_MIN) {
+            delete draft.bitrate;
+            return true;
+          }
+          next = Math.min(next, BITRATE_MAX);
+          if (next === current) return false;
+          draft.bitrate = next;
+          return true;
+        }
+        function adjust(id, direction) {
+          if (EDITOR_ROWS.indexOf(id) === -1) return false;
+          direction = direction < 0 ? -1 : 1;
+          if (id === "bitrate") return adjustBitrate(direction);
+          var list = choices(id), index = list.indexOf(draft[id]);
+          if (index === -1) index = 0;
+          var next = list[(index + direction + list.length) % list.length];
+          if (next === void 0) delete draft[id];
+          else draft[id] = next;
+          return true;
+        }
+        function defaultText(id) {
+          var value = id === "resolution" || id === "frameRate" || id === "bitrate" || id === "codec" || id === "hdr" || id === "audio" ? settings[id] : "";
+          return valueText(id, value);
+        }
+        function rows() {
+          return EDITOR_ROWS.map(function(id) {
+            var isDefault = !(id in draft);
+            return {
+              id,
+              label: LABELS[id],
+              text: isDefault ? "Default" : valueText(id, draft[id]),
+              defaultText: defaultText(id),
+              isDefault
+            };
+          });
+        }
+        function profile() {
+          var out = {};
+          EDITOR_ROWS.forEach(function(id) {
+            if (id in draft) out[id] = draft[id];
+          });
+          return out;
+        }
+        function problem() {
+          return draft.codec === "H264" && draft.hdr === true ? "hdr-needs-hevc-or-av1" : null;
+        }
+        function hint() {
+          if (problem() || !("codec" in draft) && !("hdr" in draft)) return null;
+          var codec = "codec" in draft ? draft.codec : settings.codec, hdr = "hdr" in draft ? draft.hdr : settings.hdr;
+          return hdr === true && codec === "H264" ? "hdr-needs-hevc-or-av1" : null;
+        }
+        function changed() {
+          return JSON.stringify(profile()) !== JSON.stringify(initial);
+        }
+        return { rows, adjust, profile, problem, hint, changed };
+      }
+      function describeProfile(effective, words) {
+        var say = words || function(text) {
+          return text;
+        };
+        return EDITOR_ROWS.filter(function(id) {
+          return effective.fields && effective.fields[id];
+        }).map(function(id) {
+          var value = effective.values[id];
+          return say(id === "hdr" ? value ? "HDR on" : "HDR off" : valueText(id, value));
+        });
+      }
+      __exports.EDITOR_ROWS = EDITOR_ROWS;
+      __exports.createProfileEditor = createProfileEditor;
+      __exports.describeProfile = describeProfile;
+    });
     __defs.set("client/gateway/src/stream-profiles.mjs", function(__exports, __require2) {
       const RESOLUTIONS = ["854:480", "1280:720", "1920:1080", "2560:1440", "3840:2160"];
       const FRAME_RATES = ["30", "60"];
@@ -1570,6 +1936,51 @@
       __exports.CODECS = CODECS;
       __exports.AUDIO = AUDIO;
       __exports.createStreamProfiles = createStreamProfiles;
+    });
+    __defs.set("client/gateway/src/stream-profile-settings.mjs", function(__exports, __require2) {
+      const { describeProfile } = __require2("client/gateway/src/stream-profile-editor.mjs");
+      const AUDIO_BY_CHANNELS = { 2: "Stereo", 6: "51Surround", 8: "71Surround" };
+      const CHANNELS_BY_AUDIO = { Stereo: 2, "51Surround": 6, "71Surround": 8 };
+      function globalValues(settings) {
+        var _a;
+        return {
+          resolution: `${settings.width}:${settings.height}`,
+          frameRate: String(settings.fps),
+          bitrate: settings.bitrateKbps / 1e3,
+          codec: String(settings.codec).toUpperCase(),
+          hdr: settings.hdr === true,
+          audio: (_a = AUDIO_BY_CHANNELS[settings.audioChannels]) != null ? _a : "Stereo"
+        };
+      }
+      function applyProfile(settings, effective) {
+        var _a;
+        if (!effective || effective.source === "none") return settings;
+        const values = effective.values, [width, height] = values.resolution.split(":").map(Number);
+        return {
+          ...settings,
+          width,
+          height,
+          fps: Number(values.frameRate),
+          bitrateKbps: Math.round(values.bitrate * 1e3),
+          codec: String(values.codec).toLowerCase(),
+          hdr: values.hdr === true,
+          audioChannels: (_a = CHANNELS_BY_AUDIO[values.audio]) != null ? _a : settings.audioChannels
+        };
+      }
+      const NOTICES = {
+        "resolution-over-panel-limit": "This TV cannot show the profile resolution; using the Settings resolution.",
+        "hdr-needs-hevc-or-av1": "HDR is off in this profile: it needs HEVC or AV1."
+      };
+      function profileSuffix(effective, words = (text) => text) {
+        var _a, _b;
+        const parts = describeProfile(effective, words);
+        let text = " · " + words(effective.source === "game" ? "Game profile" : "PC profile") + (parts.length ? ": " + parts.join(" · ") : "");
+        for (const note of (_a = effective.notes) != null ? _a : []) text += " · " + words((_b = NOTICES[note]) != null ? _b : NOTICES["hdr-needs-hevc-or-av1"]);
+        return text;
+      }
+      __exports.globalValues = globalValues;
+      __exports.applyProfile = applyProfile;
+      __exports.profileSuffix = profileSuffix;
     });
     __defs.set("client/gateway/ui/settings-maintenance.mjs", function(__exports, __require2) {
       const { defaults } = __require2("client/gateway/src/preferences.mjs");
@@ -4511,8 +4922,8 @@ Fingerprint: ${entry.fingerprint}`;
         }, onBack = () => {
         }, onExit = () => {
         }, onLeave = () => {
-        }, cache = null } = {}) {
-          Object.assign(this, { document: document2, storage, trust, clientFactory, onStatus, onLaunch, preferences, onRender, onBack, onExit, onLeave, cache: cache != null ? cache : new CoverCache() });
+        }, cache = null, profiles = null, onProfile = null } = {}) {
+          Object.assign(this, { document: document2, storage, trust, clientFactory, onStatus, onLaunch, preferences, onRender, onBack, onExit, onLeave, profiles, onProfile, cache: cache != null ? cache : new CoverCache() });
           this.openState = false;
           this.focusId = null;
           this.zone = "cards";
@@ -4525,6 +4936,7 @@ Fingerprint: ${entry.fingerprint}`;
             "libraryWake",
             "libraryPlay",
             "libraryFavorite",
+            "libraryProfile",
             "libraryAll",
             "libraryFavorites",
             "libraryRecent",
@@ -4561,6 +4973,7 @@ Fingerprint: ${entry.fingerprint}`;
           for (const [id, filter] of [["libraryAll", "all"], ["libraryFavorites", "favorites"], ["libraryRecent", "recent"]])
             this.bind(this.el(id), "click", () => this.setFilter(filter));
           this.bind(this.el("libraryFavorite"), "click", () => this.toggleFavorite());
+          this.bind(this.el("libraryProfile"), "click", () => this.editProfile());
           this.bind(this.el("libraryRefresh"), "click", () => this.refresh());
           this.bind(this.el("libraryPlay"), "click", () => this.launchSelected());
           this.el("libraryPlay").disabled = !this.onLaunch;
@@ -4786,11 +5199,23 @@ Fingerprint: ${entry.fingerprint}`;
           favorite.textContent = marked ? "★ Favorite" : "☆ Favorite";
           favorite.disabled = !app;
           favorite.setAttribute("aria-pressed", String(marked));
+          const profile = this.el("libraryProfile");
+          if (profile) {
+            profile.disabled = !app;
+            profile.textContent = app && this.profiles && this.entry && this.profiles.hasGame(this.entry.fingerprint, app.id) ? "Profile ●" : "Profile";
+          }
           const card = app && this.el("game-container-" + app.id);
           if (card) {
             card.classList.add("hovered", "console-card-selected");
             card.tabIndex = 0;
           }
+        }
+        // The game profile editor for the selected game; the dot on the button shows that one exists.
+        editProfile() {
+          var _a;
+          const app = (_a = this.record) == null ? void 0 : _a.apps.find((item) => item.id === this.selected);
+          if (!app || !this.entry || !this.onProfile) return false;
+          return this.onProfile(this.entry, app) !== false;
         }
         isOpen() {
           return this.openState;
@@ -9553,177 +9978,6 @@ Fingerprint: ${entry.fingerprint}`;
         }
       }
       __exports.DiagnosticTrend = DiagnosticTrend;
-    });
-    __defs.set("client/gateway/src/stream-profile-settings.mjs", function(__exports, __require2) {
-      const { describeProfile } = __require2("client/gateway/src/stream-profile-editor.mjs");
-      const AUDIO_BY_CHANNELS = { 2: "Stereo", 6: "51Surround", 8: "71Surround" };
-      const CHANNELS_BY_AUDIO = { Stereo: 2, "51Surround": 6, "71Surround": 8 };
-      function globalValues(settings) {
-        var _a;
-        return {
-          resolution: `${settings.width}:${settings.height}`,
-          frameRate: String(settings.fps),
-          bitrate: settings.bitrateKbps / 1e3,
-          codec: String(settings.codec).toUpperCase(),
-          hdr: settings.hdr === true,
-          audio: (_a = AUDIO_BY_CHANNELS[settings.audioChannels]) != null ? _a : "Stereo"
-        };
-      }
-      function applyProfile(settings, effective) {
-        var _a;
-        if (!effective || effective.source === "none") return settings;
-        const values = effective.values, [width, height] = values.resolution.split(":").map(Number);
-        return {
-          ...settings,
-          width,
-          height,
-          fps: Number(values.frameRate),
-          bitrateKbps: Math.round(values.bitrate * 1e3),
-          codec: String(values.codec).toLowerCase(),
-          hdr: values.hdr === true,
-          audioChannels: (_a = CHANNELS_BY_AUDIO[values.audio]) != null ? _a : settings.audioChannels
-        };
-      }
-      const NOTICES = {
-        "resolution-over-panel-limit": "This TV cannot show the profile resolution; using the Settings resolution.",
-        "hdr-needs-hevc-or-av1": "HDR is off in this profile: it needs HEVC or AV1."
-      };
-      function profileSuffix(effective, words = (text) => text) {
-        var _a, _b;
-        const parts = describeProfile(effective, words);
-        let text = " · " + words(effective.source === "game" ? "Game profile" : "PC profile") + (parts.length ? ": " + parts.join(" · ") : "");
-        for (const note of (_a = effective.notes) != null ? _a : []) text += " · " + words((_b = NOTICES[note]) != null ? _b : NOTICES["hdr-needs-hevc-or-av1"]);
-        return text;
-      }
-      __exports.globalValues = globalValues;
-      __exports.applyProfile = applyProfile;
-      __exports.profileSuffix = profileSuffix;
-    });
-    __defs.set("client/gateway/src/stream-profile-editor.mjs", function(__exports, __require2) {
-      const { RESOLUTIONS, FRAME_RATES, CODECS, AUDIO } = __require2("client/gateway/src/stream-profiles.mjs");
-      var BITRATE_MIN = 0.5, BITRATE_MAX = 150, FINE = 0.5, COARSE = 5;
-      var HOLD_GAP_MS = 400, HOLD_FAST_MS = 1e3;
-      var RESOLUTION_TEXT = { "854:480": "480p", "1280:720": "720p", "1920:1080": "1080p", "2560:1440": "1440p", "3840:2160": "4K" };
-      var CODEC_TEXT = { H264: "H.264", HEVC: "HEVC", AV1: "AV1" };
-      var AUDIO_TEXT = { Stereo: "Stereo", "51Surround": "5.1 Surround Sound", "71Surround": "7.1 Surround Sound" };
-      const EDITOR_ROWS = ["resolution", "frameRate", "bitrate", "codec", "hdr", "audio"];
-      var LABELS = { resolution: "Resolution", frameRate: "Frame rate", bitrate: "Bitrate", codec: "Codec", hdr: "HDR", audio: "Audio" };
-      function valueText(id, value) {
-        if (id === "resolution") return RESOLUTION_TEXT[value] || String(value);
-        if (id === "frameRate") return value + " FPS";
-        if (id === "bitrate") return value + " Mbps";
-        if (id === "codec") return CODEC_TEXT[value] || String(value);
-        if (id === "hdr") return value ? "On" : "Off";
-        return AUDIO_TEXT[value] || String(value);
-      }
-      function createProfileEditor(options) {
-        var settings = options.settings, limits = options.limits || {}, now = options.now || function() {
-          return Date.now();
-        };
-        var initial = {}, draft = {};
-        EDITOR_ROWS.forEach(function(id) {
-          if (options.profile && id in options.profile) {
-            initial[id] = options.profile[id];
-            draft[id] = options.profile[id];
-          }
-        });
-        var hold = { direction: 0, start: 0, last: -Infinity };
-        function choices(id) {
-          var list;
-          if (id === "resolution") {
-            list = RESOLUTIONS.filter(function(value) {
-              return typeof limits.maxWidth !== "number" || Number(value.split(":")[0]) <= limits.maxWidth;
-            });
-          } else if (id === "frameRate") list = FRAME_RATES.slice();
-          else if (id === "codec") list = CODECS.slice();
-          else if (id === "hdr") list = [true, false];
-          else list = AUDIO.slice();
-          return [void 0].concat(list);
-        }
-        function adjustBitrate(direction) {
-          var time = now();
-          var continuing = hold.direction === direction && time - hold.last <= HOLD_GAP_MS;
-          if (!continuing) hold.start = time;
-          hold.direction = direction;
-          hold.last = time;
-          var current = draft.bitrate;
-          if (current === void 0) {
-            if (continuing) return false;
-            draft.bitrate = settings.bitrate;
-            return true;
-          }
-          var step = time - hold.start >= HOLD_FAST_MS ? COARSE : FINE;
-          var next = Math.round((current + direction * step) * 2) / 2;
-          if (next < BITRATE_MIN) {
-            delete draft.bitrate;
-            return true;
-          }
-          next = Math.min(next, BITRATE_MAX);
-          if (next === current) return false;
-          draft.bitrate = next;
-          return true;
-        }
-        function adjust(id, direction) {
-          if (EDITOR_ROWS.indexOf(id) === -1) return false;
-          direction = direction < 0 ? -1 : 1;
-          if (id === "bitrate") return adjustBitrate(direction);
-          var list = choices(id), index = list.indexOf(draft[id]);
-          if (index === -1) index = 0;
-          var next = list[(index + direction + list.length) % list.length];
-          if (next === void 0) delete draft[id];
-          else draft[id] = next;
-          return true;
-        }
-        function defaultText(id) {
-          var value = id === "resolution" || id === "frameRate" || id === "bitrate" || id === "codec" || id === "hdr" || id === "audio" ? settings[id] : "";
-          return valueText(id, value);
-        }
-        function rows() {
-          return EDITOR_ROWS.map(function(id) {
-            var isDefault = !(id in draft);
-            return {
-              id,
-              label: LABELS[id],
-              text: isDefault ? "Default" : valueText(id, draft[id]),
-              defaultText: defaultText(id),
-              isDefault
-            };
-          });
-        }
-        function profile() {
-          var out = {};
-          EDITOR_ROWS.forEach(function(id) {
-            if (id in draft) out[id] = draft[id];
-          });
-          return out;
-        }
-        function problem() {
-          return draft.codec === "H264" && draft.hdr === true ? "hdr-needs-hevc-or-av1" : null;
-        }
-        function hint() {
-          if (problem() || !("codec" in draft) && !("hdr" in draft)) return null;
-          var codec = "codec" in draft ? draft.codec : settings.codec, hdr = "hdr" in draft ? draft.hdr : settings.hdr;
-          return hdr === true && codec === "H264" ? "hdr-needs-hevc-or-av1" : null;
-        }
-        function changed() {
-          return JSON.stringify(profile()) !== JSON.stringify(initial);
-        }
-        return { rows, adjust, profile, problem, hint, changed };
-      }
-      function describeProfile(effective, words) {
-        var say = words || function(text) {
-          return text;
-        };
-        return EDITOR_ROWS.filter(function(id) {
-          return effective.fields && effective.fields[id];
-        }).map(function(id) {
-          var value = effective.values[id];
-          return say(id === "hdr" ? value ? "HDR on" : "HDR off" : valueText(id, value));
-        });
-      }
-      __exports.EDITOR_ROWS = EDITOR_ROWS;
-      __exports.createProfileEditor = createProfileEditor;
-      __exports.describeProfile = describeProfile;
     });
     __defs.set("client/gateway/src/pairing-controller.mjs", function(__exports, __require2) {
       const { endpoint, isHex } = __require2("client/gateway/src/trust-store.mjs");
