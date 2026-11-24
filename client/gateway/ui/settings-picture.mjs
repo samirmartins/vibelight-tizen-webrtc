@@ -2,6 +2,8 @@
 // with a proven backend path are written; FramePacing/GameMode remain present
 // in the UI but are not invented here (their equivalence gate is still open).
 
+import {presetBitrate} from '../src/bitrate-presets.mjs';
+
 const codecLabels={H264:'H.264',HEVC:'HEVC',AV1:'AV1'};
 const resolutions=new Set(['854:480','1280:720','1920:1080','2560:1440','3840:2160']);
 const rates=new Set(['30','60']);
@@ -42,17 +44,23 @@ export class PictureSettings {
     if(kind==='resolution'){
       if(!resolutions.has(value))return false;
       const [width,height]=value.split(':').map(Number);
-      return this.save({width,height});
+      return this.save({width,height,...this.presetFor(value,this.preferences.load().fps)});
     }
     if(kind==='framerate'){
       if(!rates.has(value))return false;
-      return this.save({fps:Number(value)});
+      const {width,height}=this.preferences.load();
+      return this.save({fps:Number(value),...this.presetFor(`${width}:${height}`,Number(value))});
     }
     if(kind==='codec'){
       if(!codecs.has(value))return false;
       return this.save({codec:value.toLowerCase()});
     }
     return false;
+  }
+  // Choosing a resolution or a frame rate also sets the default bitrate for that pair, as in WASM 4.0.7.
+  presetFor(resolution,fps){
+    const mbps=presetBitrate(resolution,fps);
+    return mbps===null?{}:{bitrateKbps:Math.round(mbps*1000)};
   }
   save(partial){
     let next;

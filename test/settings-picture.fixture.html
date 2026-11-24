@@ -40,8 +40,14 @@ function check(name,value){checks.push({name,value});}
     click('.videoResolutionMenu .mdl-menu__item[data-value="854:480"]');
     assert(value().width===854&&value().height===480,'resolution persisted');
     assert(byId('selectResolution').textContent==='854 x 480 (480p)','resolution label updated');
+    assert(value().bitrateKbps===6000&&byId('selectBitrate').textContent==='6 Mbps','choosing 480p at 60 FPS applies the 4.0.7 default bitrate (6 Mbps)');
     click('.videoFramerateMenu .mdl-menu__item[data-value="30"]');
     assert(value().fps===30&&byId('selectFramerate').textContent==='30 FPS','framerate persisted');
+    assert(value().bitrateKbps===4000&&byId('bitrateSlider').value==='4','choosing 30 FPS applies the default bitrate (4 Mbps) and moves the slider');
+    click('.videoResolutionMenu .mdl-menu__item[data-value="3840:2160"]');
+    assert(value().bitrateKbps===60000,'4K at 30 FPS applies 60 Mbps');
+    click('.videoResolutionMenu .mdl-menu__item[data-value="854:480"]');
+    assert(value().bitrateKbps===4000,'back to 480p at 30 FPS applies 4 Mbps');
     click('.videoCodecMenu .mdl-menu__item[data-value="AV1"]');
     assert(value().codec==='av1'&&byId('selectCodec').textContent==='AV1','codec persisted');
 

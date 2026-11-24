@@ -781,6 +781,7 @@
       __exports.install = install;
     });
     __defs.set("client/gateway/ui/settings-picture.mjs", function(__exports, __require2) {
+      const { presetBitrate } = __require2("client/gateway/src/bitrate-presets.mjs");
       const codecLabels = { H264: "H.264", HEVC: "HEVC", AV1: "AV1" };
       const resolutions = /* @__PURE__ */ new Set(["854:480", "1280:720", "1920:1080", "2560:1440", "3840:2160"]);
       const rates = /* @__PURE__ */ new Set(["30", "60"]);
@@ -827,17 +828,23 @@
           if (kind === "resolution") {
             if (!resolutions.has(value)) return false;
             const [width, height] = value.split(":").map(Number);
-            return this.save({ width, height });
+            return this.save({ width, height, ...this.presetFor(value, this.preferences.load().fps) });
           }
           if (kind === "framerate") {
             if (!rates.has(value)) return false;
-            return this.save({ fps: Number(value) });
+            const { width, height } = this.preferences.load();
+            return this.save({ fps: Number(value), ...this.presetFor(`${width}:${height}`, Number(value)) });
           }
           if (kind === "codec") {
             if (!codecs.has(value)) return false;
             return this.save({ codec: value.toLowerCase() });
           }
           return false;
+        }
+        // Choosing a resolution or a frame rate also sets the default bitrate for that pair, as in WASM 4.0.7.
+        presetFor(resolution, fps) {
+          const mbps = presetBitrate(resolution, fps);
+          return mbps === null ? {} : { bitrateKbps: Math.round(mbps * 1e3) };
         }
         save(partial) {
           let next;
@@ -880,6 +887,22 @@
         }
       }
       __exports.PictureSettings = PictureSettings;
+    });
+    __defs.set("client/gateway/src/bitrate-presets.mjs", function(__exports, __require2) {
+      const PRESETS = {
+        "854:480": { 30: 4, 60: 6, 90: 5, 120: 6, 144: 8 },
+        "1280:720": { 30: 10, 60: 15, 90: 12, 120: 15, 144: 18 },
+        "1920:1080": { 30: 20, 60: 30, 90: 25, 120: 30, 144: 35 },
+        "2560:1440": { 30: 40, 60: 50, 90: 50, 120: 60, 144: 70 },
+        "3840:2160": { 30: 60, 60: 80, 90: 100, 120: 120, 144: 140 }
+      };
+      function presetBitrate(resolution, frameRate) {
+        const row = PRESETS[resolution];
+        if (!row) return 10;
+        const value = row[String(frameRate)];
+        return value === void 0 ? null : value;
+      }
+      __exports.presetBitrate = presetBitrate;
     });
     __defs.set("client/gateway/ui/settings-sound.mjs", function(__exports, __require2) {
       const { hasOwn } = __require2("client/gateway/src/compatibility.mjs");
