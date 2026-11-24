@@ -167,6 +167,28 @@ function check(name,value){checks.push({name,value});}
     shell.maintenance.openRemoveHosts();await wait(60);byId('continueDeleteHost').click();await wait(60);
     assert(shell.trust.read().length===0&&shell.streamProfiles.count().hosts===0,'removing every PC clears every profile');
     check('profiles-maintenance',true);
+
+    // ---- The editor and the new settings follow the language ----
+    const table=new Map(w.MenuTranslations.map(row=>[row[0],row]));
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:FP,deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    shell.hosts.render();await wait(60);d.querySelector('#host-grid .host-container').click();await wait(200);
+    for(const [locale,column] of [['pt-BR',1],['es',2]]){
+      w.MenuI18n.choose(locale);await wait(60);
+      shell.library.focusCard('7');await wait(30);await wait(450);
+      byId('libraryProfile').click();await wait(80);
+      assert(dialog.open,locale+': the editor opens');
+      assert(byId('streamProfileTitle').textContent===table.get('Game profile')[column]+' — Alpha',locale+' title, got '+byId('streamProfileTitle').textContent);
+      for(const [id,label] of [['resolution','Resolution'],['frameRate','Frame rate'],['bitrate','Bitrate'],['codec','Codec'],['hdr','HDR'],['audio','Audio']])
+        assert(row(id)[0]===table.get(label)[column],locale+' row label '+label+', got '+row(id)[0]);
+      assert(row('resolution')[1]==='◀ '+table.get('Default')[column]+' ▶',locale+' Default value, got '+row('resolution')[1]);
+      assert(row('resolution')[2]===table.get('Settings')[column]+': 1080p',locale+' Settings value, got '+row('resolution')[2]);
+      assert(byId('sp-save').textContent===table.get('Save')[column]&&byId('sp-remove').textContent===table.get('Remove profile')[column]&&byId('sp-cancel').textContent===table.get('Cancel')[column],locale+' buttons');
+      await press('Escape');await wait(60);
+      assert(byId('wakePlayPolicyBtn').textContent.trim()===table.get('Ask')[column],locale+' wake policy label');
+      assert(byId('removeAllProfilesBtn').textContent.trim()===table.get('Remove all PC and game streaming profiles')[column],locale+' remove all profiles label');
+    }
+    w.MenuI18n.choose('en');await wait(40);
+    check('profiles-languages',true);
     result.status='PASS';result.code='STREAM_PROFILES_LAUNCH_OK';
   }catch(error){result.code=String(error&&error.message||error);}
   await post(result);

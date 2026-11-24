@@ -152,6 +152,26 @@ function check(name,value){checks.push({name,value});}
     lib.afterStream=true;env.online=false;lib.client.close();lib.refresh();await wait(30);lib.back();await advance(5000);await wait(30);
     assert(timers.size===0,'leaving the library cancels the pending retry');
     check('recheck-after-stream',true);
+
+    // ---- The new dialogs follow the language: no English left in PT-BR and ES ----
+    const rows=new Map(w.MenuTranslations.map(row=>[row[0],row]));
+    for(const [locale,column] of [['pt-BR',1],['es',2]]){
+      w.MenuI18n.choose(locale);await wait(60);
+      shell.wakeStore.save(FP,MAC);w.localStorage.setItem(KEY,'ask');env.online=false;lib.afterStream=false;lib.open(shell.trust.read()[0]);await wait(120);
+      assert(lib.decisionState()==='offline','the PC is offline for the language check');
+      lib.focusCard('2');await wait(30);byId('libraryPlay').click();await wait(80);
+      const expected={wakePlayTitle:'The PC is off',wakePlayStatus:'Turn the PC on and start the game?',wakePlayNote:'It only works if the PC is set up to turn on over the network (Wake-on-LAN).',
+        wakePlayWake:'Wake PC and play',wakePlayTry:'Try to play anyway',wakePlayCancel:'Cancel'};
+      for(const [id,english] of Object.entries(expected)){
+        const want=rows.get(english)?.[column];
+        assert(want&&want!==english||english==='Cancel',locale+': a translation exists for '+english);
+        assert(byId(id).textContent.trim()===want,locale+' '+id+' reads '+JSON.stringify(byId(id).textContent.trim())+', expected '+JSON.stringify(want));
+      }
+      assert(byId('wakePlayRememberRow').textContent.trim()===rows.get('Remember my choice')[column],locale+' Remember my choice');
+      byId('wakePlayCancel').click();await wait(60);
+    }
+    w.MenuI18n.choose('en');await wait(40);
+    check('wake-play-languages',true);
     result.status='PASS';result.code='WAKE_PLAY_FLOW_OK';
   }catch(error){result.code=String(error&&error.message||error);}
   await post(result);
