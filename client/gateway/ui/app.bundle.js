@@ -3790,7 +3790,7 @@ Fingerprint: ${entry.fingerprint}`;
           const mode = this.fieldMode();
           const text = this.el("ipAddressInputField"), fields = this.el("ipAddressSelectFields");
           if (text) text.style.display = mode ? "none" : "";
-          if (fields) fields.style.display = mode ? "" : "none";
+          if (fields) fields.style.display = mode ? "block" : "none";
           for (let index = 1; index <= 4; index++) {
             const select = this.el("ipAddressField" + index);
             if (!select || select.options.length) continue;

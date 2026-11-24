@@ -39,6 +39,20 @@ function check(name,value){checks.push({name,value});}
     assert(active()?.dataset?.category==='basicSettings','Left returns again after the field is gone');
     check('settings-left-right',true);
 
+    // WASM 4.0.7 shows the four numeric IP fields in numeric mode and the text box otherwise.
+    const modeSwitch=d.getElementById('ipAddressFieldModeSwitch');
+    modeSwitch.checked=true;modeSwitch.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(shell.hosts.openAdd(),'Add PC dialog opens in numeric mode');await wait(50);
+    assert(d.getElementById('ipAddressField1').getClientRects().length>0,'numeric IP fields are visible in numeric mode');
+    assert(d.getElementById('ipAddressTextInput').getClientRects().length===0,'text box is hidden in numeric mode');
+    assert(active()?.id==='ipAddressField1','first numeric field focused');
+    d.getElementById('cancelAddHost').click();await wait(30);
+    modeSwitch.checked=false;modeSwitch.dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(shell.hosts.openAdd(),'Add PC dialog opens in text mode');await wait(50);
+    assert(d.getElementById('ipAddressTextInput').getClientRects().length>0&&d.getElementById('ipAddressField1').getClientRects().length===0,'text mode shows only the text box');
+    d.getElementById('cancelAddHost').click();await wait(30);
+    check('add-pc-modes',true);
+
     result.status='PASS';result.code='NAVIGATION_PARITY_OK';
   }catch(error){result.code=String(error&&error.message||error);}
   await post(result);
