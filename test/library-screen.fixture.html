@@ -122,12 +122,16 @@ function check(name,value){checks.push({name,value});}
     shell.onKey({key:'ArrowDown'});await wait(20);
     assert(shell.library.focusId==='2','navigation clamps at the last card');
     launched=null;shell.onKey({key:'ArrowUp'});await wait(20);
-    assert(shell.library.zone==='actions'&&byId('libraryPlay').classList.contains('hovered'),'ArrowUp reaches Play in the library toolbar');
-    assert(byId('libraryPlay').classList.contains('hovered'),'right moves to Play');
+    assert(shell.library.zone==='actions'&&['libraryAll','libraryFavorites','libraryRecent','libraryRefresh'].some(id=>byId(id).classList.contains('hovered')),
+      'ArrowUp from the first grid row reaches the nearest filter (WASM 4.0.7); row navigation is covered by library-navigation-browser');
+    shell.library.paintActions('libraryPlay');
+    assert(byId('libraryPlay').classList.contains('hovered'),'Play is marked');
     shell.onKey({key:'Enter'});await wait(20);
     assert(launched?.id===shell.library.selected,'Enter activates the focused action');
     shell.onKey({key:'ArrowDown'});await wait(20);
-    assert(shell.library.zone==='cards','ArrowDown returns to the cards');
+    assert(shell.library.zone==='actions','ArrowDown from Play goes to the row below (WASM 4.0.7)');
+    shell.onKey({key:'ArrowDown'});await wait(20);
+    assert(shell.library.zone==='cards','ArrowDown from the last row returns to the cards');
     check('dpad-actions','filters/actions');
     shell.onKey({key:'Escape'});await wait(60);
     assert(byId('exitAppDialog').open,'Back opens the canonical exit confirmation');

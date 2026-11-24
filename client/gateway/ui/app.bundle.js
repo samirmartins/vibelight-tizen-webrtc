@@ -4212,17 +4212,66 @@ Fingerprint: ${entry.fingerprint}`;
           this.paintActions();
           return this.select(id);
         }
+        // Screen position of every visible control, or null when the page cannot be measured.
+        stops() {
+          const items = this.visibleActions().map((node) => {
+            const r = node.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 ? { id: node.id, cx: r.left + r.width / 2, cy: r.top + r.height / 2, h: r.height } : null;
+          });
+          return items.length && items.every(Boolean) ? items : null;
+        }
+        // Remote directions in the bar, from WASM 4.0.7 console-library.js navMove: up/down go to the nearest
+        // control of the row above/below (down from the last row enters the grid), left/right stay in the row.
         moveActions(direction) {
-          const step = direction === "up" || direction === "left" ? -1 : 1;
-          this.actionIndex += step;
-          this.paintActions();
+          const items = this.stops();
+          if (!items) {
+            this.actionIndex += direction === "up" || direction === "left" ? -1 : 1;
+            this.paintActions();
+            return true;
+          }
+          const here = items[Math.max(0, Math.min(this.actionIndex, items.length - 1))];
+          const tolerance = here.h / 2;
+          let target = null;
+          const closer = (item) => !target || Math.abs(item.cx - here.cx) < Math.abs(target.cx - here.cx);
+          if (direction === "left" || direction === "right") {
+            for (const item of items) {
+              const d = item.cx - here.cx;
+              if (Math.abs(item.cy - here.cy) <= tolerance && (direction === "right" ? d > 0 : d < 0) && closer(item)) target = item;
+            }
+          } else {
+            const sign = direction === "down" ? 1 : -1;
+            let rowDistance = null;
+            for (const item of items) {
+              const dy = (item.cy - here.cy) * sign;
+              if (dy > tolerance && (rowDistance === null || dy < rowDistance)) rowDistance = dy;
+            }
+            if (rowDistance === null) return direction === "down" && this.focusId ? this.focusCard() : true;
+            for (const item of items) {
+              if (Math.abs((item.cy - here.cy) * sign - rowDistance) <= tolerance && closer(item)) target = item;
+            }
+          }
+          if (target) this.paintActions(target.id);
+          return true;
+        }
+        // Up from the first row of the grid: the control row just above it, at the card's horizontal position.
+        actionsFromCard(card) {
+          var _a;
+          this.zone = "actions";
+          const items = this.stops(), r = (_a = card == null ? void 0 : card.getBoundingClientRect) == null ? void 0 : _a.call(card);
+          if (!items || !r || !r.width) {
+            this.paintActions("libraryPlay");
+            return true;
+          }
+          const bottom = Math.max(...items.map((item) => item.cy)), x = r.left + r.width / 2;
+          let target = null;
+          for (const item of items) {
+            if (bottom - item.cy <= item.h / 2 && (!target || Math.abs(item.cx - x) < Math.abs(target.cx - x))) target = item;
+          }
+          this.paintActions(target.id);
           return true;
         }
         move(direction) {
-          if (this.zone === "actions") {
-            if (direction === "down") return this.focusId ? this.focusCard() : false;
-            return this.moveActions(direction);
-          }
+          if (this.zone === "actions") return this.moveActions(direction);
           const items = this.items();
           if (!items.length) {
             this.zone = "actions";
@@ -4230,11 +4279,7 @@ Fingerprint: ${entry.fingerprint}`;
             return true;
           }
           const current = Math.max(0, items.findIndex((app) => app.id === this.focusId)), columns = this.columns();
-          if (direction === "up" && current < columns) {
-            this.zone = "actions";
-            this.paintActions("libraryPlay");
-            return true;
-          }
+          if (direction === "up" && current < columns) return this.actionsFromCard(this.el("game-container-" + items[current].id));
           const step = direction === "up" ? -columns : direction === "down" ? columns : direction === "left" ? -1 : 1;
           const row = Math.floor(current / columns) * columns;
           const index = direction === "left" || direction === "right" ? Math.max(row, Math.min(items.length - 1, row + columns - 1, current + step)) : Math.max(0, Math.min(items.length - 1, current + step));
