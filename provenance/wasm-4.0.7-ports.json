@@ -52,6 +52,20 @@
       "source_sha256": "199f9d60eb5fbfe3465bc1847580f47ade9cb5c1d254684a27fc5777fa2792d5",
       "destination": "client/gateway/src/bitrate-presets.mjs",
       "adaptation": "Table produced by running standardBitratePresets() of the release for every resolution and frame rate; compared with the release by client/gateway/tests/bitrate-presets.test.mjs"
+    },
+    {
+      "item": "overlay.shortcuts",
+      "source": "wasm/platform/stream-shortcuts.js",
+      "source_sha256": "5c4acc120199463151656affd067a0c0d10b91567c7eb46cd5c9b389ba912106",
+      "destination": "client/gateway/src/stream-shortcuts.mjs",
+      "adaptation": "ES module with the keyboard sender, the in-game test and the timers passed in; key order, 40 ms hold and reverse release unchanged and compared with the release by client/gateway/tests/stream-shortcuts.test.mjs"
+    },
+    {
+      "item": "overlay.type-text",
+      "source": "wasm/platform/stream-text.js",
+      "source_sha256": "e98d69305769a0f35f4cc6a59d42468778a70f70dcc532c2c5a870617f625916",
+      "destination": "client/gateway/src/stream-text.mjs",
+      "adaptation": "ES module; blocks of at most 32 bytes go to a sendBlock callback (a text message to the gateway) instead of the WASM text buffer; sanitizing, limits and splitting unchanged and compared with the release by client/gateway/tests/stream-text.test.mjs"
     }
   ]
 }
