@@ -24,7 +24,15 @@ function create({repository:repo,commit}){
     vm.runInContext(read(relative)+';'+expose.map(name=>`this.__export_${name}=typeof ${name}!=='undefined'?${name}:undefined;`).join(''),context);
     return Object.fromEntries(expose.map(name=>[name,context['__export_'+name]]));
   }
-  return {commit,available,read,load};
+  // Several files in one context, in order, so a later file can use what an earlier one defined.
+  function loadAll(relatives,globals={},expose=[]){
+    if(!available())return null;
+    const context=vm.createContext({console,Date,JSON,Math,Object,Array,String,Number,Set,Uint32Array,...globals});
+    for(const relative of relatives)vm.runInContext(read(relative),context);
+    vm.runInContext(expose.map(name=>`this.__export_${name}=typeof ${name}!=='undefined'?${name}:undefined;`).join(''),context);
+    return Object.fromEntries(expose.map(name=>[name,context['__export_'+name]]));
+  }
+  return {commit,available,read,load,loadAll};
 }
 
 // base: the 4.0.4 files the WebRTC UI was imported from. current: the 4.0.7 release being matched.
