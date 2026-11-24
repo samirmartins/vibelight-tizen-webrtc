@@ -2,6 +2,7 @@
 // eight-metrics-per-page comparison and the delete confirmation. The logic and texts follow
 // wasm/platform/diagnostic-view.js (GPL-3.0); only the dialog plumbing is the WebRTC shell's. Records live only on this TV.
 import {DiagnosticHistory} from '../src/diagnostic-history.mjs';
+import {DiagnosticHints} from '../src/diagnostic-hints.mjs';
 import {migrateWebRtcRecords} from '../src/diagnostic-history-store.mjs';
 
 export class StatisticsHistory {
@@ -99,9 +100,11 @@ export class StatisticsHistory {
     const dialog=this.el('diagnosisDialog');dialog.setAttribute('data-view',this.mode);
     for(const id of ['diagnosisConfig','diagnosisDevice','diagnosisRows','diagnosisList'])this.el(id).setAttribute('data-i18n-skip','true');
     this.el('diagnosisTitle').textContent=this.tr(title);
-    for(const id of ['diagnosisConfig','diagnosisDevice','diagnosisRows','diagnosisFinding','diagnosisPeak','diagnosisFoot','diagnosisActions','diagnosisList'])this.el(id).textContent='';
+    for(const id of ['diagnosisConfig','diagnosisDevice','diagnosisRows','diagnosisFinding','diagnosisHints','diagnosisPeak','diagnosisFoot','diagnosisActions','diagnosisList'])this.el(id).textContent='';
     this.el('diagnosisPrivacy').textContent=this.tr('Statistics stay on this TV. Nothing is sent. Last 10 session records.');
   }
+  // One suggestion per line, translated here; computed only when a record or comparison is opened.
+  hintLines(hints){return hints.map(item=>this.tr(item.text)).join('\n');}
   addRows(rows){
     for(const row of rows){
       const tr=this.node('tr');tr.appendChild(this.node('th',this.tr(row[0])));tr.appendChild(this.node('td',this.tr(row[1])));
@@ -136,7 +139,8 @@ export class StatisticsHistory {
       const index=ids.indexOf(record.id);
       const button=this.button('diagnosis-record-'+i,'',()=>{
         if(!this.chosen.toggle(record.id)){this.toast('Deselect a record before choosing another.');return;}
-        this.historyFocus=button.id;this.history();
+        // Choosing the second record moves the focus to Compare, as in WASM 4.0.7.
+        this.historyFocus=this.chosen.ids().length===2?'diagnosisCompare':button.id;this.history();
       });
       button.textContent='';
       [index<0?'□':index===0?'A':'B',this.date(record),record.game||this.tr('Previous report'),record.config.stream||record.legacyConfig||this.tr('No data'),
@@ -159,6 +163,7 @@ export class StatisticsHistory {
     this.el('diagnosisDevice').textContent=[current.device,this.settings(current)].filter(Boolean).join(' · ');
     this.addRows(details?current.details:current.rows);
     this.el('diagnosisFinding').textContent=this.tr(current.finding||'');
+    if(!details)this.el('diagnosisHints').textContent=this.hintLines(DiagnosticHints.forRecord(current).hints);
     if(details){this.el('diagnosisPeak').textContent=this.tr(current.peak||'');this.el('diagnosisFoot').textContent=this.tr(current.foot||'');}
     else this.el('diagnosisActions').appendChild(this.button('diagnosisDetails','Technical details',()=>this.report(true),!current.details.length));
     if(!details)this.el('diagnosisActions').appendChild(this.button('diagnosisDelete','Delete diagnosis',()=>this.confirmDelete()));
@@ -197,6 +202,7 @@ export class StatisticsHistory {
     });
     this.el('diagnosisFinding').textContent=this.tr('Differences B − A. Consider configuration, scene and recorded duration.')+
       (differences.length?' '+this.tr('Different settings')+': '+differences.map(k=>this.tr(k)).join(', '):'');
+    this.el('diagnosisHints').textContent=this.hintLines(DiagnosticHints.forComparison(a,b));
     const header=this.node('tr');
     for(const label of ['Metric','Session A','Session B','Difference B − A'])header.appendChild(this.node('th',this.tr(label)));
     this.el('diagnosisRows').appendChild(header);

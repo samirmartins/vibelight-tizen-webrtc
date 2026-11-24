@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Diagnosis suggestions and selection, parity with WASM 4.0.7</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {DiagnosticHistory} from '/client/gateway/src/diagnostic-history.mjs';
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    if(frame.contentDocument?.readyState!=='complete'||!frame.contentWindow.location.pathname.startsWith('/ui/'))
+      await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const byId=id=>d.getElementById(id),text=id=>byId(id).textContent;
+    const history=DiagnosticHistory.create(w.localStorage);
+    const make=(id,offset,metrics,extra={})=>({version:2,id,createdAt:1000+offset,durationMs:300000,recordedMs:300000,nativeMs:300000,game:'Same game',title:'t',
+      config:{stream:'1920×1080 H264 60fps',bitrate:30},metrics,device:'TV',rows:[['FPS','60']],details:[['Detail','x']],finding:'Stopped',peak:'',foot:'',...extra});
+    for(const record of [
+      make('r1',0,{lossPercent:1.2,rttVariation:12},{config:{stream:'1920×1080 H264 60fps',bitrate:50}}),
+      make('r2',10,{lossPercent:0.1},{config:{stream:'1920×1080 H264 60fps',bitrate:25}}),
+      make('r3',20,{lossPercent:0,rttVariation:1}),
+      make('r4',30,{lossPercent:5},{recordedMs:60000})])assert(history.save(record).ok,'record '+record.id+' saved');
+    // Newest first: r4 (short), r3 (stable), r2, r1.
+    const records=()=>[...d.querySelectorAll('#diagnosisList button')];
+    byId('diagnosticsHistoryBtn').click();await wait(40);
+    assert(records().length===4,'four saved records');
+    const view=async index=>{records()[index].click();await wait(20);byId('diagnosisViewSelected').click();await wait(40);};
+    const backToHistory=async()=>{byId('diagnosisClose').click();await wait(40);byId('diagnosisClear')?.click();await wait(20);};
+
+    // A long record with problems shows one suggestion per rule, worded like the release.
+    await view(3);
+    assert(byId('diagnosisHints')&&byId('diagnosisHints').getClientRects().length>0,'the suggestions block is visible');
+    assert(text('diagnosisHints')==='Frame gaps reached 1.2%. This often points to network loss. A wired connection or 5 GHz Wi-Fi may help; a lower bitrate can reduce gaps at the cost of image detail.\nNetwork latency varied by 12 ms. Congested Wi-Fi is a common cause; a wired connection usually steadies it.','two rules fire, got '+JSON.stringify(text('diagnosisHints')));
+    byId('diagnosisDetails').click();await wait(30);
+    assert(text('diagnosisHints')==='','technical details carry no suggestions');
+    byId('diagnosisClose').click();await wait(40);
+    await backToHistory();
+    // A quiet recording says there is nothing to adjust; a short one says nothing.
+    await view(1);
+    assert(text('diagnosisHints')==='No problem found in this recording. There is nothing to adjust.','a stable recording, got '+JSON.stringify(text('diagnosisHints')));
+    await backToHistory();
+    await view(0);
+    assert(text('diagnosisHints')==='','a recording under two minutes gets no suggestion');
+    await backToHistory();
+
+    // Choosing the second record sends focus to Compare, and the comparison suggests the lower bitrate.
+    records()[2].click();await wait(20);
+    records()[3].click();await wait(40);
+    assert(d.activeElement?.id==='diagnosisCompare','after the second choice focus moves to Compare, got '+d.activeElement?.id);
+    byId('diagnosisCompare').click();await wait(40);
+    assert(text('diagnosisHints')==='With 50 Mbps frame gaps reached 1.2%; with 25 Mbps they were 0.1%. The lower bitrate gives less image detail.','the comparison suggestion, got '+JSON.stringify(text('diagnosisHints')));
+    byId('diagnosisClose').click();await wait(40);byId('diagnosisClear').click();await wait(20);
+    records()[1].click();await wait(20);records()[2].click();await wait(40);byId('diagnosisCompare').click();await wait(40);
+    assert(text('diagnosisHints')==='','records without a bitrate gap give no comparison suggestion');
+    byId('diagnosisClose').click();await wait(40);byId('diagnosisClear').click();await wait(20);
+
+    // The suggestions follow the language.
+    w.MenuI18n.choose('pt-BR');await wait(40);
+    await view(3);
+    assert(text('diagnosisHints')!==''&&!text('diagnosisHints').startsWith('Frame gaps reached'),'the suggestions are translated, got '+JSON.stringify(text('diagnosisHints')));
+    w.MenuI18n.choose('en');
+    check('diagnosis-hints',true);
+    result.status='PASS';result.code='DIAGNOSIS_HINTS_OK';
+  }catch(error){result.code=String(error&&error.message||error)+' @ '+String(error&&error.stack||'').split('\n').slice(1,3).join(' | ');}
+  await post(result);
+})();
+</script>
+</body>
+</html>

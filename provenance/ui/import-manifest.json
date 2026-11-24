@@ -75,7 +75,8 @@
     {
       "source": "wasm/static/css/settings-experience.css",
       "destination": "ui/static/css/settings-experience.css",
-      "sha256": "3730cd28fb13d9ef50e7719f75177e354539a97749e5627fca955f0c70e18875"
+      "sha256": "d0cd85cd84ce97cc5ac0cf580532f16809b0fb87dcc7ca55889d76ec87100060",
+      "reference": "v4.0.7"
     },
     {
       "source": "wasm/static/css/stream-overlay.css",
@@ -250,7 +251,7 @@
     {
       "destination": "ui/index.html",
       "base_sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd",
-      "sha256": "707fe7f28f60d8e108bbc8e6c226835b8b90c77e52ad98e5c7cb40431c113cb7",
+      "sha256": "b1c6ace7b00fa8082e5321822de8a429174fe5a18e09e32fd7cc381d8afa186f",
       "insertion": "  <script type=\"text/javascript\" src=\"../client/gateway/ui/app.bundle.js\"></script>\n",
       "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash.",
       "wasm_4_0_7_ports": [
@@ -273,6 +274,11 @@
           "item": "profiles.launch",
           "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
           "note": "removeAllProfilesBtn markup and focus entry"
+        },
+        {
+          "item": "diagnostics.hints",
+          "source_commit": "b59b80e17f72c41468deade14416e6f556942593",
+          "note": "diagnosisHints paragraph copied from wasm/index.html"
         }
       ]
     },

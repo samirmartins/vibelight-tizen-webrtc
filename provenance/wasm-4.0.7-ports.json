@@ -101,6 +101,20 @@
       "source_sha256": "b91459e9c41a433e2c26c932411dbd59c2e83e0a3f9fe9c2ac09f19d20c7a0de",
       "destination": "client/gateway/src/diagnostic-history.mjs",
       "adaptation": "metric(record,key) added from the release; the rest of the module is the earlier WebRTC port"
+    },
+    {
+      "item": "diagnostics.history-select",
+      "source": "wasm/platform/diagnostic-view.js",
+      "source_sha256": "558840708dcf824647974ed242441d92daf81dabe7255933bfdbdfa4cd7ffaca",
+      "destination": "client/gateway/ui/statistics-history.mjs",
+      "adaptation": "Suggestion lines in the report and the comparison, and focus to Compare after the second choice, as in the release; checked by diagnosis-hints-browser.cjs"
+    },
+    {
+      "item": "diagnostics.hints",
+      "source": "wasm/static/css/settings-experience.css",
+      "source_sha256": "d0cd85cd84ce97cc5ac0cf580532f16809b0fb87dcc7ca55889d76ec87100060",
+      "destination": "ui/static/css/settings-experience.css",
+      "adaptation": "verbatim copy, also listed in the UI import manifest"
     }
   ]
 }
