@@ -69,6 +69,20 @@ function check(name,value){checks.push({name,value});}
     lib.focusCard(last.dataset.appId);await wait(30);
     await go('up');assert(at()==='libraryRefresh','Up from the last card of the first row reaches the nearest filter, got '+at());
     check('library-bar-rows',true);
+
+    // A control focused with the pointer or by code becomes the start of the next arrow, OK presses it,
+    // and the view follows: a card focus returns to the grid.
+    lib.focusCard('1');await wait(30);
+    byId('libraryFavorite').focus();await wait(30);
+    assert(lib.zone==='actions','focusing a control moves the view to the bar');
+    await go('left');assert(at()==='libraryPlay','the next arrow starts from the focused control (Favorite -> Play), got '+at());
+    byId('libraryAll').focus();await wait(30);
+    const pressed=[];byId('libraryAll').addEventListener('click',()=>pressed.push('all'));
+    lib.input('accept');await wait(30);
+    assert(pressed.length===1,'OK presses the focused control');
+    cards()[3].focus();await wait(30);
+    assert(lib.zone==='cards'&&lib.focusId===cards()[3].dataset.appId,'focusing a card returns the view to the grid');
+    check('library-pointer-focus',true);
     result.status='PASS';result.code='LIBRARY_NAVIGATION_PARITY_OK';
   }catch(error){result.code=String(error&&error.message||error);}
   await post(result);

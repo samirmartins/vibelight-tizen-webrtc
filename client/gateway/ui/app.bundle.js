@@ -4009,7 +4009,22 @@ Fingerprint: ${entry.fingerprint}`;
           this.bind(this.el("libraryPlay"), "click", () => this.launchSelected());
           this.el("libraryPlay").disabled = !this.onLaunch;
           this.el("libraryPlay").title = this.onLaunch ? "" : "Streaming is unavailable.";
+          this.bind(this.document, "focusin", (event) => this.followFocus(event));
           return this;
+        }
+        // The bar follows the control that really got the focus, by pointer or by code (WASM 4.0.7 followFocus):
+        // the next arrow starts from it and OK presses it. A focused card is handled by the card itself.
+        followFocus(event) {
+          if (!this.openState || this.document.querySelector("dialog[open]")) return;
+          const node = event == null ? void 0 : event.target, items = this.visibleActions(), at = (node == null ? void 0 : node.id) ? items.indexOf(node) : -1;
+          if (at === -1) return;
+          this.zone = "actions";
+          this.actionIndex = at;
+          this.actionIds.forEach((id) => {
+            var _a;
+            return (_a = this.el(id)) == null ? void 0 : _a.classList.remove("hovered");
+          });
+          node.classList.add("hovered");
         }
         open(entry) {
           var _a, _b;
