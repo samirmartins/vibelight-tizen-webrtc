@@ -206,6 +206,7 @@
           onLaunch: (app, current) => wakePlayFlow.play(app, () => {
             updates == null ? void 0 : updates.cancel();
             game.gateway = library.client;
+            library.afterStream = true;
             if (current) quit.openSwitch(app, current, () => game.play(app, { switching: true }));
             else game.play(app);
           })
@@ -4319,6 +4320,9 @@ Fingerprint: ${entry.fingerprint}`;
           this.reach = "unknown";
           this.lastReach = "unknown";
           this.lastReachEntry = null;
+          this.afterStream = false;
+          this.retryTimer = 0;
+          this.timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id) };
           this.store = new LibraryStore(storage);
           this.filter = "all";
           this.record = null;
@@ -4421,14 +4425,23 @@ Fingerprint: ${entry.fingerprint}`;
                 if (active()) {
                   this.reach = this.lastReach = "offline";
                   this.lastReachEntry = entry;
+                  if (this.afterStream) {
+                    this.afterStream = false;
+                    this.status("Checking PC...");
+                    this.timers.clearTimeout(this.retryTimer);
+                    this.retryTimer = this.timers.setTimeout(() => {
+                      this.retryTimer = 0;
+                      if (this.openState && client === this.client) this.refresh();
+                    }, 4e3);
+                  } else this.status("PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.");
                 }
-                if (active()) this.status("PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.");
                 throw error;
               }
             }
             if (!active()) return false;
             this.reach = this.lastReach = "online";
             this.lastReachEntry = entry;
+            this.afterStream = false;
             this.status("PC online · Loading games...");
             const response = await client.listApps();
             if (!active()) return false;
@@ -4788,6 +4801,8 @@ Fingerprint: ${entry.fingerprint}`;
           var _a, _b;
           ++this.epoch;
           ++this.coverEpoch;
+          this.timers.clearTimeout(this.retryTimer);
+          this.retryTimer = 0;
           this.onLeave();
           try {
             (_b = (_a = this.client) == null ? void 0 : _a.close) == null ? void 0 : _b.call(_a);

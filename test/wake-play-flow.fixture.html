@@ -132,6 +132,26 @@ function check(name,value){checks.push({name,value});}
     byId('libraryPlay').click();await wait(60);
     assert(launched.join()==='2'&&!dialog.open,'without a MAC to wake the game starts as before');
     check('wake-play-flow',true);
+
+    // ---- Back in the library after a stream (WASM 4.0.7) ----
+    // The host may still be closing the session: the first failed check is repeated once, a few seconds
+    // later, before the PC is shown as unavailable.
+    lib.timers=clock;lib.afterStream=true;env.online=false;lib.client.close();
+    const connectsBefore=env.connects;
+    await lib.refresh();await wait(30);
+    assert(byId('libraryStatus').textContent==='Checking PC...','the first failed check after a stream keeps saying Checking PC..., got '+byId('libraryStatus').textContent);
+    assert(lib.afterStream===false,'the allowance is used once');
+    await advance(3900);assert(env.connects===connectsBefore+1,'the retry waits for about 4 seconds');
+    await advance(200);await wait(60);
+    assert(env.connects===connectsBefore+2,'one more check runs after the pause');
+    assert(byId('libraryStatus').textContent==='PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.','the second failure says unavailable, got '+byId('libraryStatus').textContent);
+    await lib.refresh();await wait(30);
+    assert(byId('libraryStatus').textContent.startsWith('PC unavailable'),'without a stream the first failure is final');
+    lib.afterStream=true;env.online=true;lib.client.close();await lib.refresh();await wait(30);
+    assert(lib.afterStream===false&&lib.reach==='online','a successful check also uses the allowance');
+    lib.afterStream=true;env.online=false;lib.client.close();lib.refresh();await wait(30);lib.back();await advance(5000);await wait(30);
+    assert(timers.size===0,'leaving the library cancels the pending retry');
+    check('recheck-after-stream',true);
     result.status='PASS';result.code='WAKE_PLAY_FLOW_OK';
   }catch(error){result.code=String(error&&error.message||error);}
   await post(result);

@@ -85,7 +85,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     clientFactory:entry=>new GatewayClient(new NativeWebSocketNetwork(),scope),
     onRender:()=>{quit?.sync();updates?.check();},onLeave:()=>{wakePlayFlow.abort();updates?.cancel();},
     onBack:()=>{wakePlayFlow.abort();if(!nav.navigation.isRunning())hosts.open();},onExit:()=>appActions.open('exit'),
-    onLaunch:(app,current)=>wakePlayFlow.play(app,()=>{updates?.cancel();game.gateway=library.client;
+    onLaunch:(app,current)=>wakePlayFlow.play(app,()=>{updates?.cancel();game.gateway=library.client;library.afterStream=true;
       if(current)quit.openSwitch(app,current,()=>game.play(app,{switching:true}));
       else game.play(app);})}).mount();
   const wakePlayFlow=new WakePlayFlow({document,scope,storage,library,
