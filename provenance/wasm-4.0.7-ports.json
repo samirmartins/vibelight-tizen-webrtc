@@ -1,0 +1,15 @@
+{
+  "reference_tag": "v4.0.7",
+  "reference_commit": "b59b80e17f72c41468deade14416e6f556942593",
+  "license": "GPL-3.0",
+  "note": "Files copied from the WASM release outside the UI import manifest. Each row names the source file, its pinned hash and what was changed.",
+  "ports": [
+    {
+      "item": "wake.setting",
+      "source": "wasm/platform/wake-and-play.js",
+      "source_sha256": "d3f29cbf04d10f6d2bd7c362b9dd7ba2f5932d31a479eec2f974959d2c4300ef",
+      "destination": "client/gateway/src/wake-and-play.mjs",
+      "adaptation": "IIFE converted to ES module exports; logic unchanged and checked against the release by client/gateway/tests/wake-and-play.test.mjs"
+    }
+  ]
+}

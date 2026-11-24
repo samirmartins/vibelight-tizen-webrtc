@@ -43,3 +43,14 @@ test('the recorded hashes match the pinned tag of the read-only reference reposi
     assert.equal(crypto.createHash('sha256').update(blob).digest('hex'),row.sha256,name);
   }
 });
+
+test('every recorded port names a source that matches the pinned release and an existing destination',()=>{
+  const ports=JSON.parse(fs.readFileSync(path.join(root,'provenance/wasm-4.0.7-ports.json')));
+  assert.equal(ports.reference_commit,delta.reference_commit);
+  assert.ok(ports.ports.length>0);
+  for(const port of ports.ports){
+    assert.equal(delta.files[port.source]?.sha256,port.source_sha256,port.source);
+    assert.ok(fs.existsSync(path.join(root,port.destination)),port.destination);
+    assert.ok(port.adaptation&&port.item,port.destination);
+  }
+});
