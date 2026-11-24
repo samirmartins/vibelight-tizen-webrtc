@@ -100,6 +100,34 @@ function check(name,value){checks.push({name,value});}
     d.getElementById('cancelAddHost').click();await wait(30);
     check('ok-single-click',true);
 
+
+    // WASM 4.0.7: one-button dialogs keep their only button focused on Up and Down.
+    shell.hosts.showDetails({host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64)});await wait(50);
+    assert(active()?.id==='closeHostDetails','host details focus their only button');
+    await press('ArrowUp');assert(active()?.id==='closeHostDetails','Up keeps the host details button focused');
+    await press('ArrowDown');assert(active()?.id==='closeHostDetails','Down keeps the host details button focused');
+    d.getElementById('closeHostDetails').click();await wait(30);
+    d.getElementById('warningDialogOverlay').style.display='flex';d.getElementById('warningDialog').showModal();w.isDialogOpen=true;
+    d.getElementById('closeWarning').focus();
+    await press('ArrowUp');assert(active()?.id==='closeWarning','Up keeps the warning button focused');
+    await press('ArrowDown');assert(active()?.id==='closeWarning','Down keeps the warning button focused');
+    d.getElementById('closeWarning').click();await wait(30);
+    if(d.getElementById('warningDialog').open){d.getElementById('warningDialog').close();d.getElementById('warningDialogOverlay').style.display='none';w.isDialogOpen=false;}
+    check('one-button-dialogs',true);
+
+    // WASM 4.0.7: confirmations that delete or discard something always open on Cancel.
+    assert(shell.maintenance.openRestore(),'restore defaults opens');await wait(30);
+    assert(active()?.id==='cancelRestoreDefaults','restore defaults opens on Cancel');
+    d.getElementById('cancelRestoreDefaults').click();await wait(30);
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    assert(shell.maintenance.openRemoveHosts(),'remove all PCs opens');await wait(30);
+    assert(active()?.id==='cancelDeleteHost','remove all PCs opens on Cancel');
+    await press('ArrowRight');await press('ArrowLeft');
+    d.getElementById('cancelDeleteHost').click();await wait(30);
+    assert(shell.maintenance.openRemoveHosts(),'remove all PCs reopens');await wait(30);
+    assert(active()?.id==='cancelDeleteHost','a reopened confirmation opens on Cancel again, not on the last choice');
+    d.getElementById('cancelDeleteHost').click();await wait(30);
+    check('destructive-cancel-first',true);
     result.status='PASS';result.code='NAVIGATION_PARITY_OK';
   }catch(error){result.code=String(error&&error.message||error);}
   await post(result);
