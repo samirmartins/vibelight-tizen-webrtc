@@ -21,17 +21,21 @@ export function padsNeutral(pads){
   return true;
 }
 
-const actions=['resume','volume','stats','disconnect','end'];
 
 export class StreamOverlay {
-  constructor({input=null,volume=null,session=null,diagnostics=null,storage=null,clock=globalThis,
-    now=()=>Date.now(),isInGame=()=>true,isHidden=()=>false,isStartup=()=>false,onState=()=>{},onResume=()=>{}}={}){
-    Object.assign(this,{input,volume,session,diagnostics,storage,clock,now,isInGame,isHidden,isStartup,onState,onResume});
+  constructor({input=null,volume=null,session=null,diagnostics=null,storage=null,clock=globalThis,shortcuts=null,text=null,
+    now=()=>Date.now(),isInGame=()=>true,isHidden=()=>false,isStartup=()=>false,onState=()=>{},onResume=()=>{},onTextField=()=>{}}={}){
+    Object.assign(this,{input,volume,session,diagnostics,storage,clock,shortcuts,text,now,isInGame,isHidden,isStartup,onState,onResume,onTextField});
     this.openState=false;this.closing=false;this.confirm=false;this.busy=false;this.focus=0;this.message='';
+    // Submenus of WASM 4.0.7: a grid of shortcuts and a typed text field. The text never outlives the submenu.
+    this.shortcutsOpen=false;this.textOpen=false;this.textBuffer='';this.shortcutColumn=0;this.textButton=1;
     this.mask=false;this.timer=null;this.pads=new Map();this.lastToggle=-Infinity;
   }
   isOpen(){return this.openState;} isClosing(){return this.closing;} isBusy(){return this.busy;}
   isConfirming(){return this.confirm;} focusIndex(){return this.focus;} error(){return this.message;}
+  isShortcuts(){return this.shortcutsOpen;} isText(){return this.textOpen;} textValue(){return this.textBuffer;}
+  setText(value){this.textBuffer=String(value??'');}
+  shortcutIds(){return this.shortcuts?this.shortcuts.list().map(item=>item.id):[];}
   config(){return normalizeOverlayConfig(this.storage?.getItem?.(CONFIG_KEY)??null);}
   configure(patch){
     const value=normalizeOverlayConfig(JSON.stringify({volumeStep:patch?.volumeStep??this.config().volumeStep}));
@@ -39,11 +43,20 @@ export class StreamOverlay {
     return value;
   }
   statisticsAvailable(){return typeof this.diagnostics?.toggle==='function';}
-  actionIds(){return [...actions];}
+  actionIds(){
+    const ids=['resume','volume','stats'];
+    if(this.shortcuts)ids.push('shortcuts');
+    if(this.text)ids.push('text');
+    ids.push('disconnect','end');
+    return ids;
+  }
   actions(){
-    return actions.map(id=>({id,enabled:id==='disconnect'||!this.busy&&
+    return this.actionIds().map(id=>({id,enabled:id==='disconnect'||!this.busy&&
       (id!=='stats'||this.statisticsAvailable())}));
   }
+  // Leaves every submenu and forgets typed text: the field never keeps anything.
+  resetModes(){this.confirm=false;this.shortcutsOpen=false;this.textOpen=false;this.textBuffer='';}
+  listSize(){return this.shortcutsOpen?this.shortcutIds().length+1:this.textOpen?3:this.confirm?2:this.actionIds().length;}
   suppress(value){
     const next=!!value;if(this.mask===next)return;this.mask=next;
     this.input?.suppress?.(next);
@@ -52,7 +65,7 @@ export class StreamOverlay {
     if(this.openState||this.closing)return false;
     if(!this.isInGame()||this.isHidden()||this.isStartup())return false;
     if(this.session?.isPending?.()&&!this.session?.isEndingHostGame?.())return false;
-    this.openState=true;this.confirm=false;this.busy=false;this.message='';this.focus=0;this.pads.clear();
+    this.openState=true;this.resetModes();this.busy=false;this.message='';this.focus=0;this.pads.clear();
     this.suppress(true);this.onState('open');return true;
   }
   close(force=false){
@@ -62,7 +75,7 @@ export class StreamOverlay {
     }
     if(this.busy)return false;
     if(!this.openState)return false;
-    this.openState=false;this.confirm=false;this.busy=false;this.message='';
+    this.openState=false;this.resetModes();this.busy=false;this.message='';
     this.closing=true;this.onState('closing');
     this.clock.clearTimeout(this.timer);
     this.timer=this.clock.setTimeout(()=>this.tick(this.now(),true),RELEASE_TIMEOUT_MS);
@@ -70,12 +83,14 @@ export class StreamOverlay {
   }
   // Keeps the mask while the stream stops; native termination releases it.
   hide(){
+    this.shortcuts?.cancel?.();
     if(!this.openState)return false;
-    this.openState=false;this.confirm=false;this.busy=false;this.onState('hidden');return true;
+    this.openState=false;this.resetModes();this.busy=false;this.onState('hidden');return true;
   }
   terminate(){
+    this.shortcuts?.cancel?.();
     this.endRequest=null;
-    this.openState=false;this.closing=false;this.confirm=false;this.busy=false;this.message='';
+    this.openState=false;this.closing=false;this.resetModes();this.busy=false;this.message='';
     this.clock.clearTimeout(this.timer);this.timer=null;this.pads.clear();
     this.suppress(false);this.onState('closed');return true;
   }
@@ -94,21 +109,49 @@ export class StreamOverlay {
   }
   move(direction){
     if(this.confirm){this.selectConfirm(this.focus===0?1:0);return;}
+    const step=direction==='up'||direction==='left'?-1:1;
+    if(this.shortcutsOpen||this.textOpen){
+      const size=this.listSize();this.focus=(this.focus+step+size)%size;this.onState('focus');return;
+    }
     const enabled=this.actions().map((action,index)=>action.enabled?index:-1).filter(index=>index>=0);
     if(!enabled.length)return;
-    const step=direction==='up'||direction==='left'?-1:1;
     const current=enabled.indexOf(this.focus);
     const position=current<0?0:(current+step+enabled.length)%enabled.length;
     this.focus=enabled[position];this.onState('focus');
   }
   select(index){
     if(!this.openState||this.confirm)return false;
-    if(!Number.isInteger(index)||index<0||index>=actions.length)return false;
-    if(!this.actions()[index].enabled)return false;
+    if(!Number.isInteger(index)||index<0||index>=this.listSize())return false;
+    if(!this.shortcutsOpen&&!this.textOpen&&!this.actions()[index].enabled)return false;
     this.focus=index;this.onState('focus');return true;
   }
+  // The shortcuts form a grid (two columns) with Back below it: up and down move one row and keep the
+  // column; Back remembers the column it was reached from.
+  stepShortcutRow(down){
+    const count=this.shortcutIds().length,current=this.focus,columns=2;
+    if(!count)return;
+    if(current<count)this.shortcutColumn=current%columns;
+    const rows=Math.ceil(count/columns);let target;
+    if(current>=count)target=down?this.shortcutColumn:(rows-1)*columns+this.shortcutColumn;
+    else{
+      const row=Math.floor(current/columns);
+      if(down)target=row+1<rows?current+columns:count;
+      else target=row>0?current-columns:count;
+    }
+    if(target>count)target=count-1;
+    this.focus=target;this.onState('focus');
+  }
+  // Typed text: the field on top, Send and Back below. Up and down switch between the field and the
+  // button row and return to the button they left.
+  stepTextRow(){
+    if(this.focus===0)this.focus=this.textButton;
+    else{this.textButton=this.focus;this.focus=0;}
+    this.onState('focus');
+  }
   navigate(direction){
-    if(this.confirm){this.move(direction);return;}
+    if(this.shortcutsOpen&&(direction==='up'||direction==='down')){this.stepShortcutRow(direction==='down');return;}
+    if(this.textOpen&&(direction==='up'||direction==='down')){this.stepTextRow();return;}
+    if(this.confirm||this.shortcutsOpen||this.textOpen){this.move(direction);return;}
     if(this.actions()[this.focus]?.id==='volume'&&(direction==='left'||direction==='right')){
       this.adjustVolume(direction==='right'?1:-1);return;
     }
@@ -116,6 +159,19 @@ export class StreamOverlay {
   }
   accept(){
     if(this.busy){this.disconnect();return;}
+    if(this.textOpen){
+      if(this.focus===0)this.onTextField();       // the page opens the TV keyboard on the field
+      else if(this.focus===1)this.sendText();
+      else this.closeText();
+      return;
+    }
+    if(this.shortcutsOpen){
+      const ids=this.shortcutIds();
+      if(this.focus>=ids.length){this.closeShortcuts();return;}
+      if(this.shortcuts.send(ids[this.focus]))this.close();    // back to the game so the shortcut is seen at once
+      else{this.closeShortcuts();this.message='Could not send the shortcut.';this.onState('error');}
+      return;
+    }
     if(this.confirm){
       if(this.focus===0)this.endGame();else this.cancelConfirm();
       return;
@@ -124,13 +180,37 @@ export class StreamOverlay {
     if(id==='resume')this.close();
     else if(id==='volume')this.toggleMute();
     else if(id==='stats')this.toggleStatistics();
+    else if(id==='shortcuts')this.openShortcuts();
+    else if(id==='text')this.openText();
     else if(id==='disconnect')this.disconnect();
     else if(id==='end')this.askEnd();
   }
   back(){
     if(this.busy){this.disconnect();return;}
     if(this.confirm){this.cancelConfirm();return;}
+    if(this.shortcutsOpen){this.closeShortcuts();return;}
+    if(this.textOpen){this.closeText();return;}
     this.close();
+  }
+  openShortcuts(){
+    if(this.busy||!this.shortcutIds().length)return false;
+    this.shortcutsOpen=true;this.message='';this.focus=0;this.onState('shortcuts');return true;
+  }
+  closeShortcuts(){
+    this.shortcutsOpen=false;this.focus=this.actionIds().indexOf('shortcuts');this.onState('focus');return true;
+  }
+  openText(){
+    if(this.busy||!this.text)return false;
+    this.textOpen=true;this.textButton=1;this.message='';this.textBuffer='';this.focus=0;this.onState('text');return true;
+  }
+  closeText(){
+    this.textOpen=false;this.textBuffer='';this.focus=this.actionIds().indexOf('text');this.onState('focus');return true;
+  }
+  sendText(){
+    const result=this.text.send(this.textBuffer);
+    if(result?.ok){this.textBuffer='';this.close();return true;}
+    this.message=result?.reason==='empty'?'Type some text first.':result?.reason==='too-long'?'The text is too long.':'Could not send the text.';
+    this.onState('error');return false;
   }
   askEnd(){
     if(this.busy)return false;
@@ -141,7 +221,7 @@ export class StreamOverlay {
     this.focus=index;this.onState('focus');return true;
   }
   cancelConfirm(){
-    this.confirm=false;this.focus=4;this.onState('focus');return true;
+    this.confirm=false;this.focus=this.actionIds().indexOf('end');this.onState('focus');return true;
   }
   fail(message){
     if(!this.openState&&!this.open())return false;
@@ -156,15 +236,15 @@ export class StreamOverlay {
   endGame(){
     if(this.busy)return false;
     const token={};this.endRequest=token;
-    this.busy=true;this.confirm=false;this.focus=3;this.onState('busy');
+    this.busy=true;this.resetModes();this.focus=this.actionIds().indexOf('disconnect');this.onState('busy');
     let request;
     try{request=this.session?.endHostGame?.();}catch(error){request=Promise.reject(error);}
     if(!request||typeof request.then!=='function'){
-      this.busy=false;this.focus=4;this.fail('Could not close the game on the PC.');return false;
+      this.busy=false;this.focus=this.actionIds().indexOf('end');this.fail('Could not close the game on the PC.');return false;
     }
     request.then(()=>{if(this.endRequest===token&&this.busy)this.hide();},()=>{
       if(this.endRequest!==token||!this.busy)return;
-      this.busy=false;this.focus=4;this.fail('Could not close the game on the PC.');
+      this.busy=false;this.focus=this.actionIds().indexOf('end');this.fail('Could not close the game on the PC.');
     });
     return true;
   }
