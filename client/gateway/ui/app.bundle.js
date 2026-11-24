@@ -92,7 +92,7 @@
       const { MappingMenu } = __require2("client/gateway/ui/controller-mapping-menu.mjs");
       const { QuickHelp, labelsForFamily } = __require2("client/gateway/ui/quick-help.mjs");
       const { MenuGamepad } = __require2("client/gateway/ui/menu-gamepad.mjs");
-      const { dispatchMenuKey, dialogKey } = __require2("client/gateway/ui/menu-keys.mjs");
+      const { dispatchMenuKey, dialogKey, focusIsEditable } = __require2("client/gateway/ui/menu-keys.mjs");
       const { controllerFamily } = __require2("client/gateway/src/controller-mapping.mjs");
       const { ReleaseUpdate } = __require2("client/gateway/src/release-update.mjs");
       const { ReleaseNotice } = __require2("client/gateway/ui/release-notice.mjs");
@@ -409,7 +409,7 @@
             (_d2 = event.preventDefault) == null ? void 0 : _d2.call(event);
             return;
           }
-          (_e2 = event.preventDefault) == null ? void 0 : _e2.call(event);
+          if (action !== "accept" || !focusIsEditable(document2)) (_e2 = event.preventDefault) == null ? void 0 : _e2.call(event);
           if (navigation.isRunning()) {
             paintHeader(null);
             input(action);
@@ -10284,6 +10284,15 @@ Fingerprint: ${entry.fingerprint}`;
       __exports.MenuGamepad = MenuGamepad;
     });
     __defs.set("client/gateway/ui/menu-keys.mjs", function(__exports, __require2) {
+      function focusIsEditable(document2) {
+        const active = document2.activeElement;
+        if (!active) return false;
+        if (active.isContentEditable) return true;
+        const tag = String(active.tagName || "").toUpperCase();
+        if (tag === "TEXTAREA" || tag === "SELECT") return true;
+        if (tag !== "INPUT") return false;
+        return !["checkbox", "radio", "range", "button", "submit", "reset", "image", "file", "color"].includes(String(active.type || "").toLowerCase());
+      }
       function dispatchMenuKey(document2, scope, action, repeat = false) {
         var _a, _b;
         const key = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", accept: "Enter", back: "Escape" }[action];
@@ -10338,7 +10347,7 @@ Fingerprint: ${entry.fingerprint}`;
         }
         const target = document2.activeElement;
         if (event.key === "Enter") {
-          event.preventDefault();
+          if (!focusIsEditable(document2)) event.preventDefault();
           (_c = target == null ? void 0 : target.click) == null ? void 0 : _c.call(target);
           return true;
         }
@@ -10362,6 +10371,7 @@ Fingerprint: ${entry.fingerprint}`;
         (_e = items[index < 0 ? 0 : (index + action + items.length) % items.length]) == null ? void 0 : _e.focus();
         return true;
       }
+      __exports.focusIsEditable = focusIsEditable;
       __exports.dispatchMenuKey = dispatchMenuKey;
       __exports.dialogKey = dialogKey;
     });

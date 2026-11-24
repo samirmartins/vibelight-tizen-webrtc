@@ -1,3 +1,16 @@
+// True when the focused element is a real text field, where Enter/Space belong to the browser.
+// Copied from WASM 4.0.7 platform/remote_controller.js (remoteFocusIsEditable).
+export function focusIsEditable(document){
+  const active=document.activeElement;
+  if(!active)return false;
+  if(active.isContentEditable)return true;
+  const tag=String(active.tagName||'').toUpperCase();
+  if(tag==='TEXTAREA'||tag==='SELECT')return true;
+  if(tag!=='INPUT')return false;
+  return !['checkbox','radio','range','button','submit','reset','image','file','color']
+    .includes(String(active.type||'').toLowerCase());
+}
+
 // Dispatch to the same focused controls and dialog handlers as the keyboard.
 export function dispatchMenuKey(document,scope,action,repeat=false){
   const key={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',accept:'Enter',back:'Escape'}[action];
@@ -49,7 +62,7 @@ export function dialogKey(event,document,scope){
     return true;
   }
   const target=document.activeElement;
-  if(event.key==='Enter'){event.preventDefault();target?.click?.();return true;}
+  if(event.key==='Enter'){if(!focusIsEditable(document))event.preventDefault();target?.click?.();return true;}
   if(!action)return false;
   event.preventDefault();
   if(dialog.id==='addHostDialog'){addHostKey(event.key,document,scope);return true;}

@@ -30,7 +30,7 @@ import {tvNetworkInfo} from '../src/tv-platform.mjs';
 import {MappingMenu} from './controller-mapping-menu.mjs';
 import {QuickHelp,labelsForFamily} from './quick-help.mjs';
 import {MenuGamepad} from './menu-gamepad.mjs';
-import {dispatchMenuKey,dialogKey} from './menu-keys.mjs';
+import {dispatchMenuKey,dialogKey,focusIsEditable} from './menu-keys.mjs';
 import {controllerFamily} from '../src/controller-mapping.mjs';
 import {ReleaseUpdate} from '../src/release-update.mjs';
 import {ReleaseNotice} from './release-notice.mjs';
@@ -187,7 +187,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     if(game.startup.activeState)return;
     const action=keys[event.key]??tvKeys[event.keyCode];if(!action)return;
     if(scope.MenuI18n?.handleMenuAction?.(action)) {event.preventDefault?.();return;}
-    event.preventDefault?.();
+    if(action!=='accept'||!focusIsEditable(document))event.preventDefault?.();
     if(navigation.isRunning()){paintHeader(null);input(action);return;}
     if(library.isOpen()){library.input(action);return;}
     if(headerFocus){
