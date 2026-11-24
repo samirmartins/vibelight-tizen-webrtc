@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Wake and play flow parity with WASM 4.0.7</title></head>
+<body style="margin:0;background:#111">
+<iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {GatewayClient} from '/client/gateway/src/gateway-client.mjs';
+const post = result => fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const frame = document.getElementById('ui');
+const checks = [];
+function assert(condition,message){if(!condition)throw new Error(message);}
+function check(name,value){checks.push({name,value});}
+
+(async()=>{
+  const result={status:'FAIL',code:'UNKNOWN',checks};
+  try{
+    if(frame.contentDocument?.readyState!=='complete'||!frame.contentWindow.location.pathname.startsWith('/ui/'))
+      await new Promise((resolve,reject)=>{frame.onload=resolve;setTimeout(()=>reject(new Error('iframe load timeout')),20000);});
+    const w=frame.contentWindow,d=frame.contentDocument;
+    for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
+    assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
+    const shell=w.__vibelightShell,byId=id=>d.getElementById(id),cards=()=>[...d.querySelectorAll('#game-grid .game-container')];
+    const KEY='vibelight.wake-play.policy';
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:'a'.repeat(64),deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    shell.hosts.render();
+    const env={online:false,connects:0,apps:[{id:'1',title:'Alpha'},{id:'2',title:'Beta'}]};
+    shell.library.cache={get:async()=>null,put:async()=>{},close(){}};
+    shell.library.clientFactory=()=>{
+      const network={onEvent:()=>{},close(){},async request(type,payload){
+        const emit=message=>queueMicrotask(()=>network.onEvent({type:'message',text:JSON.stringify({version:1,...message})}));
+        if(type==='connect'){env.connects++;if(!env.online)throw new Error('PC is off');emit({type:'authentication-required'});return {};}
+        const message=JSON.parse(payload.text);
+        if(message.type==='authenticate'){for(const type of ['gateway-status','capabilities','session-status'])emit({type});}
+        else if(message.type==='get-apps')emit({type:'apps',sourceId:'synthetic-host',apps:env.apps});
+        else if(message.type==='get-app-artwork')emit({type:'app-artwork',appId:message.appId,available:false});
+        return {};
+      }};
+      return new GatewayClient(network,w);
+    };
+    const lib=shell.library;
+    d.querySelector('#host-grid .host-container').click();await wait(150);
+    assert(lib.reach==='offline','a failed connection marks the PC offline, got '+lib.reach);
+    env.online=true;await lib.refresh();await wait(50);
+    assert(lib.reach==='online','a reachable PC is online, got '+lib.reach);
+    env.online=false;lib.client.close();const pending=lib.refresh();
+    assert(lib.reach==='unknown'&&lib.lastReach==='online','while a check runs the state is unknown and the last answer is kept');
+    assert(lib.decisionState()==='online','the last finished answer counts for the decision while checking');
+    await pending;await wait(50);
+    assert(lib.reach==='offline'&&lib.decisionState()==='offline','the finished check marks the PC offline');
+    check('library-reach',true);
+    result.status='PASS';result.code='WAKE_PLAY_FLOW_OK';
+  }catch(error){result.code=String(error&&error.message||error);}
+  await post(result);
+})();
+</script>
+</body>
+</html>

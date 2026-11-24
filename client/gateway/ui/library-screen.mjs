@@ -9,6 +9,9 @@ export class LibraryScreen {
     this.openState=false;this.focusId=null;this.zone='cards';this.actionIndex=0;
     this.actionIds=['libraryPCsBtn','languageBtn','settingsBtn','quitRunningAppBtn',
       'libraryWake','libraryPlay','libraryFavorite','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'];
+    // What the last finished check found: online, offline or unknown (not checked, or checking), and the
+    // last finished answer kept while a new check runs (WASM 4.0.7 reachState/lastReach).
+    this.reach='unknown';this.lastReach='unknown';this.lastReachEntry=null;
     this.store=new LibraryStore(storage);this.filter='all';this.record=null;this.client=null;
     this.selected=null;this.urls=new Map();this.epoch=0;this.coverEpoch=0;this.coversPaused=false;this.listeners=[];
   }
@@ -77,13 +80,15 @@ export class LibraryScreen {
     const active=()=>epoch===this.epoch&&client===this.client;
     const operation={epoch};
     this.status('Checking PC...');
+    this.reach='unknown';
     operation.promise=(async()=>{
       if(!active())return false;
       if(!client.ready){
         try{await client.connect?.(entry);}
-        catch(error){operation.unreachable=true;if(active())this.status('PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.');throw error;}
+        catch(error){operation.unreachable=true;if(active()){this.reach=this.lastReach='offline';this.lastReachEntry=entry;}if(active())this.status('PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.');throw error;}
       }
       if(!active())return false;
+      this.reach=this.lastReach='online';this.lastReachEntry=entry;
       this.status('PC online · Loading games...');
       const response=await client.listApps();
       if(!active())return false;
@@ -103,6 +108,8 @@ export class LibraryScreen {
     this.refreshing=operation;
     return operation.promise;
   }
+  // While a new check runs, the last finished answer for this PC still counts.
+  decisionState(){return this.reach==='unknown'&&this.lastReachEntry===this.entry?this.lastReach:this.reach;}
   status(text){const node=this.el('libraryStatus');if(node&&node.textContent!==text)node.textContent=text;}
   setFilter(filter){
     if(!['all','favorites','recent'].includes(filter))return false;

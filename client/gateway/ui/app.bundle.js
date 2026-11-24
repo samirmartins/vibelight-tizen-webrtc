@@ -4153,6 +4153,9 @@ Fingerprint: ${entry.fingerprint}`;
             "libraryRecent",
             "libraryRefresh"
           ];
+          this.reach = "unknown";
+          this.lastReach = "unknown";
+          this.lastReachEntry = null;
           this.store = new LibraryStore(storage);
           this.filter = "all";
           this.record = null;
@@ -4243,6 +4246,7 @@ Fingerprint: ${entry.fingerprint}`;
           const active = () => epoch === this.epoch && client === this.client;
           const operation = { epoch };
           this.status("Checking PC...");
+          this.reach = "unknown";
           operation.promise = (async () => {
             var _a2, _b, _c, _d;
             if (!active()) return false;
@@ -4251,11 +4255,17 @@ Fingerprint: ${entry.fingerprint}`;
                 await ((_a2 = client.connect) == null ? void 0 : _a2.call(client, entry));
               } catch (error) {
                 operation.unreachable = true;
+                if (active()) {
+                  this.reach = this.lastReach = "offline";
+                  this.lastReachEntry = entry;
+                }
                 if (active()) this.status("PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.");
                 throw error;
               }
             }
             if (!active()) return false;
+            this.reach = this.lastReach = "online";
+            this.lastReachEntry = entry;
             this.status("PC online · Loading games...");
             const response = await client.listApps();
             if (!active()) return false;
@@ -4277,6 +4287,10 @@ Fingerprint: ${entry.fingerprint}`;
           });
           this.refreshing = operation;
           return operation.promise;
+        }
+        // While a new check runs, the last finished answer for this PC still counts.
+        decisionState() {
+          return this.reach === "unknown" && this.lastReachEntry === this.entry ? this.lastReach : this.reach;
         }
         status(text) {
           const node = this.el("libraryStatus");
