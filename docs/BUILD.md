@@ -87,6 +87,30 @@ bash packaging/windows/build-docker-local.sh
 
 See [Windows build details](../packaging/windows/README.md).
 
+## Candidate build and finish
+
+Build into a scratch folder first (`<ws>` is the parent workspace, `<scratch>` is `<ws>/local-data/build/candidate-0.1.0`);
+only `tools/finish_candidate.py` changes the workspace root, and only after its audit passes. Nothing is signed,
+installed, run or published, and the version in `packaging/config.xml` is not changed by a build.
+
+1. Clean tree; run the JS and Python suites (`node --test client/gateway/tests/*.test.mjs test/*.test.cjs`, `test/*.test.py`)
+   with the probe from `python3 tools/build_protocol_probe.py` in `VIBELIGHT_PROTOCOL_PROBE`. After changing a recorded
+   gateway or UI file, refresh its hash in `provenance/gateway/core-import.json` in the same commit; the committed
+   `client/gateway/ui/app.bundle.js` must match `node tools/bundle_ui.mjs`.
+2. Widgets, from the commit being reported (it becomes the build id inside):
+   `VIBELIGHT_ARTIFACT_DIR=<scratch> python3 tools/package_wgt.py` and the same with `--variant ForceGM`.
+3. EXE on x86-64: `VIBELIGHT_ARTIFACT_DIR=<scratch> bash packaging/windows/build-docker-local.sh`.
+   EXE on an arm64 board: `DOCKER=docker VIBELIGHT_ARTIFACT_DIR=<scratch> bash packaging/windows/build-docker-arm64.sh`
+   (`DOCKER` is the Docker command, for example `sudo docker`; it mounts a native `ninja` over the x86-64 one and uses the
+   build folder `windows-local-arm64`; the first run takes about 40 minutes on four cores, later runs only relink).
+4. `python3 tools/finish_candidate.py` audits the EXE (64-bit Windows GUI program) and both widgets (variant, panel Game
+   Mode request, one common build, no private key or personal path, nothing stale against the product and gateway
+   sources), then replaces the root files and `SHA256SUMS` by renaming staged copies. A refusal changes nothing.
+
+Traps: a compile error in the Windows code only shows up in step 3, so fix it in the sources, never in the build folder.
+The `-Wl,--wrap=udp_sendto` hook (`gateway/src/platform/WindowsUdpSendHook.cpp`) must stay in the executable's own
+sources, not in a static library. Rebuild the bundle with the esbuild package of the running machine.
+
 ## Regression coverage
 
 ```sh
