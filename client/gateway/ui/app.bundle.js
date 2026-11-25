@@ -71,6 +71,7 @@
       const { registerSettingsMenus } = __require2("client/gateway/ui/settings-menus.mjs");
       const { createSettingsNotices } = __require2("client/gateway/src/settings-notices.mjs");
       const { panelLimits } = __require2("client/gateway/src/panel-limits.mjs");
+      const { registerTvKeys, remoteControllerHandler } = __require2("client/gateway/src/remote-keys.mjs");
       const { ControlsSettings } = __require2("client/gateway/ui/settings-controls.mjs");
       const { HostsSettings } = __require2("client/gateway/ui/settings-hosts.mjs");
       const { WakePlaySetting } = __require2("client/gateway/ui/settings-wake-play.mjs");
@@ -113,7 +114,7 @@
         Escape: "back",
         Backspace: "back"
       };
-      const tvKeys = { 38: "up", 40: "down", 37: "left", 39: "right", 13: "accept", 10009: "back" };
+      const tvKeys = { 38: "up", 40: "down", 37: "left", 39: "right", 13: "accept", 32: "accept", 10009: "back" };
       function createShell({ document: document2 = globalThis.document, storage = globalThis.localStorage, scope = globalThis } = {}) {
         var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
         let updates = null;
@@ -323,6 +324,12 @@
         let headerFocus = null;
         const modalOpen = () => !!document2.querySelector("dialog[open]") || scope.isDialogOpen || game.startup.activeState;
         const libraryAvailable = () => library.isOpen() && !nav.navigation.isRunning() && !modalOpen() && !game.inGame;
+        const pressAction = () => {
+          if (modalOpen() || quickHelp.isOpen()) return;
+          if (libraryAvailable()) library.toggleFavorite();
+          else if (!nav.navigation.isRunning() && hosts.isOpen()) hosts.press();
+          else input("press");
+        };
         const menuGamepad = new MenuGamepad({
           pads: () => {
             var _a2, _b2, _c2;
@@ -353,12 +360,7 @@
           onPage: (delta) => {
             if (libraryAvailable()) library.page(delta);
           },
-          onPress: () => {
-            if (modalOpen() || quickHelp.isOpen()) return;
-            if (libraryAvailable()) library.toggleFavorite();
-            else if (!nav.navigation.isRunning() && hosts.isOpen()) hosts.press();
-            else input("press");
-          },
+          onPress: () => pressAction(),
           active: () => (game.inGame !== true || game.recoveryUi) && !mappingMenu.testing && document2.visibilityState !== "hidden"
         });
         hosts.onOpen = (entry) => {
@@ -477,7 +479,7 @@
             return;
           }
           if (game.startup.activeState) return;
-          const action = (_a2 = keys[event.key]) != null ? _a2 : tvKeys[event.keyCode];
+          const action = (_a2 = keys[event.key]) != null ? _a2 : event.keyCode === 32 && focusIsEditable(document2) ? void 0 : tvKeys[event.keyCode];
           if (!action) return;
           if ((_c2 = (_b2 = scope.MenuI18n) == null ? void 0 : _b2.handleMenuAction) == null ? void 0 : _c2.call(_b2, action)) {
             (_d2 = event.preventDefault) == null ? void 0 : _d2.call(event);
@@ -525,6 +527,35 @@
           if (action === "back") appActions.open("exit");
         };
         document2.addEventListener("keydown", onKey);
+        registerTvKeys(scope);
+        const REMOTE_ONLY = [447, 448, 449, 427, 428, 403, 405];
+        document2.addEventListener("keydown", (event) => {
+          var _a2;
+          if (!REMOTE_ONLY.includes(event.keyCode) || event.defaultPrevented) return;
+          const idle = { up() {
+          }, down() {
+          }, left() {
+          }, right() {
+          }, accept() {
+          }, back() {
+          } };
+          try {
+            remoteControllerHandler(event, {
+              navigation: { ...idle, press: () => pressAction(), switch: () => input("switch") },
+              audio: (_a2 = scope.tizen) == null ? void 0 : _a2.tvaudiocontrol,
+              stream: { stopStream: () => {
+                var _a3;
+                return (_a3 = game.overlay) == null ? void 0 : _a3.disconnect();
+              }, toggleStats: () => {
+                var _a3;
+                return (_a3 = game.overlay) == null ? void 0 : _a3.toggleStatistics();
+              } },
+              isInGame: () => scope.isInGame === true || game.inGame === true,
+              editable: () => focusIsEditable(document2)
+            });
+          } catch (_) {
+          }
+        });
         for (const id of ["language-en", "language-pt-BR", "language-es"])
           (_g = document2.getElementById(id)) == null ? void 0 : _g.addEventListener("click", () => setTimeout(reapply, 0));
         const preferred = preferredHost();
@@ -1214,6 +1245,137 @@
         return { maxWidth, maxHeight, is4kPanel, is8kPanel };
       }
       __exports.panelLimits = panelLimits;
+    });
+    __defs.set("client/gateway/src/remote-keys.mjs", function(__exports, __require2) {
+      const TV_KEY = Object.freeze({
+        KEY_0: 48,
+        KEY_1: 49,
+        KEY_2: 50,
+        KEY_3: 51,
+        KEY_4: 52,
+        KEY_5: 53,
+        KEY_6: 54,
+        KEY_7: 55,
+        KEY_8: 56,
+        KEY_9: 57,
+        KEY_MINUS: 189,
+        KEY_LEFT: 37,
+        KEY_UP: 38,
+        KEY_RIGHT: 39,
+        KEY_DOWN: 40,
+        KEY_ENTER: 13,
+        KEY_REMOTE_ENTER: 32,
+        KEY_RETURN: 10009,
+        KEY_MENU: 18,
+        KEY_TOOLS: 10135,
+        KEY_INFO: 457,
+        KEY_SOURCE: 10072,
+        KEY_EXIT: 10182,
+        KEY_CAPTION: 10221,
+        KEY_MANUAL: 10146,
+        KEY_3D: 10199,
+        KEY_EXTRA: 10253,
+        KEY_PICTURE_SIZE: 10140,
+        KEY_SOCCER: 10228,
+        KEY_TELETEXT: 10200,
+        KEY_MTS: 10195,
+        KEY_SEARCH: 10225,
+        KEY_GUIDE: 458,
+        KEY_RED: 403,
+        KEY_GREEN: 404,
+        KEY_YELLOW: 405,
+        KEY_BLUE: 406,
+        KEY_PLAY_PAUSE: 10252,
+        KEY_REWIND: 412,
+        KEY_FAST_FORWARD: 417,
+        KEY_PLAY: 415,
+        KEY_PAUSE: 19,
+        KEY_STOP: 413,
+        KEY_RECORD: 416,
+        KEY_TRACK_PREVIOUS: 10232,
+        KEY_TRACK_NEXT: 10233,
+        KEY_VOLUME_UP: 447,
+        KEY_VOLUME_DOWN: 448,
+        KEY_VOLUME_MUTE: 449,
+        KEY_CHANNEL_UP: 427,
+        KEY_CHANNEL_DOWN: 428,
+        KEY_CHANNEL_LIST: 10073,
+        KEY_PREVIOUS_CHANNEL: 10190
+      });
+      const REGISTERED_KEYS = Object.freeze([
+        "ColorF0Red",
+        "ColorF1Green",
+        "ColorF2Yellow",
+        "ColorF3Blue",
+        "Source",
+        "ChannelList",
+        "ChannelDown",
+        "ChannelUp"
+      ]);
+      function registerTvKeys(scope = globalThis) {
+        const device = scope.tizen && scope.tizen.tvinputdevice;
+        if (!device || typeof device.registerKey !== "function") return 0;
+        let registered = 0;
+        for (const name of REGISTERED_KEYS) {
+          try {
+            device.registerKey(name);
+            registered++;
+          } catch (e) {
+          }
+        }
+        return registered;
+      }
+      function remoteControllerHandler(event, { navigation, audio, stream, isInGame = () => false, editable = () => false }) {
+        switch (event.keyCode) {
+          case TV_KEY.KEY_UP:
+            navigation.up();
+            break;
+          case TV_KEY.KEY_DOWN:
+            navigation.down();
+            break;
+          case TV_KEY.KEY_LEFT:
+            navigation.left();
+            break;
+          case TV_KEY.KEY_RIGHT:
+            navigation.right();
+            break;
+          case TV_KEY.KEY_ENTER:
+          case TV_KEY.KEY_REMOTE_ENTER:
+            navigation.accept();
+            if (event.cancelable && !editable()) event.preventDefault();
+            break;
+          case TV_KEY.KEY_RETURN:
+            navigation.back();
+            break;
+          case TV_KEY.KEY_VOLUME_UP:
+            audio.setVolumeUp();
+            break;
+          case TV_KEY.KEY_VOLUME_DOWN:
+            audio.setVolumeDown();
+            break;
+          case TV_KEY.KEY_VOLUME_MUTE:
+            audio.setMute();
+            break;
+          case TV_KEY.KEY_CHANNEL_UP:
+            navigation.press();
+            break;
+          case TV_KEY.KEY_CHANNEL_DOWN:
+            navigation.switch();
+            break;
+          case TV_KEY.KEY_RED:
+            if (isInGame() === true) stream.stopStream();
+            break;
+          case TV_KEY.KEY_YELLOW:
+            if (isInGame() === true) stream.toggleStats();
+            break;
+          default:
+            break;
+        }
+      }
+      __exports.TV_KEY = TV_KEY;
+      __exports.REGISTERED_KEYS = REGISTERED_KEYS;
+      __exports.registerTvKeys = registerTvKeys;
+      __exports.remoteControllerHandler = remoteControllerHandler;
     });
     __defs.set("client/gateway/ui/settings-controls.mjs", function(__exports, __require2) {
       class ControlsSettings {

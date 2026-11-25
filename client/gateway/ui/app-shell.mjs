@@ -9,6 +9,7 @@ import {SoundSettings} from './settings-sound.mjs';
 import {registerSettingsMenus} from './settings-menus.mjs';
 import {createSettingsNotices} from '../src/settings-notices.mjs';
 import {panelLimits} from '../src/panel-limits.mjs';
+import {registerTvKeys,remoteControllerHandler} from '../src/remote-keys.mjs';
 import {ControlsSettings} from './settings-controls.mjs';
 import {HostsSettings} from './settings-hosts.mjs';
 import {WakePlaySetting} from './settings-wake-play.mjs';
@@ -45,7 +46,8 @@ import {ReleaseNotice} from './release-notice.mjs';
 
 const keys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'accept',
   Escape:'back',Backspace:'back'};
-const tvKeys={38:'up',40:'down',37:'left',39:'right',13:'accept',10009:'back'};
+// 32 is the remote's Enter (KEY_REMOTE_ENTER); it is Space in a text field, where it must type.
+const tvKeys={38:'up',40:'down',37:'left',39:'right',13:'accept',32:'accept',10009:'back'};
 
 export function createShell({document=globalThis.document,storage=globalThis.localStorage,scope=globalThis}={}){
   let updates=null;
@@ -142,6 +144,8 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   let headerFocus=null;
   const modalOpen=()=>!!document.querySelector('dialog[open]')||scope.isDialogOpen||game.startup.activeState;
   const libraryAvailable=()=>library.isOpen()&&!nav.navigation.isRunning()&&!modalOpen()&&!game.inGame;
+  const pressAction=()=>{if(modalOpen()||quickHelp.isOpen())return;
+    if(libraryAvailable())library.toggleFavorite();else if(!nav.navigation.isRunning()&&hosts.isOpen())hosts.press();else input('press');};
   const menuGamepad=new MenuGamepad({pads:()=>scope.navigator?.getGamepads?.()??[],clock:scope,
     context:()=>quickHelp.isOpen()?'quick-help':game.startup.activeState?'startup':document.querySelector('dialog[open]')?.id??
       (nav.navigation.isRunning()?nav.navigation.current():headerFocus?'header':library.isOpen()?'library:'+library.zone:hosts.menu()?.id??'hosts'),
@@ -152,8 +156,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     onDirection:(direction,index,repeat)=>dispatchMenuKey(document,scope,direction,repeat),
     onFilter:delta=>{if(libraryAvailable())library.filterStep(delta);},
     onPage:delta=>{if(libraryAvailable())library.page(delta);},
-    onPress:()=>{if(modalOpen()||quickHelp.isOpen())return;
-      if(libraryAvailable())library.toggleFavorite();else if(!nav.navigation.isRunning()&&hosts.isOpen())hosts.press();else input('press');},
+    onPress:()=>pressAction(),
     active:()=>(game.inGame!==true||game.recoveryUi)&&!mappingMenu.testing&&document.visibilityState!=='hidden'});
   hosts.onOpen=entry=>{if(entry){hosts.openState=false;hosts.cancelDiscovery();library.open(entry);syncHeader();}};
   hosts.onDelete=entry=>maintenance.openHostDelete(entry);
@@ -210,7 +213,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     if(event.defaultPrevented||quickHelp.isOpen()||scope.isInGame)return;
     if(document.querySelector('dialog[open]')){dialogKey(event,document,scope);return;}
     if(game.startup.activeState)return;
-    const action=keys[event.key]??tvKeys[event.keyCode];if(!action)return;
+    const action=keys[event.key]??(event.keyCode===32&&focusIsEditable(document)?undefined:tvKeys[event.keyCode]);if(!action)return;
     if(scope.MenuI18n?.handleMenuAction?.(action)) {event.preventDefault?.();return;}
     if(action!=='accept'||!focusIsEditable(document))event.preventDefault?.();
     if(navigation.isRunning()){paintHeader(null);input(action);return;}
@@ -228,6 +231,20 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     if(action==='back')appActions.open('exit');
   };
   document.addEventListener('keydown',onKey);
+  // The remote's other keys, as the release's remote controller does: volume, Channel Up/Down (the PC menu action and
+  // the switch action), and in a game Red ends the connection and Yellow toggles the statistics. The TV delivers the
+  // coloured and channel keys only to an app that registers them.
+  registerTvKeys(scope);
+  const REMOTE_ONLY=[447,448,449,427,428,403,405];
+  document.addEventListener('keydown',event=>{
+    if(!REMOTE_ONLY.includes(event.keyCode)||event.defaultPrevented)return;
+    const idle={up(){},down(){},left(){},right(){},accept(){},back(){}};
+    try{
+      remoteControllerHandler(event,{navigation:{...idle,press:()=>pressAction(),switch:()=>input('switch')},
+        audio:scope.tizen?.tvaudiocontrol,stream:{stopStream:()=>game.overlay?.disconnect(),toggleStats:()=>game.overlay?.toggleStatistics()},
+        isInGame:()=>scope.isInGame===true||game.inGame===true,editable:()=>focusIsEditable(document)});
+    }catch(_){/* A TV without that control ignores the key. */}
+  });
   // Dynamic labels from the canonical menus must follow the chosen language.
   for(const id of ['language-en','language-pt-BR','language-es'])
     document.getElementById(id)?.addEventListener('click',()=>setTimeout(reapply,0));

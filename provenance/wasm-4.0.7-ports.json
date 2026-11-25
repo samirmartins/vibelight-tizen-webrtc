@@ -150,6 +150,13 @@
       "source_sha256": "199f9d60eb5fbfe3465bc1847580f47ade9cb5c1d254684a27fc5777fa2792d5",
       "destination": "client/gateway/ui/system-info.mjs",
       "adaptation": "loadSystemInfo layout (app, variant, build, Tizen version and three model names); the package supplies app, variant and build instead of the Tizen app info and metadata"
+    },
+    {
+      "item": "remote.keys",
+      "source": "wasm/platform/remote_controller.js",
+      "source_sha256": "7df2c68e1a3d2f2962e9355b81f54d99a958e7406c744ea3ba41e56b13c63a1a",
+      "destination": "client/gateway/src/remote-keys.mjs",
+      "adaptation": "key table of res/platform.js, the keys initSamsungKeys registers and the remote controller handler as an ES module with injected collaborators; checked key by key against the release by client/gateway/tests/remote-keys.test.mjs"
     }
   ]
 }

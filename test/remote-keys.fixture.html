@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TV remote keys</title></head>
+<body style="margin:0"><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+// WASM 4.0.7's remote controller: volume keys, Channel Up/Down, and in a game Red ends the connection and Yellow toggles
+// the statistics. The real shell receives key events with the Samsung key codes.
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function assert(ok,message){if(!ok)throw Error(message);}
+(async()=>{const result={status:'FAIL',checks};try{
+  const frame=document.getElementById('ui');
+  await new Promise(resolve=>{frame.onload=resolve;});
+  const w=frame.contentWindow,d=frame.contentDocument;
+  for(let i=0;i<60&&!w.__vibelightShell;i++)await wait(50);
+  const shell=w.__vibelightShell;assert(shell,'actual product bundle did not boot');
+  const errors=[];w.addEventListener('error',event=>{if(event.message)errors.push(event.message);});
+  const calls=[];
+  const key=(keyCode,target=d)=>{
+    const event=new w.KeyboardEvent('keydown',{bubbles:true,cancelable:true});
+    Object.defineProperty(event,'keyCode',{value:keyCode});
+    (target.dispatchEvent?target:d).dispatchEvent(event);return event;
+  };
+  w.tizen={tvaudiocontrol:{setVolumeUp(){calls.push('up');},setVolumeDown(){calls.push('down');},setMute(){calls.push('mute');}}};
+
+  key(447);key(448);key(449);
+  assert(calls.join()==='up,down,mute','volume keys drive the TV audio control: '+calls);
+  checks.push('volume keys');
+
+  // Channel Up is the PC menu action on the PCs screen; Channel Down is the switch action while the menus run.
+  calls.length=0;
+  assert(shell.hosts.isOpen(),'the PCs screen is open');
+  shell.hosts.press=()=>calls.push('hosts.press');
+  key(427);assert(calls.join()==='hosts.press','Channel Up presses on the PCs screen: '+calls);
+  shell.open();await wait(80);
+  assert(shell.navigation.isRunning(),'Settings run');
+  const originalSwitch=shell.navigation.switch;shell.navigation.switch=()=>calls.push('switch');
+  calls.length=0;key(428);assert(calls.join()==='switch','Channel Down is the switch action: '+calls);
+  shell.navigation.switch=originalSwitch;
+  checks.push('channel keys');
+
+  // Remote Enter (32) accepts like Enter, except in a text field where it must type.
+  const first=d.querySelector('.settings-category[data-category="audioSettings"]');
+  first.focus();
+  let accepted=0;shell.navigation.accept=()=>{accepted++;};
+  key(32);assert(accepted===1,'the remote Enter accepts');
+  const field=d.createElement('input');field.type='text';d.body.appendChild(field);field.focus();
+  key(32,field);assert(accepted===1,'Space in a text field is left to the field');
+  field.remove();
+  shell.close();await wait(80);
+
+  // In a game: Red disconnects and Yellow toggles the statistics, and neither does anything outside a game.
+  calls.length=0;shell.game.overlay={disconnect(){calls.push('disconnect');},toggleStatistics(){calls.push('stats');}};
+  key(403);key(405);assert(calls.length===0,'Red and Yellow do nothing outside a game');
+  shell.game.inGame=true;w.isInGame=true;
+  key(403);key(405);assert(calls.join()==='disconnect,stats','Red disconnects and Yellow toggles the statistics: '+calls);
+  checks.push('Enter and the in-game keys');
+
+  assert(errors.length===0,'browser errors: '+errors.join(' | '));
+  result.status='PASS';result.code='REMOTE_KEYS_OK';
+}catch(error){result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);}
+fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});})();
+</script></body></html>

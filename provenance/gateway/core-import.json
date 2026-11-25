@@ -2097,7 +2097,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "a7f229fc687a6363a0a621928b096070300ef7c373b1bc5804d71a1aba76a7a3"
+      "sha256": "9c8e9130d5b8a2693f240e56900c499ad03b8aaeeca5bf0576f809acc4b81f81"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",

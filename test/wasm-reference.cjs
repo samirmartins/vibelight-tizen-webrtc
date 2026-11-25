@@ -18,6 +18,8 @@ function create({repository:repo,commit}){
     return ready;
   }
   function read(relative){return git('show',`${commit}:wasm/${relative}`).toString('utf8');}
+  // A file outside wasm/ (for example res/platform.js), by its path from the repository root.
+  function readRoot(path){return git('show',`${commit}:${path}`).toString('utf8');}
   function load(relative,globals={},expose=[]){
     if(!available())return null;
     const context=vm.createContext({console,Date,JSON,Math,Object,Array,String,Number,Set,Uint32Array,...globals});
@@ -32,7 +34,7 @@ function create({repository:repo,commit}){
     vm.runInContext(expose.map(name=>`this.__export_${name}=typeof ${name}!=='undefined'?${name}:undefined;`).join(''),context);
     return Object.fromEntries(expose.map(name=>[name,context['__export_'+name]]));
   }
-  return {commit,available,read,load,loadAll};
+  return {commit,available,read,readRoot,load,loadAll};
 }
 
 // base: the 4.0.4 files the WebRTC UI was imported from. current: the 4.0.7 release being matched.
