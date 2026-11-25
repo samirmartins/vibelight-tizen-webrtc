@@ -2034,7 +2034,7 @@
     },
     {
       "destination": "client/gateway/ui/library-screen.mjs",
-      "sha256": "02716f2d1555abb1bf74d5d04c48d49e25da3e080a13841f6f75270b96c63678",
+      "sha256": "b5864f8b2defe718e10aa1cfbb6e0b35f8eb437f93de1ccd63125d9af7d63f9c",
       "note": "Canonical library UI consuming GatewayClient protocol envelopes through response.apps; retain validated store, cache, favorites, focus and Play/Resume behavior."
     },
     {
@@ -2092,7 +2092,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "2648b33f7ce901d01a0f70e512211d274ead7744f8b864d5628a2670e3c20b51"
+      "sha256": "8e8fda874458a4b5c2e7cc6ea2b9d0aba1c63c94302a4026b8cfc308bf826b15"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",

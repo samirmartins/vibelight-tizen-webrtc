@@ -31,7 +31,7 @@ function check(name,value){checks.push({name,value});}
         const emit=message=>queueMicrotask(()=>network.onEvent({type:'message',text:JSON.stringify({version:1,...message})}));
         if(type==='connect'){env.connects++;if(!env.online)throw new Error('PC is off');emit({type:'authentication-required'});return {};}
         const message=JSON.parse(payload.text);
-        if(message.type==='authenticate'){for(const type of ['gateway-status','capabilities','session-status'])emit({type});}
+        if(message.type==='authenticate'){for(const type of ['gateway-status','capabilities','session-status'])emit(type==='gateway-status'&&env.hostMac?{type,hostMac:env.hostMac}:{type});}
         else if(message.type==='get-apps')emit({type:'apps',sourceId:'synthetic-host',apps:env.apps});
         else if(message.type==='get-app-artwork')emit({type:'app-artwork',appId:message.appId,available:false});
         return {};
@@ -153,6 +153,37 @@ function check(name,value){checks.push({name,value});}
     assert(timers.size===0,'leaving the library cancels the pending retry');
     check('recheck-after-stream',true);
 
+
+    // ---- The MAC the PC reported is remembered for wake and play, like WASM 4.0.7 (host.macAddress) ----
+    const REPORTED='02:11:22:33:44:55',SAVED='12:34:56:78:9a:bc';
+    shell.wakeStore.forget(FP);w.localStorage.setItem(KEY,'wake');wakes.length=0;launched.length=0;wakeResult='ok';
+    env.hostMac=REPORTED;env.online=true;lib.afterStream=false;lib.open(shell.trust.read()[0]);await wait(150);
+    assert(lib.reach==='online','online visit');
+    assert(shell.wakeStore.mac(FP)===null,'no MAC was saved by the user');
+    assert(shell.wakeStore.reportedMac(FP)===REPORTED,'the MAC the PC reported is remembered, got '+shell.wakeStore.reportedMac(FP));
+    env.online=false;lib.client.close();await lib.refresh();await wait(30);
+    probeResult=false;lib.focusCard('2');await wait(30);byId('libraryPlay').click();await wait(80);
+    assert(dialog.open&&wakes.join()===REPORTED,'wake and play works without a saved MAC, sending to the reported one, got '+wakes.join());
+    byId('wakePlayCancel').click();await wait(60);await advance(1000);
+    // A MAC the user saved wins over the reported one.
+    shell.wakeStore.save(FP,SAVED);wakes.length=0;
+    byId('libraryPlay').click();await wait(80);
+    assert(wakes.join()===SAVED,'the saved MAC wins, got '+wakes.join());
+    byId('wakePlayCancel').click();await wait(60);await advance(1000);
+    // The manual Wake PC dialog also offers the reported MAC while the PC is off.
+    shell.wakeStore.forget(FP);shell.wakeStore.rememberReported(FP,REPORTED);
+    shell.wake.open(shell.trust.read()[0]);await wait(30);
+    assert(byId('wakeMac').value===REPORTED,'Wake PC is prefilled with the reported MAC, got '+byId('wakeMac').value);
+    shell.wake.close();await wait(30);
+    // An invalid, broadcast or multicast MAC is never kept.
+    for(const bad of ['ff:ff:ff:ff:ff:ff','01:00:5e:00:00:01','00:00:00:00:00:00','zz'])assert(shell.wakeStore.rememberReported(FP,bad)===false&&shell.wakeStore.reportedMac(FP)===REPORTED,'rejects '+bad);
+    // Deleting the PC forgets both MACs.
+    shell.wakeStore.save(FP,SAVED);
+    shell.maintenance.openHostDelete(shell.trust.read()[0]);await wait(40);byId('continueDeleteHost').click();await wait(60);
+    assert(shell.wakeStore.mac(FP)===null&&shell.wakeStore.reportedMac(FP)===null,'a deleted PC leaves no MAC behind');
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:FP,deviceId:'b'.repeat(32),token:'c'.repeat(64)});shell.hosts.render();
+    env.hostMac=null;w.localStorage.setItem(KEY,'ask');
+    check('reported-mac',true);
     // ---- The new dialogs follow the language: no English left in PT-BR and ES ----
     const rows=new Map(w.MenuTranslations.map(row=>[row[0],row]));
     for(const [locale,column] of [['pt-BR',1],['es',2]]){

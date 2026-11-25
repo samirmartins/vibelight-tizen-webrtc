@@ -156,8 +156,8 @@
           transport: typeof scope.vibelightWake === "function" ? { wake: scope.vibelightWake } : null,
           currentEntry: () => library.isOpen() ? library.entry : null,
           detected: (entry) => {
-            var _a2, _b2, _c2, _d2;
-            return (entry == null ? void 0 : entry.fingerprint) === ((_a2 = library.entry) == null ? void 0 : _a2.fingerprint) ? (_d2 = (_c2 = (_b2 = library.client) == null ? void 0 : _b2.gatewayStatus) == null ? void 0 : _c2.hostMac) != null ? _d2 : null : null;
+            var _a2, _b2, _c2, _d2, _e2;
+            return (_e2 = (entry == null ? void 0 : entry.fingerprint) === ((_a2 = library.entry) == null ? void 0 : _a2.fingerprint) ? (_d2 = (_c2 = (_b2 = library.client) == null ? void 0 : _b2.gatewayStatus) == null ? void 0 : _c2.hostMac) != null ? _d2 : null : null) != null ? _e2 : entry ? wakeStore.reportedMac(entry.fingerprint) : null;
           },
           inGame: () => (game == null ? void 0 : game.inGame) === true
         }).mount();
@@ -213,6 +213,11 @@
           trust,
           preferences,
           profiles: streamProfiles,
+          onOnline: (entry, client) => {
+            var _a2;
+            const mac = (_a2 = client == null ? void 0 : client.gatewayStatus) == null ? void 0 : _a2.hostMac;
+            if (mac) wakeStore.rememberReported(entry.fingerprint, mac);
+          },
           onProfile: (entry, app) => profileMenu.open({
             scope: "game",
             uid: entry.fingerprint,
@@ -249,7 +254,7 @@
           scope,
           storage,
           library,
-          mac: (entry) => wakeStore.mac(entry.fingerprint),
+          mac: (entry) => wakeStore.wakeMac(entry.fingerprint),
           transport: () => wake.transport
         });
         quit = new QuitRunningApp({
@@ -402,6 +407,7 @@
             warnings.sync();
           },
           onHostsCleared: () => {
+            wakeStore.clear();
             library.back();
             hosts.render();
           }
@@ -551,7 +557,10 @@
           }
         });
         menuGamepad.start();
-        maintenance.onHostDeleted = () => hosts.render();
+        maintenance.onHostDeleted = (removed) => {
+          if (removed == null ? void 0 : removed.fingerprint) wakeStore.forget(removed.fingerprint);
+          hosts.render();
+        };
         return {
           preferences,
           panes,
@@ -2282,19 +2291,23 @@
       const { validWakeMac } = __require2("client/gateway/src/wake-service.mjs");
       const { isHex } = __require2("client/gateway/src/trust-store.mjs");
       const key = "vibelight.webrtc.wake.v1";
+      const reportedKey = "vibelight.webrtc.wake-reported.v1";
+      function readEntries(storage, name) {
+        try {
+          const raw = storage == null ? void 0 : storage.getItem(name);
+          if ((raw == null ? void 0 : raw.length) > 8192) throw new Error("Oversized wake store");
+          const parsed = JSON.parse(raw);
+          if ((parsed == null ? void 0 : parsed.version) === 1 && Array.isArray(parsed.entries))
+            return parsed.entries.filter((entry) => isHex(entry == null ? void 0 : entry.fingerprint, 64) && validWakeMac(entry == null ? void 0 : entry.mac)).slice(0, 16);
+        } catch (_) {
+        }
+        return [];
+      }
       class WakeStore {
         constructor(storage) {
           this.storage = storage;
-          this.entries = [];
-          try {
-            const raw = storage == null ? void 0 : storage.getItem(key);
-            if ((raw == null ? void 0 : raw.length) > 8192) throw new Error("Oversized wake store");
-            const parsed = JSON.parse(raw);
-            if ((parsed == null ? void 0 : parsed.version) === 1 && Array.isArray(parsed.entries))
-              this.entries = parsed.entries.filter((entry) => isHex(entry == null ? void 0 : entry.fingerprint, 64) && validWakeMac(entry == null ? void 0 : entry.mac)).slice(0, 16);
-          } catch (_) {
-            this.entries = [];
-          }
+          this.entries = readEntries(storage, key);
+          this.reported = readEntries(storage, reportedKey);
         }
         read() {
           return this.entries.map((entry) => ({ ...entry }));
@@ -2309,17 +2322,56 @@
           this.persist();
           return mac;
         }
+        reportedMac(fingerprint) {
+          var _a, _b;
+          return (_b = (_a = this.reported.find((entry) => entry.fingerprint === fingerprint)) == null ? void 0 : _a.mac) != null ? _b : null;
+        }
+        rememberReported(fingerprint, mac) {
+          const value = String(mac != null ? mac : "").toLowerCase();
+          if (!isHex(fingerprint, 64) || !validWakeMac(value)) return false;
+          if (this.reportedMac(fingerprint) === value) return true;
+          this.reported = [{ fingerprint, mac: value }, ...this.reported.filter((entry) => entry.fingerprint !== fingerprint)].slice(0, 16);
+          this.persistReported();
+          return true;
+        }
+        // The MAC used to wake this PC: the one the user saved, otherwise the one it reported.
+        wakeMac(fingerprint) {
+          var _a;
+          return (_a = this.mac(fingerprint)) != null ? _a : this.reportedMac(fingerprint);
+        }
         forget(fingerprint) {
           if (!isHex(fingerprint, 64)) return false;
           const next = this.entries.filter((entry) => entry.fingerprint !== fingerprint);
-          if (next.length === this.entries.length) return false;
-          this.entries = next;
+          const reported = this.reported.filter((entry) => entry.fingerprint !== fingerprint);
+          if (next.length === this.entries.length && reported.length === this.reported.length) return false;
+          if (next.length !== this.entries.length) {
+            this.entries = next;
+            this.persist();
+          }
+          if (reported.length !== this.reported.length) {
+            this.reported = reported;
+            this.persistReported();
+          }
+          return true;
+        }
+        clear() {
+          this.entries = [];
+          this.reported = [];
           this.persist();
+          this.persistReported();
           return true;
         }
         persist() {
           try {
             this.storage.setItem(key, JSON.stringify({ version: 1, entries: this.entries }));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+        persistReported() {
+          try {
+            this.storage.setItem(reportedKey, JSON.stringify({ version: 1, entries: this.reported }));
             return true;
           } catch (_) {
             return false;
@@ -5084,8 +5136,9 @@ Fingerprint: ${entry.fingerprint}`;
         }, onBack = () => {
         }, onExit = () => {
         }, onLeave = () => {
-        }, cache = null, profiles = null, onProfile = null } = {}) {
-          Object.assign(this, { document: document2, storage, trust, clientFactory, onStatus, onLaunch, preferences, onRender, onBack, onExit, onLeave, profiles, onProfile, cache: cache != null ? cache : new CoverCache() });
+        }, cache = null, profiles = null, onProfile = null, onOnline = () => {
+        } } = {}) {
+          Object.assign(this, { document: document2, storage, trust, clientFactory, onStatus, onLaunch, preferences, onRender, onBack, onExit, onLeave, profiles, onProfile, onOnline, cache: cache != null ? cache : new CoverCache() });
           this.openState = false;
           this.focusId = null;
           this.zone = "cards";
@@ -5230,6 +5283,10 @@ Fingerprint: ${entry.fingerprint}`;
             this.reach = this.lastReach = "online";
             this.lastReachEntry = entry;
             this.afterStream = false;
+            try {
+              this.onOnline(entry, client);
+            } catch (_) {
+            }
             this.status("PC online · Loading games...");
             const response = await client.listApps();
             if (!active()) return false;

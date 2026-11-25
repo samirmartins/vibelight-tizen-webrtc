@@ -75,7 +75,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const wake=new WakeDialog({document,store:wakeStore,
     transport:typeof scope.vibelightWake==='function'?{wake:scope.vibelightWake}:null,
     currentEntry:()=>library.isOpen()?library.entry:null,
-    detected:entry=>entry?.fingerprint===library.entry?.fingerprint?library.client?.gatewayStatus?.hostMac??null:null,
+    detected:entry=>(entry?.fingerprint===library.entry?.fingerprint?library.client?.gatewayStatus?.hostMac??null:null)??(entry?wakeStore.reportedMac(entry.fingerprint):null),
     inGame:()=>game?.inGame===true}).mount();
   const game=new GameScreen({document,storage,preferences,scope,warnings,profiles:streamProfiles,hostUid:()=>library.entry?.fingerprint??null,
     gateway:null,onStart:()=>{updates?.cancel();library.pauseCovers();},
@@ -89,6 +89,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const profileMenu=new StreamProfileMenu({document,scope,profiles:streamProfiles,toast,
     onChange:()=>library.updateSelection()});
   const library=new LibraryScreen({document,storage,trust,preferences,profiles:streamProfiles,
+    onOnline:(entry,client)=>{const mac=client?.gatewayStatus?.hostMac;if(mac)wakeStore.rememberReported(entry.fingerprint,mac);},
     onProfile:(entry,app)=>profileMenu.open({scope:'game',uid:entry.fingerprint,appId:app.id,title:app.title,
       settings:globalValues(preferences.load()),limits:{},opener:'libraryProfile'}),
     clientFactory:entry=>new GatewayClient(new NativeWebSocketNetwork(),scope),
@@ -98,7 +99,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
       if(current)quit.openSwitch(app,current,()=>game.play(app,{switching:true}));
       else game.play(app);})}).mount();
   const wakePlayFlow=new WakePlayFlow({document,scope,storage,library,
-    mac:entry=>wakeStore.mac(entry.fingerprint),transport:()=>wake.transport});
+    mac:entry=>wakeStore.wakeMac(entry.fingerprint),transport:()=>wake.transport});
   quit=new QuitRunningApp({document,scope,
     gateway:()=>library.client,record:()=>library.record,
     onRefresh:()=>library.refresh(),clock:scope}).mount();
@@ -167,7 +168,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   });
   maintenance=new MaintenanceSettings({document,preferences,trust,scope,profiles:streamProfiles,toast,
     onRestored:()=>{reapplyAll();wakePlay.reset();warnings.sync();},
-    onHostsCleared:()=>{library.back();hosts.render();}
+    onHostsCleared:()=>{wakeStore.clear();library.back();hosts.render();}
   }).mount();
   const nav=install({scope,onOpen:()=>{
     paintHeader(null);
@@ -243,7 +244,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     }
   });
   menuGamepad.start();
-  maintenance.onHostDeleted=()=>hosts.render();
+  maintenance.onHostDeleted=removed=>{if(removed?.fingerprint)wakeStore.forget(removed.fingerprint);hosts.render();};
   return {preferences,panes,streamProfiles,profileMenu,wakePlay,wakePlayFlow,mappingMenu,maintenance,trust,wakeStore,wake,guide,appActions,sounds,systemInfo,diagnosticsHistory,warnings,quit,hosts,library,game,navigation,input,reapply,syncHeader,quickHelp,menuGamepad,updates,releaseNotice,
     open:()=>{updates.cancel();return nav.openSettings();},close:nav.closeSettings,onKey};
 }

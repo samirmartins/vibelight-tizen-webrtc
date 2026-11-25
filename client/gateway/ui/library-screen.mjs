@@ -4,8 +4,8 @@ import {LibraryStore} from '../src/library-store.mjs';
 import {CoverCache,artworkBlob} from '../src/cover-cache.mjs';
 
 export class LibraryScreen {
-  constructor({document=globalThis.document,storage=globalThis.localStorage,trust,clientFactory,onStatus=()=>{},onLaunch=null,preferences=null,onRender=()=>{},onBack=()=>{},onExit=()=>{},onLeave=()=>{},cache=null,profiles=null,onProfile=null}={}){
-    Object.assign(this,{document,storage,trust,clientFactory,onStatus,onLaunch,preferences,onRender,onBack,onExit,onLeave,profiles,onProfile,cache:cache??new CoverCache()});
+  constructor({document=globalThis.document,storage=globalThis.localStorage,trust,clientFactory,onStatus=()=>{},onLaunch=null,preferences=null,onRender=()=>{},onBack=()=>{},onExit=()=>{},onLeave=()=>{},cache=null,profiles=null,onProfile=null,onOnline=()=>{}}={}){
+    Object.assign(this,{document,storage,trust,clientFactory,onStatus,onLaunch,preferences,onRender,onBack,onExit,onLeave,profiles,onProfile,onOnline,cache:cache??new CoverCache()});
     this.openState=false;this.focusId=null;this.zone='cards';this.actionIndex=0;
     this.actionIds=['libraryPCsBtn','languageBtn','settingsBtn','quitRunningAppBtn',
       'libraryWake','libraryPlay','libraryFavorite','libraryProfile','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'];
@@ -105,6 +105,7 @@ export class LibraryScreen {
       }
       if(!active())return false;
       this.reach=this.lastReach='online';this.lastReachEntry=entry;this.afterStream=false;
+      try{this.onOnline(entry,client);}catch(_){/* Remembering the reported MAC is best effort. */}
       this.status('PC online · Loading games...');
       const response=await client.listApps();
       if(!active())return false;
