@@ -29,6 +29,7 @@
 #include "moonlight/control/SunshineHttpClient.h"
 #include "moonlight/input/MoonlightInputBridge.h"
 #include "platform/StreamingProcessPolicy.h"
+#include "platform/WindowsNetworkPriority.h"
 #include "platform/WindowsProcessPolicy.h"
 #include "session/StreamSettings.h"
 #include "webrtc/SamsungSdp.h"
@@ -386,10 +387,13 @@ public:
             log("Moonlight source selected");
         }
         log(lanWebSocket_?"Authenticated LAN WebSocket signaling server started":"Authenticated TLS signaling server started");
+        gateway::platform::setWindowsNetworkPriorityLogger([this](const std::string& message) { log(message); });
     }
 
     ~SignalingServer()
     {
+        gateway::platform::windowsNetworkPriority().setDestination(std::nullopt);
+        gateway::platform::setWindowsNetworkPriorityLogger({});
         discovery_.stop();
         pairingCancel_.store(true);
         if (tvApproval_) tvApproval_->shutdown();
@@ -435,6 +439,42 @@ private:
         if (!diagnostics_) return;
         const std::lock_guard lock(logMutex_);
         logger_(message);
+    }
+
+    // Windows ignores the DSCP a socket asks for, so once the connection has chosen its media peer that peer is
+    // reported to the network priority policy, which puts the media socket into an audio/video flow (one line in
+    // the diagnostics log tells whether the system accepted it). The peer is forgotten when the connection ends.
+    void markMediaPeer(const std::shared_ptr<Session>& session, rtc::PeerConnection::State state)
+    {
+        auto& priority = gateway::platform::windowsNetworkPriority();
+        try {
+            if (state == rtc::PeerConnection::State::Connected) {
+                std::shared_ptr<rtc::PeerConnection> peerConnection;
+                {
+                    const std::lock_guard lock(session->streamMutex);
+                    peerConnection = session->peerConnection;
+                }
+                rtc::Candidate local;
+                rtc::Candidate remote;
+                if (peerConnection && peerConnection->getSelectedCandidatePair(&local, &remote)) {
+                    const auto address = remote.address();
+                    const auto port = remote.port();
+                    if (address && port) {
+                        if (const auto destination = gateway::platform::parseFlowDestination(*address, *port)) {
+                            priority.setDestination(*destination);
+                            return;
+                        }
+                    }
+                }
+                log("Network priority: the selected media peer is not an address literal; not marked");
+            } else if (state == rtc::PeerConnection::State::Disconnected
+                       || state == rtc::PeerConnection::State::Failed
+                       || state == rtc::PeerConnection::State::Closed) {
+                priority.setDestination(std::nullopt);
+            }
+        } catch (const std::exception& error) {
+            log(std::string("Network priority: not applied: ") + error.what());
+        }
     }
 
     void acceptClient(std::shared_ptr<rtc::WebSocket> socket)
@@ -567,6 +607,7 @@ private:
                             currentSession->stopRequested = true;
                         }
                     }
+                    markMediaPeer(currentSession, state);
                     currentSession->streamCondition.notify_all();
                 }
             });

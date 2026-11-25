@@ -1505,7 +1505,7 @@
     {
       "destination": "gateway/src/main.cpp",
       "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared factory and apply the negotiated playout-delay; keep the process out of Windows background throttling during a Moonlight session; no diagnostic-only profile logging.",
-      "sha256": "0d6c3fbc781ad01252c98e49aad28a4f3a24034e1c1da7e3d81e9ac2b30d7c73"
+      "sha256": "14b6aaf208ac39accdd4e2e823c0aa2e120ff842dbd3d2d557c19e0c4270e56c"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -2265,7 +2265,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "01bc51d7dd26a04cfb489e34d9f4063fceb3592b2ebf12ee7af00a3f27b923cc",
+      "sha256": "3c1376b1eeb94b0516d0648a70a94f25235c46f9b8e08660bd1877789c341fe4",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references Register opt-in native tests using the actual pinned RTC transports."
     },
     {

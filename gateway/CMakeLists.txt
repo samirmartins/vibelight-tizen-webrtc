@@ -15,7 +15,8 @@ add_library(vg_core src/gateway/ClientAuthorization.cpp
     src/gateway/ApplicationArtworkCache.cpp src/gateway/GatewayLifecycle.cpp
     src/gateway/GatewayProtocol.cpp src/gateway/ServiceIpcProtocol.cpp
     src/gateway/ManagementIpcProtocol.cpp src/session/StreamSettings.cpp
-    src/webrtc/SamsungSdp.cpp src/media/Av1Payload.cpp src/platform/StreamingProcessPolicy.cpp)
+    src/webrtc/SamsungSdp.cpp src/media/Av1Payload.cpp src/platform/StreamingProcessPolicy.cpp
+    src/platform/NetworkPriority.cpp)
 target_include_directories(vg_core PUBLIC src)
 target_link_libraries(vg_core PUBLIC vg_json OpenSSL::Crypto Threads::Threads)
 if(WIN32)
@@ -38,7 +39,7 @@ target_link_libraries(vg_input PUBLIC vg_core moonlight-common-c)
 if(BUILD_TESTING)
     foreach(name IN ITEMS MediaFormats CorePolicies SessionRecovery HostIdentity TvPairing
             DiagnosticsOff GatewayLifecycle GatewayProtocol MoonlightMediaBridge MoonlightInputBridgeV2
-            ConfigurationRejection ConfigurationParity ControllerTuning Av1SequenceHeader GatewayServices VideoBufferOwnership ForwardingBackpressure HdrColorValidation StreamingProcessPolicy)
+            ConfigurationRejection ConfigurationParity ControllerTuning Av1SequenceHeader GatewayServices VideoBufferOwnership ForwardingBackpressure HdrColorValidation StreamingProcessPolicy NetworkPriority)
         add_executable(${name}Test tests/${name}Test.cpp)
         target_link_libraries(${name}Test PRIVATE vg_core vg_media vg_input)
         add_test(NAME ${name} COMMAND ${name}Test)
@@ -104,7 +105,8 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
     add_library(vg_host_control src/moonlight/HdrMetadata.cpp src/moonlight/control/SunshineLaunchQuery.cpp src/moonlight/control/MoonlightStreamConfiguration.cpp
         src/moonlight/control/MoonlightIdentity.cpp src/moonlight/control/MoonlightPairing.cpp
         src/moonlight/control/MoonlightSession.cpp src/moonlight/control/SunshineHttpClient.cpp
-        src/platform/WindowsDisplayState.cpp src/platform/WindowsProcessPolicy.cpp)
+        src/platform/WindowsDisplayState.cpp src/platform/WindowsProcessPolicy.cpp
+        src/platform/WindowsNetworkPriority.cpp src/platform/WindowsUdpSendHook.cpp)
     target_link_libraries(vg_host_control PUBLIC vg_media vg_input CURL::libcurl
         pugixml::pugixml OpenSSL::SSL advapi32 shell32 ole32 user32 ws2_32 winmm)
     add_library(vg_windows_startup src/gateway/WindowsStartupSettings.cpp)
@@ -121,7 +123,9 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
     target_include_directories(vibelight_gateway PRIVATE resources)
     target_link_libraries(vibelight_gateway PRIVATE vg_host_control vg_webrtc vg_windows_startup vg_windows_discovery wtsapi32 gdi32 iphlpapi)
     if(MINGW)
-        target_link_options(vibelight_gateway PRIVATE -municode)
+        target_link_options(vibelight_gateway PRIVATE -municode
+            # The media socket joins an audio/video flow through this hook; libjuice itself stays unmodified.
+            -Wl,--wrap=udp_sendto)
     endif()
     if(BUILD_TESTING)
         add_executable(WebRtcMediaSenderTest tests/WebRtcMediaSenderTest.cpp)
