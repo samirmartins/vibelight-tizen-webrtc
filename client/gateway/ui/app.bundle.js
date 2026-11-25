@@ -7542,7 +7542,7 @@
         prepare(settings) {
           this.settings = { ...settings };
         }
-        // Which playout mechanisms this engine accepted in the current session (nothing is polled).
+        // Which playout mechanisms this engine accepted in the current or the last session (nothing is polled).
         mediaFacts() {
           return { hints: this.facts.hints ? { ...this.facts.hints } : null, extension: this.facts.extension };
         }
@@ -7555,6 +7555,7 @@
         async offer(message, active = () => true) {
           if (this.sessionId === message.sessionId && this.peer) throw new Error("Duplicate media offer");
           this.close();
+          this.facts = { hints: null, extension: false };
           const generation = this.generation, sessionId = message.sessionId;
           if (!Number.isSafeInteger(sessionId) || sessionId <= 0 || typeof message.sdp !== "string" || message.sdp.length > 262144 || !/a=imageattr:\d+ send \[x=\[\d+:\d+\],y=\[\d+:\d+\],fps=\[\d+:\d+\]\]/.test(message.sdp))
             throw new Error("Missing Samsung video mode definition");
@@ -7656,7 +7657,6 @@
           this.sessionId = 0;
           this.remote = false;
           this.candidates.length = 0;
-          this.facts = { hints: null, extension: false };
         }
       }
       function requestStereo(sdp) {
@@ -9890,7 +9890,7 @@
           this.view.show(this.sampler.snapshot(), this.session.context.settings);
           return true;
         }
-        // Read the playout facts while the session and media still exist; closing them clears what they know.
+        // Read the playout facts when the record is closed; the media keeps the last session's facts after it closes.
         snapshotFacts() {
           var _a;
           try {

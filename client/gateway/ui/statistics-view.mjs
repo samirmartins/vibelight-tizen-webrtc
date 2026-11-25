@@ -94,7 +94,7 @@ export class GameDiagnostics {
     this.view.show(this.sampler.snapshot(),this.session.context.settings);
     return true;
   }
-  // Read the playout facts while the session and media still exist; closing them clears what they know.
+  // Read the playout facts when the record is closed; the media keeps the last session's facts after it closes.
   snapshotFacts(){
     try{const facts=this.facts?.();if(typeof facts==='string'&&facts)this.lastFacts=facts;}catch(_){/* Optional. */}
   }

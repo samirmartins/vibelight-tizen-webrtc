@@ -1475,12 +1475,12 @@
     {
       "destination": "client/gateway/src/webrtc-media.mjs",
       "reason": "Set feature-detected receiver playout hints to zero for the lowest requested delay; best-effort hint, not an adaptive ceiling.",
-      "sha256": "8a7c306d650891043bd7c912d6da29cc31a8df81c0712182abed4a82f26e3dc3"
+      "sha256": "a39026dce062f8f096072a6d584b7c96542b23e9c4ce6337ce6870638a506516"
     },
     {
       "destination": "client/gateway/tests/client.test.mjs",
       "reason": "Cover receiver playout hint application and integration with track events.",
-      "sha256": "cf2bc454743c91cb18f5a3b8ff0d6fc2a4021276d5fe24c1e24ac6f6d336b757"
+      "sha256": "6bbf3e21ee9133af7b31857b350b5b580c1df97cf4073830d2537cdf2c7c0459"
     },
     {
       "destination": "client/gateway/tests/gameplay.test.mjs",
@@ -2009,7 +2009,7 @@
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "2d8d3632fb9c2e2c4d5b873f94d765733487d74a3a8934b3478bb0b6c2ec3e6d",
+      "sha256": "33eb41e9d4e19a54bb4f6a3ceb31d9d6decb2b6ead046a7361ce351d9d335fc8",
       "note": "Compact opt-in live summary, complete local records and recovery observer lifecycle; hiding keeps recording."
     },
     {

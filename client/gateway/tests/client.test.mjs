@@ -322,5 +322,7 @@ test('the media object reports which playout mechanisms the engine accepted for 
   assert.deepEqual(made.mediaFacts().hints,{video:true,audio:false},'the video receiver took a hint, the audio one did not');
   assert.equal(accepting.jitterBufferTarget,VIDEO_PLAYOUT_FLOOR_MS/1);
   made.close();
-  assert.deepEqual(made.mediaFacts(),{hints:null,extension:false},'a closed session forgets its facts');
+  assert.deepEqual(made.mediaFacts().hints,{video:true,audio:false},'a closed session keeps its facts: the record is written after the media closes');
+  await made.offer({...offer,sessionId:offer.sessionId+1});
+  assert.deepEqual(made.mediaFacts(),{hints:null,extension:false},'the next session starts with nothing known');
 });

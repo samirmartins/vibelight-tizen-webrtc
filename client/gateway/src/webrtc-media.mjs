@@ -35,7 +35,7 @@ export class WebRtcMedia {
     this.facts={hints:null,extension:false};
   }
   prepare(settings){this.settings={...settings};}
-  // Which playout mechanisms this engine accepted in the current session (nothing is polled).
+  // Which playout mechanisms this engine accepted in the current or the last session (nothing is polled).
   mediaFacts(){return {hints:this.facts.hints?{...this.facts.hints}:null,extension:this.facts.extension};}
   noteHint(receiver,kind){
     const applied=applyLowLatencyPlayout(receiver,kind==='video'?VIDEO_PLAYOUT_FLOOR_MS:LOW_LATENCY_PLAYOUT_HINT);
@@ -46,6 +46,8 @@ export class WebRtcMedia {
   async offer(message,active=()=>true) {
     if (this.sessionId===message.sessionId && this.peer) throw new Error('Duplicate media offer');
     this.close();
+    // The facts of the session that just ended stay readable after close(): the diagnosis is written then.
+    this.facts={hints:null,extension:false};
     const generation=this.generation,sessionId=message.sessionId;
     if (!Number.isSafeInteger(sessionId)||sessionId<=0||typeof message.sdp!=='string'||
         message.sdp.length>262144||
@@ -113,7 +115,7 @@ export class WebRtcMedia {
     if(peer){peer.ontrack=peer.onicecandidate=peer.ondatachannel=peer.onconnectionstatechange=peer.oniceconnectionstatechange=null;
       for(const track of this.stream?.getTracks()??[]){track.enabled=false;track.stop();}peer.close();}
     this.video.pause();this.video.srcObject=null;this.stream=null;this.sessionId=0;
-    this.remote=false;this.candidates.length=0;this.facts={hints:null,extension:false};
+    this.remote=false;this.candidates.length=0;
   }
 }
 function requestStereo(sdp) {
