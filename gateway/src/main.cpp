@@ -317,6 +317,10 @@ struct Session {
     std::mutex teardownMutex;
     std::condition_variable streamCondition;
     std::deque<bool> pendingConnectionWarnings;
+    // What the gateway learned about the media path, sent once to the TV for its diagnosis record.
+    bool playoutDelayNegotiated = false;
+    std::string networkPriority = "not-applied";
+    bool mediaFactsPending = false;
     bool peerConnected = false;
     bool videoTrackOpen = false;
     bool audioTrackOpen = false;
@@ -461,16 +465,34 @@ private:
                     const auto port = remote.port();
                     if (address && port) {
                         if (const auto destination = gateway::platform::parseFlowDestination(*address, *port)) {
+                            // The first result of the flow request is queued for the TV's diagnosis record. The
+                            // handler only records and signals: it runs on a library thread under the policy's lock.
+                            priority.setOutcomeHandler([weak = std::weak_ptr<Session>(session)](bool marked) {
+                                if (const auto current = weak.lock()) {
+                                    {
+                                        const std::lock_guard lock(current->streamMutex);
+                                        current->networkPriority = marked ? "marked" : "refused";
+                                        current->mediaFactsPending = true;
+                                    }
+                                    current->streamCondition.notify_one();
+                                }
+                            });
                             priority.setDestination(*destination);
                             return;
                         }
                     }
                 }
                 log("Network priority: the selected media peer is not an address literal; not marked");
+                {
+                    const std::lock_guard lock(session->streamMutex);
+                    session->mediaFactsPending = true;
+                }
+                session->streamCondition.notify_one();
             } else if (state == rtc::PeerConnection::State::Disconnected
                        || state == rtc::PeerConnection::State::Failed
                        || state == rtc::PeerConnection::State::Closed) {
                 priority.setDestination(std::nullopt);
+                priority.setOutcomeHandler({});
             }
         } catch (const std::exception& error) {
             log(std::string("Network priority: not applied: ") + error.what());
@@ -964,10 +986,24 @@ private:
             while (!session->stopRequested) {
                 session->streamCondition.wait(lock, [&session] {
                     return session->stopRequested
-                        || !session->pendingConnectionWarnings.empty();
+                        || !session->pendingConnectionWarnings.empty()
+                        || session->mediaFactsPending;
                 });
                 if (session->stopRequested) {
                     break;
+                }
+                if (session->mediaFactsPending) {
+                    session->mediaFactsPending = false;
+                    const bool negotiated = session->playoutDelayNegotiated;
+                    const std::string priority = session->networkPriority;
+                    lock.unlock();
+                    try {
+                        sendJson(session, gateway::protocol::makeMediaFacts(negotiated, priority));
+                    } catch (const std::exception& error) {
+                        log("Media facts delivery failed: " + std::string(error.what()));
+                    }
+                    lock.lock();
+                    continue;
                 }
                 const bool poor = session->pendingConnectionWarnings.front();
                 session->pendingConnectionWarnings.pop_front();
@@ -2162,6 +2198,10 @@ private:
             gateway::disableRtpColorSpace(session->videoRtpConfiguration);
         }
         if (gateway::configureVideoPlayoutDelay(session->videoRtpConfiguration, sdp)) {
+            {
+                const std::lock_guard lock(session->streamMutex);
+                session->playoutDelayNegotiated = true;
+            }
             log("WebRTC RTP playout-delay extension: negotiated; immediate rendering requested");
         }
         peerConnection->setRemoteDescription(rtc::Description(sdp, "answer"));

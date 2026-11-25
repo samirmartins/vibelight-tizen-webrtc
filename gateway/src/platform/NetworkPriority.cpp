@@ -48,8 +48,15 @@ void NetworkPriority::setDestination(std::optional<FlowDestination> destination)
     const bool hadFlows = destination_.has_value();
     destination_ = destination;
     attempted_.clear();
+    outcomeReported_ = false;
     armed_.store(destination_.has_value(), std::memory_order_release);
     if (hadFlows) api_.removeFlows();
+}
+
+void NetworkPriority::setOutcomeHandler(OutcomeHandler handler)
+{
+    const std::lock_guard lock(mutex_);
+    outcome_ = std::move(handler);
 }
 
 void NetworkPriority::onSend(std::uintptr_t socket, const FlowDestination& destination, const void* native)
@@ -61,12 +68,17 @@ void NetworkPriority::onSend(std::uintptr_t socket, const FlowDestination& desti
     attempted_.push_back(socket);
     std::ostringstream text;
     text << "Network priority: audio/video flow ";
-    if (api_.addFlow(socket, destination, native)) {
+    const bool marked = api_.addFlow(socket, destination, native);
+    if (marked) {
         text << "marked for the media peer";
     } else {
         text << "refused for the media peer (the system keeps the default class)";
     }
     log(text.str());
+    if (!outcomeReported_) {
+        outcomeReported_ = true;
+        if (outcome_) outcome_(marked);
+    }
 }
 
 } // namespace gateway::platform

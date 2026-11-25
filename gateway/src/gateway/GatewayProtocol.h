@@ -107,6 +107,9 @@ nlohmann::json makeHostSessionStatus(std::string_view state,
                                      std::optional<std::string> targetAppId = std::nullopt,
                                      std::optional<std::string> message = std::nullopt);
 nlohmann::json makeConnectionStatus(bool poor);
+// What the gateway learned about the media path, for the TV's diagnosis record: whether the RTP playout-delay
+// extension was negotiated and how the system treated the media socket (marked, refused or not-applied).
+nlohmann::json makeMediaFacts(bool playoutDelayNegotiated, std::string_view networkPriority);
 nlohmann::json makeError(std::string_view requestType,
                          std::string_view code,
                          std::string_view message);

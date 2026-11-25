@@ -44,6 +44,7 @@ CASES={
      'gateway/src/media/HevcSpsParser.cpp','gateway/src/media/Av1SequenceHeader.cpp',
      'gateway/third_party/moonlight-common-c/src/Misc.c'],
  'Av1SequenceHeader':['gateway/src/media/Av1SequenceHeader.cpp'],
+ 'NetworkPriority':['gateway/src/platform/NetworkPriority.cpp'],
  'ControllerTuning':[],
  'MoonlightInputBridgeV2':['gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp'],
  'ProtocolBridgeProbe':COMMON+CONFIG,

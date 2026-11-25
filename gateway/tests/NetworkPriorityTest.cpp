@@ -138,6 +138,28 @@ void theNativeAddressReachesTheApi()
     require(api.lastNative == &native, "The system address was not passed through");
 }
 
+void theOutcomeIsReportedOncePerPeer()
+{
+    FakeApi api;
+    NetworkPriority priority(api);
+    std::vector<bool> outcomes;
+    priority.setOutcomeHandler([&](bool marked) { outcomes.push_back(marked); });
+    priority.onSend(7, tv());
+    require(outcomes.empty(), "An outcome was reported before any peer was approved");
+    priority.setDestination(tv());
+    for (int i = 0; i < 20; ++i) priority.onSend(7, tv());
+    priority.onSend(9, tv());
+    require(outcomes.size() == 1 && outcomes[0] == true, "The first result of a peer must be reported exactly once");
+    priority.setDestination(other());
+    api.accept = false;
+    priority.onSend(7, other());
+    priority.onSend(7, other());
+    require(outcomes.size() == 2 && outcomes[1] == false, "A refusal must be reported once for the next peer");
+    priority.setDestination(std::nullopt);
+    priority.onSend(7, other());
+    require(outcomes.size() == 2, "Nothing is reported after the peer is cleared");
+}
+
 void concurrentSendsAddOneFlow()
 {
     FakeApi api;
@@ -161,6 +183,7 @@ int main()
         changingOrClearingThePeerRemovesTheFlows();
         destroyingTheMarkerReleasesTheFlows();
         theNativeAddressReachesTheApi();
+        theOutcomeIsReportedOncePerPeer();
         concurrentSendsAddOneFlow();
     } catch (const std::exception& error) {
         std::cerr << "NetworkPriorityTest failed: " << error.what() << '\n';

@@ -42,6 +42,9 @@ public:
 class NetworkPriority {
 public:
     using Logger = std::function<void(const std::string&)>;
+    // Called once per approved peer with the result of its first flow request (true: the system marked it).
+    // It runs on the sending thread under the policy's lock: it must only record and signal, never block.
+    using OutcomeHandler = std::function<void(bool marked)>;
     explicit NetworkPriority(NetworkPriorityApi& api, Logger logger = {});
     NetworkPriority(const NetworkPriority&) = delete;
     NetworkPriority& operator=(const NetworkPriority&) = delete;
@@ -49,6 +52,7 @@ public:
 
     // The selected media peer, or nullopt when the connection ends. A different peer drops the old flows.
     void setDestination(std::optional<FlowDestination> destination);
+    void setOutcomeHandler(OutcomeHandler handler);
     // True while a media peer is approved; the send hook skips its work otherwise.
     bool armed() const { return armed_.load(std::memory_order_acquire); }
     void onSend(std::uintptr_t socket, const FlowDestination& destination, const void* native = nullptr);
@@ -57,6 +61,8 @@ private:
     void log(const std::string& message) const;
     NetworkPriorityApi& api_;
     Logger logger_;
+    OutcomeHandler outcome_;
+    bool outcomeReported_ = false;
     std::atomic<bool> armed_{false};
     std::mutex mutex_;
     std::optional<FlowDestination> destination_;

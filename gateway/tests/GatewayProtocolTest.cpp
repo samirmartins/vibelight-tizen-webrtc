@@ -501,6 +501,14 @@ int main()
                     && okayConnection.at("type") == "connection-status"
                     && okayConnection.at("state") == "okay",
                 "Connection warnings must preserve the Moonlight poor/okay states");
+        const auto marked = gateway::protocol::makeMediaFacts(true, "marked");
+        const auto refused = gateway::protocol::makeMediaFacts(false, "refused");
+        const auto unknown = gateway::protocol::makeMediaFacts(false, "anything else");
+        require(marked.at("version") == 1 && marked.at("type") == "media-facts"
+                    && marked.at("playoutDelayNegotiated") == true && marked.at("networkPriority") == "marked"
+                    && refused.at("playoutDelayNegotiated") == false && refused.at("networkPriority") == "refused"
+                    && unknown.at("networkPriority") == "not-applied" && marked.size() == 4,
+                "Media facts must carry exactly the playout-delay result and a fixed network priority word");
 
         std::cout << "Gateway protocol tests passed\n";
         return 0;

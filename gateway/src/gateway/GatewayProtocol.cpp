@@ -368,6 +368,15 @@ Json makeConnectionStatus(bool poor)
     return message;
 }
 
+Json makeMediaFacts(bool playoutDelayNegotiated, std::string_view networkPriority)
+{
+    auto message = envelope("media-facts");
+    message["playoutDelayNegotiated"] = playoutDelayNegotiated;
+    message["networkPriority"] = (networkPriority == "marked" || networkPriority == "refused")
+        ? std::string(networkPriority) : std::string("not-applied");
+    return message;
+}
+
 Json makeError(std::string_view requestType,
                std::string_view code,
                std::string_view detail)
