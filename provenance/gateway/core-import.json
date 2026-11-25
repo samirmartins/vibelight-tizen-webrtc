@@ -2069,7 +2069,7 @@
     },
     {
       "destination": "test/menu-gamepad.fixture.html",
-      "sha256": "eb56a14d30c4943bd9574d7240bb937dafcb7e32b6fd2beae2fdb8567ea1ef05",
+      "sha256": "aedfa8959e91151f30d9096760f424884ae54e73fc7333fe0489c2616351617b",
       "note": "Physical menu input fixture with protocol-shaped catalog envelope; existing focus, paging and mapping scenarios retained."
     },
     {

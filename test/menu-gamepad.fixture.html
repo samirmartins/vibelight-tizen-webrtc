@@ -34,8 +34,14 @@ function assert(ok,message){if(!ok)throw Error(message);}
   shell.library.select('1');await press(13);assert(shell.library.focusId===String(columns+1),'D-pad down moves one actual row');
   pad.axes[0]=.8;tick();pad.axes[0]=0;tick(80);
   assert(shell.library.focusId===String(columns+2),'left stick uses the same grid');
-  await press(12);await press(12);assert(shell.library.zone==='actions'&&d.activeElement.id==='libraryPlay','Up reaches the toolbar at Play');
-  for(let i=0;i<8&&d.activeElement.id!=='settingsBtn';i++)await press(14);
+  await press(12);await press(12);assert(shell.library.zone==='actions'&&d.activeElement.closest('.console-filters'),'Up from the first grid row reaches the filter row just above it');
+  const playRow=['libraryWake','libraryPlay','libraryFavorite'];
+  for(let i=0;i<3&&!playRow.includes(d.activeElement.id);i++)await press(12);
+  for(let i=0;i<2&&d.activeElement.id!=='libraryPlay';i++)await press(d.activeElement.id==='libraryWake'?15:14);
+  assert(d.activeElement.id==='libraryPlay','Up and then Left or Right reach Play');
+  const header=['libraryPCsBtn','languageBtn','settingsBtn'];
+  await press(12);assert(header.includes(d.activeElement.id),'Up from the Play row reaches the header');
+  for(let i=0;i<2&&d.activeElement.id!=='settingsBtn';i++)await press(15);
   assert(d.activeElement.id==='settingsBtn','header Settings is reachable');await press(0);await wait(80);
   assert(shell.navigation.isRunning(),'gamepad opens Settings');
   const connectedClient=shell.library.client;
@@ -52,7 +58,7 @@ function assert(ok,message){if(!ok)throw Error(message);}
       await press(0);
       assert(shell.preferences.load().ipAddressFieldMode!==before,'Accept toggles connected PC address mode');
       await press(0);
-      for(const next of ['optimizeGamesSwitch','sortAppsListSwitch','removeAllHostsBtn']){
+      for(const next of ['optimizeGamesSwitch','sortAppsListSwitch','wakePlayPolicyBtn','removeAllHostsBtn']){
         await press(13);
         assert(d.activeElement.id===next,'PCs and library follows the visible order at '+next);
       }
