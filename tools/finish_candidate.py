@@ -84,9 +84,6 @@ def exe_is_current(exe):
     if run.returncode or not run.stdout.strip():return True
     return Path(exe).stat().st_mtime>=int(run.stdout.strip())
 
-def write_checksums(root,files):
-    (root/'SHA256SUMS').write_text(''.join(hashlib.sha256((root/name).read_bytes()).hexdigest()+'  '+name+'\n' for name in files))
-
 def finish(workspace,build_dir,head=None,product_changed=product_changed,exe_is_current=exe_is_current):
     workspace,build_dir=Path(workspace),Path(build_dir)
     wanted=names()
@@ -98,11 +95,20 @@ def finish(workspace,build_dir,head=None,product_changed=product_changed,exe_is_
     build=builds.pop()
     if product_changed(build):raise CandidateError(f'the product changed since the widgets were built from {build}; build them again')
     if not exe_is_current(build_dir/wanted['exe']):raise CandidateError('the EXE is older than the last gateway change; build it again')
-    for name in wanted.values():
-        shutil.copyfile(build_dir/name,workspace/(name+'.new'))
-    for name in wanted.values():
-        (workspace/(name+'.new')).replace(workspace/name)
-    write_checksums(workspace,[wanted['exe'],wanted['wgt'],wanted['forcegm']])
+    # Phase 1 stages every file next to its final place; nothing in the root changes yet. A failure here removes
+    # what was staged. Phase 2 only renames, which also replaces files this account may not write to directly.
+    order=[wanted['exe'],wanted['wgt'],wanted['forcegm']]
+    staged=[]
+    try:
+        for name in order:
+            shutil.copyfile(build_dir/name,workspace/(name+'.new'));staged.append(name+'.new')
+        checksums=''.join(hashlib.sha256((build_dir/name).read_bytes()).hexdigest()+'  '+name+'\n' for name in order)
+        (workspace/'SHA256SUMS.new').write_text(checksums);staged.append('SHA256SUMS.new')
+    except BaseException:
+        for name in staged:(workspace/name).unlink(missing_ok=True)
+        raise
+    for name in staged:
+        (workspace/name).replace(workspace/name[:-len('.new')])
     return build
 
 def main():

@@ -56,6 +56,32 @@ class Finish(unittest.TestCase):
         for line in lines:
             digest,name=line.split('  ',1);self.assertEqual(digest,hashlib.sha256((self.ws.root/name).read_bytes()).hexdigest())
 
+    def test_a_read_only_old_checksum_file_cannot_leave_the_root_half_changed(self):
+        import os
+        self.ws.candidates();self.ws.old_root()
+        (self.ws.root/'SHA256SUMS').write_text('old\n');os.chmod(self.ws.root/'SHA256SUMS',0o444)
+        self.run_finish()
+        names=self.ws.names
+        lines=(self.ws.root/'SHA256SUMS').read_text().splitlines()
+        self.assertEqual(len(lines),3)
+        for line in lines:
+            digest,name=line.split('  ',1);self.assertEqual(digest,hashlib.sha256((self.ws.root/name).read_bytes()).hexdigest())
+        self.assertEqual([p.name for p in self.ws.root.iterdir() if p.name.endswith('.new')],[],'no temporary file is left behind')
+    def test_nothing_is_replaced_when_a_write_fails_halfway(self):
+        self.ws.candidates();self.ws.old_root()
+        before={n:(self.ws.root/n).read_bytes() for n in self.ws.names.values()}
+        real=self.module.shutil.copyfile
+        calls={'n':0}
+        def failing(source,target):
+            calls['n']+=1
+            if calls['n']==2:raise OSError('disk full')
+            return real(source,target)
+        self.module.shutil.copyfile=failing
+        try:
+            with self.assertRaises(OSError):self.run_finish()
+        finally:self.module.shutil.copyfile=real
+        for name,data in before.items():self.assertEqual((self.ws.root/name).read_bytes(),data,name+' was touched')
+        self.assertEqual([p.name for p in self.ws.root.iterdir() if p.name.endswith('.new')],[],'no temporary file is left behind')
     def refused(self,message,**kwargs):
         self.ws.old_root();before={p.name:p.read_bytes() for p in self.ws.root.iterdir() if p.is_file()}
         with self.assertRaises(self.module.CandidateError) as caught:self.run_finish(**kwargs)
