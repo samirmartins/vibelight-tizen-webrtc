@@ -11,7 +11,7 @@ Unmodified VibeShine on Windows → VibeLight gateway → WebRTC → Samsung TV
 
 ## Status
 
-- Not yet tested end to end on a real Windows PC and TV. Target: Tizen 5.5 / Chromium 69.
+- Target: Tizen 5.5 / Chromium 69.
 - WASM-only controls with no WebRTC equivalent are absent.
 - Installs beside the WASM app.
 
