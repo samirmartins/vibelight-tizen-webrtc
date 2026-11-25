@@ -1957,7 +1957,7 @@
     },
     {
       "destination": "client/gateway/src/release-update.mjs",
-      "sha256": "6ed4cb0fb807d680be7479afbee69db874ddba22fdea13d9771a230bf108c424",
+      "sha256": "9e122a6807cd5cbda1cb3fe5636ab20005273b82173547ad5131d340fe043938",
       "note": "Existing bounded opt-in/menu-only WebRTC release checks; require the corrected VibeLightR.WebRTC application identity and preserve independent repository/cache routing.",
       "reference_source": "wasm/platform/release-update.js"
     },
@@ -1969,7 +1969,7 @@
     },
     {
       "destination": "client/gateway/tests/release-update.test.mjs",
-      "sha256": "2b5cd3f437a41a740648ad6746a619f5c516439fefec09e35682befe4a853e4f",
+      "sha256": "2ef57a7bdd4bc11e80fe0828d85f1702231a60cd4f29cb606d77568f8e313413",
       "note": "Own WebRTC identity/update policy consumers use VibeLightR.WebRTC and explicitly reject the former invalid package identity; existing network/late-response bounds retained."
     },
     {
@@ -2207,7 +2207,7 @@
     {
       "destination": "tools/package_wgt.py",
       "note": "Hash-verified canonical wake glue wrapped in a private factory; preserve canonical WASM and worker files, validate lazy helper assets without generating a product during checks. Package the distinct WebRTC launcher icon.",
-      "sha256": "2c506a72ccec9f89bdcdea7eb25acf67ade60e289bfe1ebb0d6b4da75d78b964",
+      "sha256": "15a8571c2395b82d2b3dbe2306dcc7e351e82f7c443f3fdb81d7c234456fff39",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
@@ -2246,7 +2246,7 @@
     {
       "destination": "test/package-assets.test.py",
       "note": "Existing package assets, independent release channel, classic-app rejection and lazy wake bridge order tests updated for VibeLightR.WebRTC. Verify app icon separation from the frozen Wake helper.",
-      "sha256": "0b29b59e71675144ca934dfc0ab301296f033e11e5a3986d39153537eeaf796e"
+      "sha256": "be719030b69be75e39f694be213ccfb540da1e6863656dafb47a7584222f2648"
     },
     {
       "destination": "test/controller-mapping.fixture.html",

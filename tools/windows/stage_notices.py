@@ -33,9 +33,10 @@ def main():
     (support/'THIRD_PARTY_NOTICES.md').write_text(text);(support/'BUILD-SOURCES.json').write_text(json.dumps(lock,indent=2)+'\n')
     write_checksums(output)
 def write_checksums(output):
-    # The EXE is required; the widget is listed when it sits in the same folder.
+    # The EXE is required; each widget variant is listed when it sits in the same folder.
     paths=[output/candidate_name('exe')]
-    wgt=output/candidate_name('wgt')
-    if wgt.exists():paths.append(wgt)
+    for variant in ('Normal','ForceGM'):
+        wgt=output/candidate_name('wgt',variant=variant)
+        if wgt.exists():paths.append(wgt)
     (output/'SHA256SUMS').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+str(p.relative_to(output))+'\n' for p in paths))
 if __name__=='__main__':main()

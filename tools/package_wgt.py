@@ -62,7 +62,7 @@ def build_commit():
     except (OSError,subprocess.CalledProcessError):
         return 'Unavailable'
 
-def package_info(config):
+def package_info(config,variant='Normal'):
     widget=ET.parse(config).getroot()
     application=widget.find('{http://tizen.org/ns/widgets}application')
     channel=json.loads((ROOT/'packaging/release-channel.json').read_text())
@@ -80,17 +80,27 @@ def package_info(config):
         channel['repository'].lower()=='samirmartins/vibelight-tizen' or channel['tagPrefix']!='v':
         raise ValueError('Invalid WebRTC package/release identity')
     return {'name':'VibeLight WebRTC','product':channel['product'],'applicationId':channel['applicationId'],'packageId':PACKAGE_ID,
-            'version':version,'build':build_commit(),'variant':'Normal',
+            'version':version,'build':build_commit(),'variant':variant,
             'update':{'repository':channel['repository'],'tagPrefix':channel['tagPrefix'],
                       'candidateLabel':candidate_label(ROOT/'packaging/release-channel.json')}}
 
-def prepare_stage(stage):
+GAME_MODE_KEY='http://samsung.com/tv/metadata/use.game.mode'
+def request_game_mode(config):
+    # ForceGM: the same app asks the TV to put the panel in Game Mode, as the WASM ForceGM widget does.
+    text=config.read_text()
+    old=f'<tizen:metadata key="{GAME_MODE_KEY}" value="false"/>'
+    if text.count(old)!=1:raise ValueError('config.xml must declare the panel Game Mode request exactly once')
+    config.write_text(text.replace(old,f'<tizen:metadata key="{GAME_MODE_KEY}" value="true"/>'))
+
+def prepare_stage(stage,variant='Normal'):
+    if variant not in ('Normal','ForceGM'):raise ValueError('Widget variant must be Normal or ForceGM')
     shutil.copytree(UI, stage, dirs_exist_ok=True)
     shutil.copy(ROOT / 'packaging/config.xml', stage / 'config.xml')
+    if variant=='ForceGM':request_game_mode(stage/'config.xml')
     shutil.copy(ROOT / 'packaging/webrtc-icon.png', stage / 'icon.png')
     shutil.copy(BUNDLE, stage / 'app.bundle.js')
     shutil.copy(ROOT / 'packaging/wol-bridge.js', stage / 'wol-bridge.js')
-    info=package_info(stage/'config.xml')
+    info=package_info(stage/'config.xml',variant)
     (stage / 'app-info.js').write_text('window.vibelightInfo = '+json.dumps(info)+';\n')
     inputs=json.loads((RESOURCE_DIR/'manifest.json').read_text())
     for name, expected in inputs['files'].items():
@@ -111,20 +121,21 @@ def prepare_stage(stage):
 
 def output_path(info,directory):
     # Standard candidate name (tools/candidate_name.py); signing status is in the manifest.
-    return Path(directory)/candidate_name('wgt',info['version'])
+    return Path(directory)/candidate_name('wgt',info['version'],variant=info.get('variant','Normal'))
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check',action='store_true',help='Validate an isolated stage; do not create/replace a WGT')
+    parser.add_argument('--variant',choices=['Normal','ForceGM'],default='Normal',help='ForceGM asks the TV to put the panel in Game Mode')
     args=parser.parse_args()
     if args.check:
         with tempfile.TemporaryDirectory(prefix='vibelight-package-check-') as directory:
-            stage=Path(directory);prepare_stage(stage)
+            stage=Path(directory);prepare_stage(stage,args.variant)
             print('PASS package assets: isolated stage validated; no WGT generated')
         return
     OUT_DIR.mkdir(parents=True,exist_ok=True)
     if STAGE.exists(): shutil.rmtree(STAGE)
-    info=prepare_stage(STAGE)
+    info=prepare_stage(STAGE,args.variant)
     files = sorted(p for p in STAGE.rglob('*') if p.is_file())
     manifest = {'app_id': info['applicationId'], 'version': info['version'], 'signed': False,
                 'wol_helper_source': 'resources/wake/manifest.json', 'app_info': info,
@@ -134,7 +145,8 @@ def main():
         for path in files: archive.write(path, path.relative_to(STAGE))
     metadata_dir = WORKSPACE / 'local-data/install-support' if OUT_DIR == WORKSPACE else OUT_DIR
     metadata_dir.mkdir(parents=True, exist_ok=True)
-    (metadata_dir / 'wgt-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    manifest_name='wgt-manifest.json' if args.variant=='Normal' else 'wgt-manifest-ForceGM.json'
+    (metadata_dir / manifest_name).write_text(json.dumps(manifest, indent=2) + '\n')
     print(f'{output} ({output.stat().st_size} bytes, {len(files)} files, unsigned)')
 
 if __name__ == '__main__': main()

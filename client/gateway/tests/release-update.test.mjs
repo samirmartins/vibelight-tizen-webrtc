@@ -26,12 +26,26 @@ test('only the WebRTC app identity and its own release route can enable a check'
   assert.equal(releaseIdentity({...info,applicationId:'VibeLightWebRTC.WebRTC'}),null,'old invalid package identity is rejected');
   assert.equal(releaseIdentity(info).endpoint,'https://api.github.com/repos/samirmartins/vibelight-tizen-webrtc/releases/latest');
   for(const bad of [{}, {...info,product:'vibelight-wasm'}, {...info,applicationId:'Moonlight.TV'}, {...info,version:'5.5-os'},
-    {...info,variant:'ForceGM'}, {...info,update:{repository:'samirmartins/vibelight-tizen',tagPrefix:'v'}},
+    {...info,variant:'Other'},{...info,variant:'forcegm'}, {...info,update:{repository:'samirmartins/vibelight-tizen',tagPrefix:'v'}},
     {...info,update:{repository:'https://evil.test/x',tagPrefix:'v'}},
     // The asset label is part of the package identity: absent or unsafe labels disable the check.
     {...info,update:{repository:info.update.repository,tagPrefix:'v'}},
     ...['','../x','a/b','Sam irMartins','x'.repeat(33),7,null].map(candidateLabel=>({...info,update:{...info.update,candidateLabel}}))])
     assert.equal(releaseIdentity(bad),null);
+});
+test('the ForceGM widget checks the same release for its own WGT and the shared PC gateway',()=>{
+  const forced={...info,variant:'ForceGM'};
+  assert.ok(releaseIdentity(forced),'the ForceGM variant has an update route');
+  assert.notEqual(releaseIdentity(forced).key,releaseIdentity(info).key,'each variant remembers its own notice');
+  const data=release(),stem='VibeLight-WebRTC-SamirMartins-0.2.0';
+  const add=(r,name)=>r.assets.push({...r.assets[0],name,browser_download_url:root+'/releases/download/'+r.tag_name+'/'+name});
+  assert.equal(releaseForProduct(data,forced),null,'a release without the ForceGM WGT is not offered to ForceGM');
+  add(data,stem+'-ForceGM.wgt');
+  assert.equal(releaseForProduct(data,forced).version,'0.2.0','ForceGM WGT plus the PC gateway is offered');
+  assert.equal(releaseForProduct(data,info).version,'0.2.0','the Normal variant still finds its own WGT');
+  const onlyForced=release();onlyForced.assets[0].name=stem+'-ForceGM.wgt';onlyForced.assets[0].browser_download_url=root+'/releases/download/v0.2.0/'+stem+'-ForceGM.wgt';
+  assert.equal(releaseForProduct(onlyForced,info),null,'Normal never takes the ForceGM WGT');
+  assert.equal(releaseForProduct(onlyForced,forced).version,'0.2.0');
 });
 test('a newer stable release needs both the matching WebRTC WGT and the PC gateway',()=>{
   const next=releaseForProduct(release(),info);
