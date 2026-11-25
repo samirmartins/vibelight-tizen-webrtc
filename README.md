@@ -1,47 +1,36 @@
 # VibeLight WebRTC for Samsung Tizen
 
-A controller-first game-streaming client with the VibeLight 4.0.4 interface in
-English, Brazilian Portuguese and Spanish.
+> **Very experimental.** This is a research client, not a finished product. If you just
+> want a Moonlight client that works on your Samsung TV, use
+> **[VibeLight (WASM)](https://github.com/samirmartins/vibelight-tizen)** instead.
+
+A controller-first game-streaming client for Samsung Tizen TVs with the VibeLight
+interface in English, Brazilian Portuguese and Spanish. The stream travels over WebRTC:
 
 ```text
-Unmodified VibeShine on Windows → Moonlight/GameStream gateway → WebRTC → Samsung TV
+Unmodified VibeShine on Windows → VibeLight gateway (Moonlight/GameStream) → WebRTC → Samsung TV
 ```
 
-The Windows gateway belongs to VibeLight. It does not patch or replace VibeShine.
-The TV application uses native WebRTC, without a WASM streaming fallback. A small,
-source-verified WASM helper is retained only for Wake-on-LAN.
+The Windows gateway is part of this project and does not patch VibeShine. The TV app
+uses native WebRTC; a small WASM helper is kept only for Wake-on-LAN.
 
 ## Status
 
-Windows x64 cross-compilation and unsigned Tizen packaging are available. Automated
-checks cover protocol/configuration builders, input, lifecycle, localization and
-UI behavior. End-to-end Windows/TV acceptance is still pending; a successful local
-build is not proof of device compatibility, latency or complete physical parity.
+- Builds an unsigned Tizen WGT and a static Windows x64 gateway EXE.
+- Automated tests cover protocol, input, lifecycle, translations and UI. End-to-end
+  testing on a real Windows PC and TV is still pending, so device compatibility,
+  latency and smoothness are not proven.
+- WASM-only controls with no WebRTC equivalent (frame pacer, EMSS game mode, adaptive
+  audio-jitter ceiling, native-only diagnostics) are intentionally absent; see
+  [compatibility limits](docs/COMPATIBILITY.md).
 
-The client requests configurable resolution, frame rate, codec, bitrate, color
-range and audio layout. H.264, HEVC and AV1/HDR depend on the actual host and TV.
-The existing interface includes PC discovery/pairing, library/artwork, Play/Resume,
-controller mapping/tuning, relative mouse/keyboard, rumble and local diagnostics.
-Diagnostics are opt-in per session. The last ten summaries remain on the TV, with
-comparison/deletion and no statistics upload.
+## Build
 
-Some WASM-specific controls have no technical WebRTC equivalent: its native frame
-pacer, EMSS game mode, adaptive audio-jitter ceiling and native-only diagnostic
-sources. They are not represented by decorative switches or invented metrics.
-See [compatibility and acceptance limits](docs/COMPATIBILITY.md).
+See [docs/BUILD.md](docs/BUILD.md). The TV package uses its own identity
+(`VibeLightR.WebRTC`) so it installs beside the WASM app; sign it with your own Tizen
+profile. The gateway EXE is a standalone executable, not an installer.
 
-## Build and test
+## License
 
-See [build instructions](docs/BUILD.md), [Windows build details](packaging/windows/README.md),
-[gateway contracts](gateway/README.md) and [client contracts](client/gateway/README.md).
-Installer output, dependency caches, test evidence and local state are kept outside
-this source checkout. The TV package has its own identity, `VibeLightR.WebRTC`, so
-it can coexist with the WASM application. The WGT is unsigned until signed with an
-appropriate Tizen installation profile. The gateway executable is not an installer.
-
-## License and provenance
-
-GPL-3.0; see [LICENSE](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.md),
-[gateway notices](gateway/THIRD_PARTY_NOTICES.md) and the selected source integrity
-records in [provenance](provenance/README.md). Preserve original copyright/license
-notices. UI translations and language test data intentionally remain multilingual.
+GPL-3.0; see [LICENSE](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.md) and
+[provenance](provenance/README.md).
