@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Settings popup menus with the gamepad</title></head>
+<body style="margin:0"><iframe id="ui" src="/ui/index.html" style="width:1920px;height:1080px;border:0"></iframe>
+<script>
+// WASM 4.0.7 registers every Settings popup with the navigation engine, so the D-pad moves inside an open list whether the
+// list was opened by the pointer, by Accept or by the keyboard. These checks drive the real shell with a mocked gamepad.
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function assert(ok,message){if(!ok)throw Error(message);}
+(async()=>{const result={status:'FAIL',checks};try{
+  const frame=document.getElementById('ui');
+  await new Promise(resolve=>{frame.onload=resolve;});
+  const w=frame.contentWindow,d=frame.contentDocument;
+  for(let i=0;i<60&&!w.__vibelightShell;i++)await wait(50);
+  const shell=w.__vibelightShell;assert(shell,'actual product bundle did not boot');
+  const errors=[];w.addEventListener('error',event=>{if(event.message)errors.push(event.message);});
+  const pad={index:0,id:'Fixture Xbox',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  let time=0,poll=null;
+  shell.menuGamepad.stop();shell.menuGamepad.pads=()=>[pad];shell.menuGamepad.now=()=>time;
+  shell.menuGamepad.clock={setInterval(fn){poll=fn;return 1;},clearInterval(){poll=null;}};shell.menuGamepad.start();
+  const tick=(ms=80)=>{time+=ms;poll?.();};
+  async function press(index){tick();pad.buttons[index].pressed=true;tick();await wait(20);pad.buttons[index].pressed=false;tick();await wait(20);}
+  const DOWN=13,UP=12,LEFT=14,RIGHT=15,ACCEPT=0,BACK=1;
+  const views=w.eval('Views'),byId=id=>d.getElementById(id);
+  const current=()=>shell.navigation.current();
+  const marked=menu=>d.querySelector('.'+menu+' .mdl-menu__item.hovered')?.dataset.value;
+  const visible=menu=>!!d.querySelector('.'+menu).parentElement.classList.contains('is-visible');
+  const saved=()=>shell.preferences.load();
+  const openPane=async category=>{
+    if(!shell.navigation.isRunning()){shell.open();await wait(60);}
+    byId('goBackBtn').style.display='';
+    d.querySelector('.settings-category[data-category="'+category+'"]').click();await wait(350);
+  };
+
+  // Pointer opens the resolution list: the D-pad must move inside it, Accept must choose, the view must come back.
+  await openPane('basicSettings');
+  assert(current()===views.BasicSettings,'Picture pane view is active');
+  byId('selectResolution').click();await wait(120);
+  assert(visible('videoResolutionMenu'),'pointer click opens the resolution list');
+  assert(current()===views.SelectResolutionMenu,'the open list owns the navigation view');
+  assert(marked('videoResolutionMenu')==='1920:1080','the saved value is marked when the list opens');
+  await press(DOWN);
+  assert(marked('videoResolutionMenu')==='2560:1440','D-pad Down moves inside the open list');
+  assert(current()===views.SelectResolutionMenu,'the list stays current while moving');
+  await press(ACCEPT);await wait(250);
+  assert(saved().width===2560&&saved().height===1440,'Accept chooses the marked resolution');
+  assert(!visible('videoResolutionMenu'),'Accept closes the list');
+  assert(current()===views.BasicSettings&&d.activeElement.id==='selectResolution','the view and focus return to the Picture pane');
+  checks.push('pointer-opened resolution list');
+
+  // Accept opens the frame-rate list; Back closes it without a change; the pane D-pad works again afterwards.
+  await press(DOWN);assert(d.activeElement.id==='selectFramerate','Down reaches the frame rate');
+  await press(ACCEPT);await wait(120);
+  assert(current()===views.SelectFramerateMenu&&visible('videoFramerateMenu'),'Accept opens the frame-rate list');
+  await press(UP);assert(marked('videoFramerateMenu')==='30','Up moves to 30 FPS');
+  await press(BACK);await wait(250);
+  assert(!visible('videoFramerateMenu')&&saved().fps===60,'Back closes the list and keeps 60 FPS');
+  assert(current()===views.BasicSettings&&d.activeElement.id==='selectFramerate','Back returns to the pane');
+  await press(ACCEPT);await wait(120);await press(UP);await press(ACCEPT);await wait(250);
+  assert(saved().fps===30,'Accept chooses 30 FPS');
+  checks.push('frame-rate list');
+
+  // Bitrate popup: Left/Right change the slider, Back closes.
+  await press(DOWN);assert(d.activeElement.id==='selectBitrate','Down reaches the bitrate');
+  await press(ACCEPT);await wait(120);
+  assert(current()===views.SelectBitrateMenu&&visible('videoBitrateMenu'),'Accept opens the bitrate popup');
+  const before=saved().bitrateKbps;
+  await press(RIGHT);assert(saved().bitrateKbps>before,'Right raises the bitrate');
+  await press(LEFT);assert(saved().bitrateKbps===before,'Left lowers it again');
+  await press(BACK);await wait(250);
+  assert(!visible('videoBitrateMenu')&&current()===views.BasicSettings,'Back closes the bitrate popup');
+  checks.push('bitrate popup');
+
+  // Codec list.
+  await press(DOWN);assert(d.activeElement.id==='selectCodec','Down reaches the codec');
+  await press(ACCEPT);await wait(120);
+  assert(current()===views.SelectCodecMenu&&visible('videoCodecMenu'),'Accept opens the codec list');
+  await press(DOWN);await press(ACCEPT);await wait(250);
+  assert(saved().codec==='hevc','Down then Accept chooses HEVC');
+  assert(current()===views.BasicSettings,'the pane is current after the codec list');
+  checks.push('codec list');
+
+  // A second click on the opener closes its list, and a click outside does as well, each releasing the view once.
+  byId('selectResolution').click();await wait(120);
+  assert(current()===views.SelectResolutionMenu,'reopened');
+  byId('selectResolution').click();await wait(250);
+  assert(!visible('videoResolutionMenu')&&current()===views.BasicSettings,'the opener closes its own list');
+  byId('selectFramerate').click();await wait(120);
+  d.body.click();await wait(250);
+  assert(!visible('videoFramerateMenu')&&current()===views.BasicSettings,'an outside click closes the list');
+  checks.push('close by opener and outside click');
+
+  // Choosing an item with the pointer takes effect at once and a quick reopen is not closed by Material's delayed hide.
+  byId('selectResolution').click();await wait(120);
+  d.querySelector('.videoResolutionMenu .mdl-menu__item[data-value="1280:720"]').click();
+  assert(saved().width===1280,'pointer choice is saved');
+  byId('selectResolution').click();await wait(40);
+  assert(visible('videoResolutionMenu')&&current()===views.SelectResolutionMenu,'reopening right after a choice stays open');
+  await wait(400);
+  assert(visible('videoResolutionMenu'),'Material\'s delayed hide does not close the reopened list');
+  await press(BACK);await wait(250);
+  checks.push('pointer choice and quick reopen');
+
+  // The Sound pane list.
+  shell.navigation.back();await wait(300);
+  d.querySelector('.settings-category[data-category="audioSettings"]').click();await wait(350);
+  assert(current()===views.AudioSettings,'Sound pane view');
+  byId('selectAudio').click();await wait(120);
+  assert(current()===views.SelectAudioMenu&&visible('audioConfigMenu'),'the audio list owns the view');
+  await press(DOWN);await press(ACCEPT);await wait(250);
+  assert(saved().audioChannels===6,'Down then Accept chooses 5.1');
+  assert(current()===views.AudioSettings,'the Sound pane is current again');
+  checks.push('sound list');
+
+  assert(errors.length===0,'browser errors: '+errors.join(' | '));
+  result.status='PASS';result.code='SETTINGS_MENUS_OK';
+}catch(error){result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);}
+fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});})();
+</script></body></html>

@@ -115,6 +115,13 @@
       "source_sha256": "d0cd85cd84ce97cc5ac0cf580532f16809b0fb87dcc7ca55889d76ec87100060",
       "destination": "ui/static/css/settings-experience.css",
       "adaptation": "verbatim copy, also listed in the UI import manifest"
+    },
+    {
+      "item": "nav.settings-popups",
+      "source": "wasm/platform/index.js",
+      "source_sha256": "199f9d60eb5fbfe3465bc1847580f47ade9cb5c1d254684a27fc5777fa2792d5",
+      "destination": "client/gateway/ui/settings-menus.mjs",
+      "adaptation": "registerMenu ported to an ES module: pane handlers keep saving the choice, so the item click is not intercepted and Material's delayed hide is ignored instead; dataset.value replaces jQuery data; registration waits for the deferred Material script"
     }
   ]
 }

@@ -6,6 +6,7 @@ import {Preferences} from '../src/preferences.mjs';
 import {install} from './settings-navigation.mjs';
 import {PictureSettings} from './settings-picture.mjs';
 import {SoundSettings} from './settings-sound.mjs';
+import {registerSettingsMenus} from './settings-menus.mjs';
 import {ControlsSettings} from './settings-controls.mjs';
 import {HostsSettings} from './settings-hosts.mjs';
 import {WakePlaySetting} from './settings-wake-play.mjs';
@@ -53,6 +54,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     new ControlsSettings({document,preferences}).mount(),
     new HostsSettings({document,preferences}).mount(),
   ];
+  registerSettingsMenus({document,scope});
   const wakePlay=new WakePlaySetting({document,storage}).mount();
   const streamProfiles=createStreamProfiles(storage);
   const trust=new TrustStore(storage);

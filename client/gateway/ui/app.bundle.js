@@ -68,6 +68,7 @@
       const { install } = __require2("client/gateway/ui/settings-navigation.mjs");
       const { PictureSettings } = __require2("client/gateway/ui/settings-picture.mjs");
       const { SoundSettings } = __require2("client/gateway/ui/settings-sound.mjs");
+      const { registerSettingsMenus } = __require2("client/gateway/ui/settings-menus.mjs");
       const { ControlsSettings } = __require2("client/gateway/ui/settings-controls.mjs");
       const { HostsSettings } = __require2("client/gateway/ui/settings-hosts.mjs");
       const { WakePlaySetting } = __require2("client/gateway/ui/settings-wake-play.mjs");
@@ -124,6 +125,7 @@
           new ControlsSettings({ document: document2, preferences }).mount(),
           new HostsSettings({ document: document2, preferences }).mount()
         ];
+        registerSettingsMenus({ document: document2, scope });
         const wakePlay = new WakePlaySetting({ document: document2, storage }).mount();
         const streamProfiles = createStreamProfiles(storage);
         const trust = new TrustStore(storage);
@@ -981,6 +983,86 @@
         }
       }
       __exports.SoundSettings = SoundSettings;
+    });
+    __defs.set("client/gateway/ui/settings-menus.mjs", function(__exports, __require2) {
+      const MENU_COMPONENT = "material-menu".replace(/(^|-)([a-z])/g, (_, __, letter) => letter.toUpperCase());
+      const MENUS = [
+        ["selectResolution", (views) => views.SelectResolutionMenu, true],
+        ["selectFramerate", (views) => views.SelectFramerateMenu, true],
+        ["selectBitrate", (views) => views.SelectBitrateMenu, false],
+        ["selectAudio", (views) => views.SelectAudioMenu, true],
+        ["selectCodec", (views) => views.SelectCodecMenu, true]
+      ];
+      function registerSettingsMenus({ document: document2 = globalThis.document, scope = globalThis } = {}) {
+        var _a;
+        const views = Views, navigation = Navigation, registered = [];
+        const register = (buttonId, viewOf, choosing) => {
+          var _a2;
+          const button = document2.getElementById(buttonId);
+          const menu = (_a2 = button == null ? void 0 : button.closest(".setting-option")) == null ? void 0 : _a2.querySelector(".mdl-menu");
+          const view = viewOf(views);
+          if (!button || !menu || !view) return false;
+          if (!menu[MENU_COMPONENT]) scope.componentHandler.upgradeElement(menu, MENU_COMPONENT);
+          const instance = menu[MENU_COMPONENT], hide = instance.hide;
+          if (instance.settingsRegistered) return false;
+          instance.settingsRegistered = true;
+          const outside = (event) => {
+            if (!menu.contains(event.target) && !button.contains(event.target)) instance.hide(true);
+          };
+          instance.show = function() {
+            this.settingsOpen = true;
+            menu.style.clip = "auto";
+            menu.parentElement.classList.add("is-visible");
+            document2.addEventListener("click", outside);
+          };
+          instance.hide = function(forced) {
+            if (this.closing_ && forced !== true) return;
+            this.settingsOpen = false;
+            document2.removeEventListener("click", outside);
+            hide.call(this);
+            if (navigation.isCurrent(view)) {
+              navigation.pop();
+              focusElement(buttonId);
+            }
+          };
+          if (choosing) menu.addEventListener("click", (event) => {
+            var _a3, _b;
+            const item = (_b = (_a3 = event.target).closest) == null ? void 0 : _b.call(_a3, ".mdl-menu__item");
+            if (item && !item.hasAttribute("disabled")) instance.hide(true);
+          });
+          button.addEventListener("click", (event) => {
+            if (instance.settingsOpen) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+              instance.hide(true);
+            } else {
+              closeActiveVisibleMenu();
+              const parent = button.closest("#audioSettings") ? views.AudioSettings : views.BasicSettings;
+              if (!navigation.isCurrent(parent)) navigation.change(parent);
+              unmark(parent.view.current());
+              parent.view.index = parent.view.func().indexOf(buttonId);
+              if (choosing) {
+                const value = String(button.dataset.value);
+                const selected = view.view.func().findIndex((item) => String(item.dataset.value) === value);
+                if (selected >= 0) view.view.index = selected;
+              }
+              focusElement(buttonId);
+              navigation.push(view);
+            }
+          }, true);
+          registered.push(menu);
+          return true;
+        };
+        const run = () => {
+          for (const [buttonId, viewOf, choosing] of MENUS) register(buttonId, viewOf, choosing);
+          document2.querySelectorAll(".videoBitrateMenu").forEach((menu) => menu.addEventListener("click", (event) => event.stopPropagation()));
+          return registered.length;
+        };
+        if ((_a = scope.componentHandler) == null ? void 0 : _a.upgradeElement) return run();
+        document2.addEventListener("DOMContentLoaded", run, { once: true });
+        return 0;
+      }
+      __exports.registerSettingsMenus = registerSettingsMenus;
     });
     __defs.set("client/gateway/ui/settings-controls.mjs", function(__exports, __require2) {
       class ControlsSettings {
@@ -8939,8 +9021,8 @@ Fingerprint: ${entry.fingerprint}`;
     });
     __defs.set("client/gateway/ui/focus-manager.mjs", function(__exports, __require2) {
       class FocusList {
-        constructor({ focusElement = null, blurElement = null } = {}) {
-          Object.assign(this, { focusElement, blurElement });
+        constructor({ focusElement: focusElement2 = null, blurElement = null } = {}) {
+          Object.assign(this, { focusElement: focusElement2, blurElement });
           this.items = [];
           this.position = -1;
         }
