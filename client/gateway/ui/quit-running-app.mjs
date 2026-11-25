@@ -4,8 +4,8 @@
 import {HOST_STOP_TIMEOUT_MS} from '../src/gateway-client.mjs';
 export class QuitRunningApp {
   constructor({document=globalThis.document,scope=globalThis,gateway=()=>null,record=()=>null,
-    onRefresh=()=>{},clock=globalThis,timeoutMs=HOST_STOP_TIMEOUT_MS}={}){
-    Object.assign(this,{document,scope,gateway,record,onRefresh,clock,timeoutMs});
+    onRefresh=()=>{},clock=globalThis,timeoutMs=HOST_STOP_TIMEOUT_MS,toast=()=>{}}={}){
+    Object.assign(this,{document,scope,gateway,record,onRefresh,clock,timeoutMs,toast});
     this.active=false;this.pending=false;this.timer=null;this.unsubscribe=null;this.listeners=[];
     this.mode='quit';this.switchApp=null;this.onSwitch=null;
   }
@@ -116,7 +116,9 @@ export class QuitRunningApp {
   }
   success(){
     if(!this.active)return;
+    const title=this.app?.title;
     this.close();
+    if(title)this.toast('Successfully quit '+title,2500);
     this.onRefresh();
     this.sync();
   }

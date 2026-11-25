@@ -31,6 +31,7 @@ export class WakeDialog {
     this.entry=entry??null;
     if(!this.entry){this.status('Choose a PC first.');return false;}
     this.el('wakeDialogOverlay').style.display='flex';
+    const title=this.el('wakeTitle');if(title)title.textContent='Wake PC — '+(this.entry.host??'');
     this.el('wakeDialog').showModal();
     try{const value=this.detected?.(this.entry);this.detectedMac=validWakeMac(String(value??'').toLowerCase())?String(value).toLowerCase():null;}
     catch(_){this.detectedMac=null;}

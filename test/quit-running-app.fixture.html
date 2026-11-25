@@ -41,6 +41,8 @@ function check(name,value){checks.push({name,value});}
     assert(byId('quitAppDialog').open===false&&ends===0,'cancel sends nothing');
     check('open','named + cancel');
 
+    const toasts=[],snackbar=d.querySelector('#snackbar'),material=Object.keys(snackbar).find(key=>/^Material/.test(key));
+    snackbar[material].showSnackbar=data=>toasts.push([data.message,data.timeout]);
     byId('quitRunningAppBtn').click();await wait(20);
     byId('continueQuitApp').click();
     byId('continueQuitApp').click();
@@ -50,6 +52,7 @@ function check(name,value){checks.push({name,value});}
     assert(byId('quitAppDialogText').textContent.includes('Stopping'),'stopping status shown');
     await emit({type:'host-session-status',state:'stopped'});
     assert(byId('quitAppDialog').open===false,'stopped closes the dialog');
+    assert(toasts.length===1&&/^Successfully quit /.test(toasts[0][0])&&toasts[0][1]===2500,'a toast names the game that was closed: '+JSON.stringify(toasts));
     assert(lists>=2,'library refreshed after the host stopped');
     assert(byId('quitRunningAppBtn').style.display==='none','button hides after the app stops');
     check('stopped','single request + refresh');

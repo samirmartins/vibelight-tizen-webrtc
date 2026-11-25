@@ -62,8 +62,13 @@ export class LibraryStore {
   list(record,filter='all',descending=false){
     if(!record)return [];
     return record.apps.filter(app=>filter==='all'||(filter==='favorites'?record.favorites:record.recent).includes(app.id))
-      .sort((a,b)=>filter==='recent'?record.recent.indexOf(a.id)-record.recent.indexOf(b.id):
-        Number(record.favorites.includes(b.id))-Number(record.favorites.includes(a.id))||
-        a.title.localeCompare(b.title,undefined,{numeric:true,sensitivity:'base'})*(descending?-1:1));
+      .sort((a,b)=>{
+        if(filter==='recent')return record.recent.indexOf(a.id)-record.recent.indexOf(b.id);
+        // The running game first, then the favorites, then by title (WASM 4.0.7 ConsoleLibrary.list).
+        const rank=app=>app.running===true?0:record.favorites.includes(app.id)?1:2;
+        if(rank(a)!==rank(b))return rank(a)-rank(b);
+        const order=a.title.localeCompare(b.title,undefined,{numeric:true,sensitivity:'base'});
+        return descending?-order:order;
+      });
   }
 }

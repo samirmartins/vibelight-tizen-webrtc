@@ -30,6 +30,7 @@ function check(name,value){checks.push({name,value});}
 
     byId('libraryWake').click();await wait(30);
     assert(byId('wakeDialog').open===true,'wake dialog opens');
+    assert(/^Wake PC — \S+/.test(byId('wakeTitle').textContent),'the title names the PC, as the release does: '+byId('wakeTitle').textContent);
     assert(shell.wake.entry?.fingerprint===fingerprint,'wake resolves the opened PC');
     assert(byId('wakeDetected').disabled===false,'detected MAC enables the button');
     byId('wakeDetected').click();await wait(20);

@@ -275,7 +275,8 @@
           gateway: () => library.client,
           record: () => library.record,
           onRefresh: () => library.refresh(),
-          clock: scope
+          clock: scope,
+          toast: (message, timeout) => toast(message, timeout)
         }).mount();
         const discovery = new NativeGatewayDiscovery();
         const hosts = new HostsScreen({
@@ -2860,7 +2861,7 @@
           this.onStatus(text);
         }
         open(entry = this.currentEntry ? this.currentEntry() : this.entry) {
-          var _a, _b, _c;
+          var _a, _b, _c, _d;
           if (this.inGame()) {
             this.status("Wake PC is only available in menus.");
             return false;
@@ -2871,9 +2872,11 @@
             return false;
           }
           this.el("wakeDialogOverlay").style.display = "flex";
+          const title = this.el("wakeTitle");
+          if (title) title.textContent = "Wake PC — " + ((_a = this.entry.host) != null ? _a : "");
           this.el("wakeDialog").showModal();
           try {
-            const value = (_a = this.detected) == null ? void 0 : _a.call(this, this.entry);
+            const value = (_b = this.detected) == null ? void 0 : _b.call(this, this.entry);
             this.detectedMac = validWakeMac(String(value != null ? value : "").toLowerCase()) ? String(value).toLowerCase() : null;
           } catch (_) {
             this.detectedMac = null;
@@ -2883,7 +2886,7 @@
             detected.disabled = !this.detectedMac;
             detected.title = this.detectedMac ? "" : "No valid detected MAC. Connect to Sunshine first, or keep your saved MAC.";
           }
-          this.el("wakeMac").value = (_c = this.store.mac(this.entry.fingerprint)) != null ? _c : (_b = this.detectedMac) != null ? _b : "";
+          this.el("wakeMac").value = (_d = this.store.mac(this.entry.fingerprint)) != null ? _d : (_c = this.detectedMac) != null ? _c : "";
           this.status("");
           this.el("wakeMac").focus();
           return true;
@@ -3554,9 +3557,11 @@
           onRefresh = () => {
           },
           clock = globalThis,
-          timeoutMs = HOST_STOP_TIMEOUT_MS
+          timeoutMs = HOST_STOP_TIMEOUT_MS,
+          toast = () => {
+          }
         } = {}) {
-          Object.assign(this, { document: document2, scope, gateway, record, onRefresh, clock, timeoutMs });
+          Object.assign(this, { document: document2, scope, gateway, record, onRefresh, clock, timeoutMs, toast });
           this.active = false;
           this.pending = false;
           this.timer = null;
@@ -3746,8 +3751,11 @@
           if (message.state === "failed" || message.state === "error") this.fail(String((_c = (_b = message.message) != null ? _b : message.detail) != null ? _c : "Could not stop the app."));
         }
         success() {
+          var _a;
           if (!this.active) return;
+          const title = (_a = this.app) == null ? void 0 : _a.title;
           this.close();
+          if (title) this.toast("Successfully quit " + title, 2500);
           this.onRefresh();
           this.sync();
         }
@@ -6232,7 +6240,13 @@ Fingerprint: ${entry.fingerprint}`;
         }
         list(record, filter = "all", descending = false) {
           if (!record) return [];
-          return record.apps.filter((app) => filter === "all" || (filter === "favorites" ? record.favorites : record.recent).includes(app.id)).sort((a, b) => filter === "recent" ? record.recent.indexOf(a.id) - record.recent.indexOf(b.id) : Number(record.favorites.includes(b.id)) - Number(record.favorites.includes(a.id)) || a.title.localeCompare(b.title, void 0, { numeric: true, sensitivity: "base" }) * (descending ? -1 : 1));
+          return record.apps.filter((app) => filter === "all" || (filter === "favorites" ? record.favorites : record.recent).includes(app.id)).sort((a, b) => {
+            if (filter === "recent") return record.recent.indexOf(a.id) - record.recent.indexOf(b.id);
+            const rank = (app) => app.running === true ? 0 : record.favorites.includes(app.id) ? 1 : 2;
+            if (rank(a) !== rank(b)) return rank(a) - rank(b);
+            const order = a.title.localeCompare(b.title, void 0, { numeric: true, sensitivity: "base" });
+            return descending ? -order : order;
+          });
         }
       }
       __exports.cleanApps = cleanApps;

@@ -112,7 +112,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     mac:entry=>wakeStore.wakeMac(entry.fingerprint),transport:()=>wake.transport});
   quit=new QuitRunningApp({document,scope,
     gateway:()=>library.client,record:()=>library.record,
-    onRefresh:()=>library.refresh(),clock:scope}).mount();
+    onRefresh:()=>library.refresh(),clock:scope,toast:(message,timeout)=>toast(message,timeout)}).mount();
   const discovery=new NativeGatewayDiscovery();
   const hosts=new HostsScreen({document,trust,scope,preferences,
     discoveryFactory:()=>discovery,networkInfo:tvNetworkInfo,

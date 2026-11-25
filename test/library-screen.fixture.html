@@ -50,14 +50,14 @@ function check(name,value){checks.push({name,value});}
     assert(cards().length===2,'two games rendered');
     assert(shell.library.client instanceof GatewayClient&&shell.library.client.ready,'real GatewayClient authenticated');
     check('catalog-contract','actual GatewayClient envelope consumed by the actual library UI');
-    assert(cards()[0].textContent.includes('Alpha')&&cards()[1].textContent.includes('Beta'),'titles rendered');
-    assert(cards()[1].querySelector('.console-card-badge').textContent==='Resume','running game shows Resume');
+    assert(cards()[0].textContent.includes('Beta')&&cards()[1].textContent.includes('Alpha'),'titles rendered, the running game first as in the release');
+    assert(cards()[0].querySelector('.console-card-badge').textContent==='Resume','running game shows Resume');
     assert(byId('libraryStatus').textContent==='PC online · 2 games','status counts games');
     for(const id of ['libraryWake','libraryPlay','libraryFavorite','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'])
       assert(byId(id).getClientRects().length>0,id+' is visible in the connected library');
     assert(byId('header-title').textContent==='Library','the connected header identifies the library');
     await wait(200);
-    assert(cards()[0].querySelector('img').src.startsWith('blob:'),'cached cover is rendered as a blob URL');
+    assert(cards()[1].querySelector('img').src.startsWith('blob:'),'cached cover is rendered as a blob URL');
     assert(cacheMap.size===1,'downloaded cover is cached');
     const firstArt=artCalls[1];
     assert(byId('libraryPlay').disabled===false,'Play is wired to the session');
@@ -74,10 +74,10 @@ function check(name,value){checks.push({name,value});}
     check('play-resume','same app resumes; different app carries switch');
     check('open','PC online · 2 games');
 
-    cards()[0].click();await wait(20);
+    byId('game-container-1').click();await wait(20);
     assert(shell.library.selected==='1','card selection stored');
     byId('libraryFavorite').click();await wait(20);
-    assert(cards()[0].querySelector('.console-card-badge').textContent==='★','favorite badge');
+    assert(byId('game-container-1').querySelector('.console-card-badge').textContent==='★','favorite badge');
     assert(byId('libraryFavorite').getAttribute('aria-pressed')==='true','favorite state reflected');
     byId('libraryFavorites').click();await wait(20);
     assert(cards().length===1&&cards()[0].id==='game-container-1','favorites filter');
@@ -86,9 +86,11 @@ function check(name,value){checks.push({name,value});}
     byId('libraryAll').click();await wait(20);
     assert(cards().length===2,'all filter restores');
     shell.library.select('1');byId('libraryFavorite').click();await wait(20);
-    assert(cards()[0].querySelector('.console-card-badge').textContent==='','favorite cleared for the ordering check');
+    assert(byId('game-container-1').querySelector('.console-card-badge').textContent==='','favorite cleared for the ordering check');
     check('filters','favorite/recent/all');
 
+    // The running game is always first; the direction of the title order is seen with no game running.
+    shell.library.record.apps.forEach(app=>{app.running=false;});
     shell.preferences.save({...shell.preferences.load(),sortAppsDescending:true});
     shell.library.render();await wait(20);
     assert(cards()[0].id==='game-container-2','descending order puts Beta first');
@@ -112,6 +114,7 @@ function check(name,value){checks.push({name,value});}
       }
       check('layout',`${width}x${height}`);
     }
+    shell.library.record.apps.forEach(app=>{app.running=false;});shell.library.select('1');shell.library.render();await wait(20);
     let launched=null;shell.library.onLaunch=app=>{launched=app;};
     assert(shell.library.focusId==='1','first card is focused');
     shell.onKey({key:'ArrowDown'});await wait(20);
@@ -141,7 +144,7 @@ function check(name,value){checks.push({name,value});}
     check('dpad','move/launch/back');
     d.querySelector('#host-grid .host-container').click();await wait(200);
     assert(artCalls[1]===firstArt,'cached cover is not downloaded again');
-    assert(cards()[0].querySelector('img').src.startsWith('blob:'),'cached cover renders on reopen');
+    assert(byId('game-container-1').querySelector('img').src.startsWith('blob:'),'cached cover renders on reopen');
     check('cover-cache','hit on reopen');
     assert(byId('libraryHomeBtn').style.display==='none','Home is hidden inside the library');
     assert(byId('libraryPCsBtn').style.display!=='none','PCs is available inside the library');

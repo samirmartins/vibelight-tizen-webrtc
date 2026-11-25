@@ -22,7 +22,7 @@ async function load(f,entries=apps){const pending=f.library.refresh();f.respond(
 test('the actual gateway envelope reaches the library without changing the client contract',async()=>{
   const f=fixture();assert.equal(await load(f),true);
   assert.deepEqual(f.library.record.apps,apps);assert.equal(f.library.focusId,'7');assert.equal(f.library.selected,'7');
-  assert.deepEqual(f.renders.at(-1),apps);assert.equal(f.statuses.at(-1),'PC online · 2 games');
+  assert.deepEqual(f.renders.at(-1),[apps[1],apps[0]],'the running game is listed first, as in the release');assert.equal(f.statuses.at(-1),'PC online · 2 games');
   assert.deepEqual(JSON.parse(f.requests[0].payload.text),{version:1,type:'get-apps'});
   assert.equal(f.client.pending.size,0);assert.equal(f.timers.size,0);f.client.close();
 });

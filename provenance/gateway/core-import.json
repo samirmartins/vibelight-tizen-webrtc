@@ -1440,7 +1440,7 @@
     {
       "destination": "client/gateway/src/library-store.mjs",
       "reason": "Descending library order option while keeping favorites first and the recent order.",
-      "sha256": "79653739f5929f746aecbc041de23af8ba2a60e5dac30e613b0613350a0e2740"
+      "sha256": "8cff1d383375b7206c51bd249c6a58c7e08bf703ee65048498f5418f9a4494e2"
     },
     {
       "destination": "client/gateway/src/media-negotiation.mjs",
@@ -2044,12 +2044,12 @@
     },
     {
       "destination": "client/gateway/tests/library-catalog.test.mjs",
-      "sha256": "56fc70ab05b6bfaef5d4809dd673795d5891a5daec75a3b55c4c8c5e765b0e76",
+      "sha256": "e4f39fd6b7e298a6fed2e549110a0a109c51eccf86a46d6f78cd85be7d49d13b",
       "note": "Real GatewayClient, LibraryScreen and LibraryStore contract regression: nonempty/empty/malformed catalogs, refresh, favorite/focus, running app, errors and retry."
     },
     {
       "destination": "test/library-screen.fixture.html",
-      "sha256": "c78a7cc9d7df0f16d8193bd843b844d86512b11f543ee1e53070ddae542357b4",
+      "sha256": "c8ff6c58a09d3e1aee73c359d5bfe0072ec20da563920e367e68b6b90602845b",
       "note": "Canonical DOM with the actual GatewayClient and synthetic signaling transport; authentication, catalog envelopes, covers, favorite/filter/focus, Play/Resume and 720p/1080p/4K."
     },
     {
@@ -2059,12 +2059,12 @@
     },
     {
       "destination": "test/quit-running-app.fixture.html",
-      "sha256": "0068f55896cbf5f3a0fbf3d766b763b419b3252f6139572542d885bba04a0609",
+      "sha256": "c964ac1938505a73486d74b658610723ac3872f5c8608eb82a996255effb3015",
       "note": "Canonical Quit/switch UI consumer with actual host-session-status failed/message contract."
     },
     {
       "destination": "test/wake-dialog.fixture.html",
-      "sha256": "8368afa7d8bc478a71ee4c492d65f936d30454fb4cf522fde9faa678567b76fb",
+      "sha256": "ac627257be233c64b9d47f36c08986d313d73ceb57bea13c8d3e8802e5652421",
       "note": "Canonical WoL form consumer with current-PC resolution, detected MAC, menu-only validation and unchanged helper boundary."
     },
     {
@@ -2097,12 +2097,12 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "f09c316164df1dd4dfcbb412ca825748f631c3145b4e7f3a656442f59ad5c704"
+      "sha256": "9cf74f67d1a0a014a3815ecfbc7bd7671ae6a9e3c14d885cc52561f3cb50af16"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",
       "note": "Canonical Quit/switch confirmation; actual failed/message terminal handling, ignore unsolicited/stale status, cancellable bounded wait aligned with the GatewayClient host-stop transaction.",
-      "sha256": "518cbe60d993c1e6b70c24564ee138296904348db93b27e559d9e2b41690fb35"
+      "sha256": "7e55f1e965fd1723c581d51510980d70e0da8f2aad65a481591eed2d28d88ffe"
     },
     {
       "destination": "client/gateway/ui/settings-picture.mjs",
@@ -2127,7 +2127,7 @@
     {
       "destination": "client/gateway/ui/wake-dialog.mjs",
       "note": "Reuse the canonical wake helper; resolve active PC at open and associate detected MAC with the selected PC, preserving explicit host-menu targets.",
-      "sha256": "69143b43ae7ddcfa1a7653741c3657f5dcd961723808a0f777cbc6c5ace88552"
+      "sha256": "223b23ae6913cf0ef33087f99e47c8829f8ec730d7b6951fa7322c6fde4a1897"
     },
     {
       "destination": "client/gateway/tests/batch-one.test.mjs",
