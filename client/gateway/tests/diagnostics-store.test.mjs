@@ -119,3 +119,10 @@ test('fractional monotonic clocks are saved as integer milliseconds',()=>{
   assert.equal(result.record.savedAt,61234);
   assert.equal(result.record.context.recordedMs,60234);
 });
+
+test('an optional facts line is accepted only as a short string',()=>{
+  const base=record();
+  assert.equal(validDiagnostic({...base,context:{...base.context,facts:'Chromium 120 · Tizen 9.0'}}),true);
+  for(const facts of [42,{},[],null,'x'.repeat(513)])
+    assert.equal(validDiagnostic({...base,context:{...base.context,facts}}),false,JSON.stringify(facts)?.slice(0,20));
+});

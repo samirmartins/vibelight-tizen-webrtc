@@ -10,6 +10,7 @@ import {StreamOverlay} from '../src/stream-overlay.mjs';
 import {StreamMenu} from './stream-menu.mjs';
 import {StreamStartup} from './stream-startup.mjs';
 import {GameDiagnostics} from './statistics-view.mjs';
+import {describeMediaFacts} from '../src/media-facts.mjs';
 import {createStreamShortcuts} from '../src/stream-shortcuts.mjs';
 import {createStreamText} from '../src/stream-text.mjs';
 import {globalValues,applyProfile,profileSuffix} from '../src/stream-profile-settings.mjs';
@@ -90,7 +91,9 @@ export class GameScreen {
     this.overlay.session=this.session;
     this.diagnostics=new GameDiagnostics({document:this.document,storage:this.storage,clock:this.scope,scope:this.scope,
       overlay:this.overlay,factories:undefined,samplerFactory:this.factories.sampler??null});
-    this.diagnostics.bind({title,appId,settings,getStats:()=>media.peer?.getStats?.(),getPeer:()=>media.peer,video});
+    this.diagnostics.bind({title,appId,settings,getStats:()=>media.peer?.getStats?.(),getPeer:()=>media.peer,video,
+      facts:()=>{const engine=media.mediaFacts?.()??{};
+        return describeMediaFacts({userAgent:this.scope.navigator?.userAgent,hints:engine.hints,extension:engine.extension,gateway:this.session?.mediaFacts});}});
     this.warnings?.bindSession(this.session);
     try{
       this.overlay.terminate();
@@ -153,7 +156,9 @@ export class GameScreen {
     this.startup.finish();
     this.startupFailed=false;
     if(!this.inGame&&!this.session)return false;
-    const session=this.session;this.session=null;
+    const session=this.session;
+    this.diagnostics?.snapshotFacts?.();
+    this.session=null;
     // dispose() may synchronously report idle through the session callback.
     this.inGame=false;this.scope.isInGame=false;
     try{session?.dispose?.();}catch(_){/* Local resources only. */}

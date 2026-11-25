@@ -1,5 +1,6 @@
 import {defaults} from './preferences.mjs';
 import {verifyMediaSdp,requestSurroundAnswer} from './media-negotiation.mjs';
+import {playoutExtensionNegotiated} from './media-facts.mjs';
 // A receiver hint, not an adaptive jitter ceiling. Zero asks the browser for
 // the lowest playout delay it is willing to honor; a browser may clamp or ignore it.
 export const LOW_LATENCY_PLAYOUT_HINT=0;
@@ -31,8 +32,17 @@ export class WebRtcMedia {
     this.onReady=()=>{};
     this.onConnectionLost=reason=>this.onFailure(reason);
     this.settings={...defaults};
+    this.facts={hints:null,extension:false};
   }
   prepare(settings){this.settings={...settings};}
+  // Which playout mechanisms this engine accepted in the current session (nothing is polled).
+  mediaFacts(){return {hints:this.facts.hints?{...this.facts.hints}:null,extension:this.facts.extension};}
+  noteHint(receiver,kind){
+    const applied=applyLowLatencyPlayout(receiver,kind==='video'?VIDEO_PLAYOUT_FLOOR_MS:LOW_LATENCY_PLAYOUT_HINT);
+    this.facts.hints={video:false,audio:false,...this.facts.hints};
+    if(kind==='video'||kind==='audio')this.facts.hints[kind]=this.facts.hints[kind]||applied;
+    return applied;
+  }
   async offer(message,active=()=>true) {
     if (this.sessionId===message.sessionId && this.peer) throw new Error('Duplicate media offer');
     this.close();
@@ -51,7 +61,7 @@ export class WebRtcMedia {
     };
     peer.ontrack=event=>{
       if(!current()){event.track.stop();return;}
-      applyLowLatencyPlayout(event.receiver,event.track?.kind==='video'?VIDEO_PLAYOUT_FLOOR_MS:LOW_LATENCY_PLAYOUT_HINT);
+      this.noteHint(event.receiver,event.track?.kind);
       if(!['video','audio'].includes(event.track.kind)||stream.getTracks().some(t=>t.kind===event.track.kind)) {
         this.onFailure('Unexpected media track');this.close();return;
       }
@@ -83,6 +93,7 @@ export class WebRtcMedia {
     if(this.settings.audioChannels===2)answer.sdp=requestStereo(answer.sdp);
     else answer.sdp=requestSurroundAnswer(answer.sdp,message.sdp,this.settings);
     verifyMediaSdp(answer.sdp,this.settings);
+    this.facts.extension=playoutExtensionNegotiated(answer.sdp);
     await peer.setLocalDescription(answer);
     if(current()){
       verifyMediaSdp(peer.localDescription.sdp,this.settings);
@@ -102,7 +113,7 @@ export class WebRtcMedia {
     if(peer){peer.ontrack=peer.onicecandidate=peer.ondatachannel=peer.onconnectionstatechange=peer.oniceconnectionstatechange=null;
       for(const track of this.stream?.getTracks()??[]){track.enabled=false;track.stop();}peer.close();}
     this.video.pause();this.video.srcObject=null;this.stream=null;this.sessionId=0;
-    this.remote=false;this.candidates.length=0;
+    this.remote=false;this.candidates.length=0;this.facts={hints:null,extension:false};
   }
 }
 function requestStereo(sdp) {

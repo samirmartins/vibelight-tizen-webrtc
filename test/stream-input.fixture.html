@@ -19,7 +19,7 @@ function check(name,value){checks.push({name,value});}
     for(let attempt=0;attempt<60&&!w.__vibelightShell;attempt++)await wait(50);
     assert(w.__vibelightShell,'shell booted: '+(w.__bootError||'none'));
     const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
-    const FP='a'.repeat(64),sent=[];let stateCb=null;
+    const FP='a'.repeat(64),sent=[];let stateCb=null,gone=false;
     shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:FP,deviceId:'b'.repeat(32),token:'c'.repeat(64)});
     shell.hosts.render();
     shell.library.clientFactory=()=>({
@@ -28,11 +28,11 @@ function check(name,value){checks.push({name,value});}
     });
     shell.game.factories={
       sampler:()=>({active:false,start(){},stop(){return {groups:{},notes:[]};},snapshot(){return {live:{},groups:{},samples:1,durationMs:1};}}),
-      media:()=>({}),
+      media:()=>({mediaFacts:()=>gone?{hints:null,extension:false}:{hints:{video:true,audio:false},extension:true}}),
       input:()=>({attach(){},channel(){},prepare(){},start(){},stop(){},suppress(){},
         send(message){throw new Error('masked sends must not be used for user actions: '+JSON.stringify(message));},
         sendUser(message){sent.push(message);}}),
-      session:(gw,media,input,onState)=>{stateCb=onState;return {start:async()=>{},dispose(){},disconnect(){return true;},
+      session:(gw,media,input,onState)=>{stateCb=onState;return {mediaFacts:{version:1,type:'media-facts',playoutDelayNegotiated:true,networkPriority:'marked'},start:async()=>{},dispose(){this.mediaFacts=null;gone=true;},disconnect(){return true;},
         endHostGame(){return Promise.resolve();},isPending(){return false;},isEndingHostGame(){return false;}};}
     };
     d.querySelector('#host-grid .host-container').click();await wait(80);
@@ -61,6 +61,20 @@ function check(name,value){checks.push({name,value});}
     overlay.setText('日'.repeat(12)+'😀');overlay.select(1);overlay.accept();
     const texts=sent.filter(m=>m.type==='text').map(m=>m.text);
     assert(texts.join('')==='日'.repeat(12)+'😀'&&texts.length===2&&texts.every(t=>new TextEncoder().encode(t).length<=32),'text blocks of at most 32 bytes, got '+JSON.stringify(texts));
+
+    // ---- Engine and gateway facts reach the saved diagnosis ----
+    overlay.close(true);await wait(30);assert(overlay.open(),'menu opens for statistics');
+    overlay.select(2);overlay.accept();await wait(30);
+    assert(shell.game.diagnostics.isRecording()===true,'recording started by the user');
+    // Leaving the game closes the session and the media first; the facts must already have been read.
+    shell.game.exit();await wait(60);
+    assert(gone===true,'the session was disposed before the record was closed');
+    const saved=JSON.parse(w.localStorage.getItem('vibelight.diagnosticHistory.v2')??'null');
+    assert(saved,'a diagnosis was saved');
+    const record=(saved.records??saved)[0];
+    assert(/^Chromium \d+ · playout hint video yes, audio no · extension negotiated yes · gateway sent it yes · network priority marked$/.test(record.config.facts),'the saved record carries the facts, got '+JSON.stringify(record.config.facts));
+    assert(record.details.at(-1)[0]==='Playout and engine'&&record.details.at(-1)[1]===record.config.facts,'the technical details show the same line');
+    check('media-facts',true);
     check('in-game-input',true);
     result.status='PASS';result.code='STREAM_INPUT_OK';
   }catch(error){result.code=String(error&&error.message||error);}

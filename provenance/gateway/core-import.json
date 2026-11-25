@@ -1460,7 +1460,7 @@
     {
       "destination": "client/gateway/src/session-controller.mjs",
       "reason": "Retain host-stop confirmation ownership after media closure; success releases resources, failures keep healthy media or show a cancellable failed-stop panel; generation guards prevent late results affecting another play. Preserve menu-owned refresh samples across session construction and leave restart ownership to menus.",
-      "sha256": "3c3c7440ca0e2f32351ecedab6ef4620ae9929bb25af3d4c3c7bff67db154907"
+      "sha256": "1b1fe1692e56366cea1b3b250140b32364bddf81e210aee46d5c3996aecc9a67"
     },
     {
       "destination": "client/gateway/src/trust-store.mjs",
@@ -1470,12 +1470,12 @@
     {
       "destination": "client/gateway/src/webrtc-media.mjs",
       "reason": "Set feature-detected receiver playout hints to zero for the lowest requested delay; best-effort hint, not an adaptive ceiling.",
-      "sha256": "1d1840e26abe40e7341e70ceea8a9089c11e3596e739f5cd7685d206dac37afe"
+      "sha256": "8a7c306d650891043bd7c912d6da29cc31a8df81c0712182abed4a82f26e3dc3"
     },
     {
       "destination": "client/gateway/tests/client.test.mjs",
       "reason": "Cover receiver playout hint application and integration with track events.",
-      "sha256": "9ff24872994251b98f637a9afecd65ed469b78c8e085d79e2ce7dd3862cfb8af"
+      "sha256": "cf2bc454743c91cb18f5a3b8ff0d6fc2a4021276d5fe24c1e24ac6f6d336b757"
     },
     {
       "destination": "client/gateway/tests/gameplay.test.mjs",
@@ -1495,17 +1495,17 @@
     {
       "destination": "gateway/src/gateway/GatewayProtocol.cpp",
       "reason": "Parse explicit resume-session through the strict settings parser and advertise resume-v1 support.",
-      "sha256": "820c4d4f2788cb1bf142397e872a22241fde97d97ee35db03f7adf58e01f5ae2"
+      "sha256": "88faf77bf5bdfc5ade8e8b40237765d423a0d310c44ce6173656e6ebbc46da09"
     },
     {
       "destination": "gateway/src/gateway/GatewayProtocol.h",
       "reason": "Add an explicit resume-session variant preserving the validated settings schema.",
-      "sha256": "8c3638245d68d436410559790b342ec7fc348b2c88efe16cf8eeb49129c544e0"
+      "sha256": "43ae7181ea6aca35f47ae6a5e40605cec0d5bb5f1274a59ad3daed9245eff301"
     },
     {
       "destination": "gateway/src/main.cpp",
       "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared factory and apply the negotiated playout-delay; keep the process out of Windows background throttling during a Moonlight session; no diagnostic-only profile logging.",
-      "sha256": "14b6aaf208ac39accdd4e2e823c0aa2e120ff842dbd3d2d557c19e0c4270e56c"
+      "sha256": "8e1b2776d4fc1d5e9bed22e22f4018f702fd3b8f5d83a96fb01fc423a1a00fca"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -1575,7 +1575,7 @@
     {
       "destination": "gateway/tests/GatewayProtocolTest.cpp",
       "reason": "Cover H.264 4K SDP, refreshRateX100 and connection-status payloads.",
-      "sha256": "fb12c6a480173db870b04442078dbd7dbb35ee1dbdb8aca99d826c025b6313c0"
+      "sha256": "1012375b562aedfa138123663de38e64e2d0118267b5f82f2dcea24d34952faf"
     },
     {
       "destination": "gateway/tests/MoonlightInputBridgeV2Test.cpp",
@@ -1850,7 +1850,7 @@
     },
     {
       "destination": "tools/run_gateway_checks.py",
-      "sha256": "5fc526ea810b466decdea2bcccc828b30818adbe874cb83c862790a970c80dbc",
+      "sha256": "e6bcc48ec298bd568b013afc64c97382d0d1fe31fee6a02c98c9ac46c6785422",
       "note": "Source-verified native-unit/JS check orchestrator including batch-one and batch-two regressions; JS-only uses a verified unchanged protocol probe, never builds the product.",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
@@ -1879,7 +1879,7 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-store.mjs",
-      "sha256": "ece667a371c06d6aa6b1120ec7e6432274009a2a079c3985f81a017dd9eb2219",
+      "sha256": "4ec42ee7b703b9729b45617ff0b8d07047641928d0488376db37186aba256c8f",
       "note": "Read current persisted diagnostics before list/get/compare and mutations; preserve only explicit unsaved additions, keep ten records, never overwrite unreadable history, and commit deletion only after successful persistence. Existing v1 schema and saved=false in-memory additions preserved."
     },
     {
@@ -1937,7 +1937,7 @@
     },
     {
       "destination": "client/gateway/tests/session-recovery.test.mjs",
-      "sha256": "f01edff69068eab52ebb8738d4ab13a575d7c35a0039b71721fa057c20dfe4b3",
+      "sha256": "7c4c26186a40d9ec1cf5760040e14840d6d1fdb59f1e4e5e9074fd8464165567",
       "note": "Clocked consumer tests of bounded live-session recovery, frozen settings, unsupported/changed/closed host, late auth, cancellation/visibility, input gating and explicit End game."
     },
     {
@@ -2004,7 +2004,7 @@
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "3df6cc79a09b9aeecb88d43613e74beec528a60e5b36e679f3d7aa1ebeb69b12",
+      "sha256": "2d8d3632fb9c2e2c4d5b873f94d765733487d74a3a8934b3478bb0b6c2ec3e6d",
       "note": "Compact opt-in live summary, complete local records and recovery observer lifecycle; hiding keeps recording."
     },
     {
@@ -2014,7 +2014,7 @@
     },
     {
       "destination": "client/gateway/ui/game-screen.mjs",
-      "sha256": "56b1dd4dbcaf4aa4dbcaa206aa7ccfc1289bca822b84ecf5120d89ea44b4ead9",
+      "sha256": "a3970c0584ca9c8050ec07521dacc67dfea1ae27c5976ef91515a2853f74cf1d",
       "note": "Record successful play once per logical session, preserve PC client identity, and reuse the localized cancellable panel after a failed host stop with media lost."
     },
     {
@@ -2029,7 +2029,7 @@
     },
     {
       "destination": "client/gateway/tests/diagnostics-store.test.mjs",
-      "sha256": "1589a216d67c2333c7b818a7f0f28d7edc9314743bfae3be36335dd3b92bfe88",
+      "sha256": "df409568ebe9f7220451ceda56683bf3a57889edafb219eb2f8bf37bef9a656a",
       "note": "Opt-in last-ten records, single deletion, stored A/B values, coverage/unit mismatch, unavailable sources and configuration differences."
     },
     {

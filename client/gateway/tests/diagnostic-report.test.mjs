@@ -61,3 +61,16 @@ test('the in-game panel shows the same nine rows from the latest window',()=>{
   assert.equal(rows[1][1],'PC/Rx/Player/Browser 59.9/60.0/60.0/55.6');
   assert.equal(streamText({}),'');
 });
+
+test('the media facts line reaches the saved diagnosis as one extra technical row, and a record without it is unchanged',()=>{
+  const facts='Chromium 120 · Tizen 9.0 · playout hint video yes, audio yes · extension negotiated yes · gateway sent it yes · network priority marked';
+  const withFacts=reportFromRecord({...record,context:{...record.context,facts}},{tv:'Neo QLED',tizen:'9.0'});
+  assert.equal(withFacts.config.facts,facts);
+  assert.deepEqual(withFacts.details.at(-1),['Playout and engine',facts]);
+  assert.deepEqual(withFacts.details.slice(0,-1).map(row=>row[0]),['Clock*','Host cadence','Player cadence','Frame load','TV work','TV / JS','Observations','Trend']);
+  assert.equal(DiagnosticHistory.valid(withFacts),true,'the record stays valid for the history');
+  const without=reportFromRecord(record,{tv:'Neo QLED',tizen:'9.0'});
+  assert.equal(without.config.facts,undefined);assert.equal(without.details.length,8);
+  for(const bad of [42,{},['x'],'x'.repeat(513)])
+    assert.equal(reportFromRecord({...record,context:{...record.context,facts:bad}}).config.facts,undefined,'an invalid facts value is dropped, never stored');
+});

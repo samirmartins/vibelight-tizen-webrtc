@@ -55,8 +55,9 @@ export class GameDiagnostics {
       bar?.MaterialSnackbar?.showSnackbar({message:this.scope.MenuI18n?.text?.(message)??message,timeout:5000});
     }catch(_){/* A missing toast container never affects recording. */}
   }
-  bind({title,appId,settings,getStats,getPeer,video}){
+  bind({title,appId,settings,getStats,getPeer,video,facts=null}){
     this.finish();
+    this.facts=facts;this.lastFacts=null;
     this.startedAt=this.clock.now?.()??Date.now();
     this.sampler=this.samplerFactory?.()??new WebRtcDiagnosticsSampler({
       getStats,getPeer,video,clock:this.clock,fps:settings?.fps??60});
@@ -93,6 +94,10 @@ export class GameDiagnostics {
     this.view.show(this.sampler.snapshot(),this.session.context.settings);
     return true;
   }
+  // Read the playout facts while the session and media still exist; closing them clears what they know.
+  snapshotFacts(){
+    try{const facts=this.facts?.();if(typeof facts==='string'&&facts)this.lastFacts=facts;}catch(_){/* Optional. */}
+  }
   finish(){
     this.recoverVisible=undefined;
     this.view.destroy();
@@ -100,6 +105,9 @@ export class GameDiagnostics {
     const session=this.session;this.session=null;
     this.sampler.onSample=null;
     session.context.durationMs=Math.max(0,(this.clock.now?.()??Date.now())-this.startedAt);
+    // The playout mechanisms are read once, when the record is closed; a failing provider never loses the record.
+    const facts=this.lastFacts;this.lastFacts=null;
+    if(typeof facts==='string'&&facts&&facts.length<=512)session.context.facts=facts;
     const result=session.finish();
     if(result)this.notifyUser(result.saved?'Saved on this TV. Settings → Diagnosis → History.':'Could not save diagnosis. Previous history was preserved.');
     if(this.overlay&&this.overlay.diagnostics===this)this.overlay.diagnostics=null;

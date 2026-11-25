@@ -1,5 +1,6 @@
 import {streamRequest} from './preferences.mjs';
 import {DisplayRefresh} from './display-refresh.mjs';
+import {validMediaFacts} from './media-facts.mjs';
 
 export class SessionController {
   constructor(gateway,media,input,onState=()=>{},clock=globalThis,refresh=null,{reconnect=null,canRecover=()=>true}={}) {
@@ -11,6 +12,8 @@ export class SessionController {
     this.state='idle';this.generation=0;this.sessionId=0;this.appId=null;this.offerReceived=false;this.ice=[];
     this.disposed=false;this.hostStreaming=false;this.playbackReady=false;this.ending=false;
     this.connection=null;this.onConnectionStatus=()=>{};
+    // What the gateway reported about the media path (validated); it only informs the diagnosis record.
+    this.mediaFacts=null;this.onMediaFacts=()=>{};
     this.onProgress=()=>{};
     this.onError=()=>{};
     Object.assign(this,{reconnect,canRecover});
@@ -43,6 +46,7 @@ export class SessionController {
   async start(appId,settings,{switching=false}={}){
     if(this.disposed)throw new Error('Session controller is disposed');
     if(this.state!=='idle')throw new Error('A stream is already starting or active');
+    this.mediaFacts=null;
     this.refresh?.stop?.();
     const rate=this.refresh?.rateX100?.(settings.fps);
     const measured=rate===undefined?settings:{...settings,refreshRateX100:rate};
@@ -71,6 +75,10 @@ export class SessionController {
     }
     if(this.state==='stopping'){
       if(message.type==='session-status'&&message.state==='idle')this.localClose();
+      return;
+    }
+    if(message.type==='media-facts'){
+      if(validMediaFacts(message)){this.mediaFacts=message;this.onMediaFacts(message);}
       return;
     }
     if(message.type==='connection-status'){

@@ -4440,6 +4440,8 @@
           bitrate: number(settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null,
           stream: streamText(settings)
         };
+        const facts = typeof context.facts === "string" && context.facts.length <= 512 ? context.facts : null;
+        if (facts) config.facts = facts;
         const nativeMs = value(groups, "Coverage", "durationMs");
         return {
           version: 2,
@@ -4454,7 +4456,7 @@
           metrics: m,
           device: `${config.tv} · Tizen ${config.tizen}` + (config.build ? ` · build ${config.build.slice(0, 12)}` : ""),
           rows: summaryRows(config, m),
-          details: detailRows(groups, m),
+          details: [...detailRows(groups, m), ...facts ? [["Playout and engine", facts]] : []],
           finding: "Stopped",
           peak: "",
           foot: FOOT
@@ -5969,6 +5971,7 @@ Fingerprint: ${entry.fingerprint}`;
       const { StreamMenu } = __require2("client/gateway/ui/stream-menu.mjs");
       const { StreamStartup } = __require2("client/gateway/ui/stream-startup.mjs");
       const { GameDiagnostics } = __require2("client/gateway/ui/statistics-view.mjs");
+      const { describeMediaFacts } = __require2("client/gateway/src/media-facts.mjs");
       const { createStreamShortcuts } = __require2("client/gateway/src/stream-shortcuts.mjs");
       const { createStreamText } = __require2("client/gateway/src/stream-text.mjs");
       const { globalValues, applyProfile, profileSuffix } = __require2("client/gateway/src/stream-profile-settings.mjs");
@@ -6123,10 +6126,22 @@ Fingerprint: ${entry.fingerprint}`;
             factories: void 0,
             samplerFactory: (_g = this.factories.sampler) != null ? _g : null
           });
-          this.diagnostics.bind({ title, appId, settings, getStats: () => {
-            var _a2, _b2;
-            return (_b2 = (_a2 = media.peer) == null ? void 0 : _a2.getStats) == null ? void 0 : _b2.call(_a2);
-          }, getPeer: () => media.peer, video });
+          this.diagnostics.bind({
+            title,
+            appId,
+            settings,
+            getStats: () => {
+              var _a2, _b2;
+              return (_b2 = (_a2 = media.peer) == null ? void 0 : _a2.getStats) == null ? void 0 : _b2.call(_a2);
+            },
+            getPeer: () => media.peer,
+            video,
+            facts: () => {
+              var _a2, _b2, _c2, _d2;
+              const engine = (_b2 = (_a2 = media.mediaFacts) == null ? void 0 : _a2.call(media)) != null ? _b2 : {};
+              return describeMediaFacts({ userAgent: (_c2 = this.scope.navigator) == null ? void 0 : _c2.userAgent, hints: engine.hints, extension: engine.extension, gateway: (_d2 = this.session) == null ? void 0 : _d2.mediaFacts });
+            }
+          });
           (_h = this.warnings) == null ? void 0 : _h.bindSession(this.session);
           try {
             this.overlay.terminate();
@@ -6230,24 +6245,25 @@ Fingerprint: ${entry.fingerprint}`;
           video.style.objectFit = "contain";
         }
         exit() {
-          var _a, _b, _c, _d, _e, _f;
+          var _a, _b, _c, _d, _e, _f, _g, _h;
           this.setRecoveryUi(false);
           this.startup.finish();
           this.startupFailed = false;
           if (!this.inGame && !this.session) return false;
           const session = this.session;
+          (_b = (_a = this.diagnostics) == null ? void 0 : _a.snapshotFacts) == null ? void 0 : _b.call(_a);
           this.session = null;
           this.inGame = false;
           this.scope.isInGame = false;
           try {
-            (_a = session == null ? void 0 : session.dispose) == null ? void 0 : _a.call(session);
+            (_c = session == null ? void 0 : session.dispose) == null ? void 0 : _c.call(session);
           } catch (_) {
           }
-          (_b = this.diagnostics) == null ? void 0 : _b.finish();
-          (_c = this.warnings) == null ? void 0 : _c.reset();
-          (_d = this.overlay) == null ? void 0 : _d.terminate();
+          (_d = this.diagnostics) == null ? void 0 : _d.finish();
+          (_e = this.warnings) == null ? void 0 : _e.reset();
+          (_f = this.overlay) == null ? void 0 : _f.terminate();
           this.overlay && (this.overlay.session = null);
-          (_f = (_e = this.scope).dispatchEvent) == null ? void 0 : _f.call(_e, new CustomEvent("vibelight-game-state", { detail: { inGame: false } }));
+          (_h = (_g = this.scope).dispatchEvent) == null ? void 0 : _h.call(_g, new CustomEvent("vibelight-game-state", { detail: { inGame: false } }));
           const header = this.el("main-header");
           if (header) header.style.display = "";
           for (const id of ["console-panel", "game-grid"]) if (this.el(id)) this.el(id).style.display = "";
@@ -6286,6 +6302,7 @@ Fingerprint: ${entry.fingerprint}`;
     __defs.set("client/gateway/src/session-controller.mjs", function(__exports, __require2) {
       const { streamRequest } = __require2("client/gateway/src/preferences.mjs");
       const { DisplayRefresh } = __require2("client/gateway/src/display-refresh.mjs");
+      const { validMediaFacts } = __require2("client/gateway/src/media-facts.mjs");
       class SessionController {
         constructor(gateway, media, input, onState = () => {
         }, clock = globalThis, refresh = null, { reconnect = null, canRecover = () => true } = {}) {
@@ -6309,6 +6326,9 @@ Fingerprint: ${entry.fingerprint}`;
           this.ending = false;
           this.connection = null;
           this.onConnectionStatus = () => {
+          };
+          this.mediaFacts = null;
+          this.onMediaFacts = () => {
           };
           this.onProgress = () => {
           };
@@ -6392,6 +6412,7 @@ Fingerprint: ${entry.fingerprint}`;
           var _a, _b, _c, _d, _e, _f, _g;
           if (this.disposed) throw new Error("Session controller is disposed");
           if (this.state !== "idle") throw new Error("A stream is already starting or active");
+          this.mediaFacts = null;
           (_b = (_a = this.refresh) == null ? void 0 : _a.stop) == null ? void 0 : _b.call(_a);
           const rate = (_d = (_c = this.refresh) == null ? void 0 : _c.rateX100) == null ? void 0 : _d.call(_c, settings.fps);
           const measured = rate === void 0 ? settings : { ...settings, refreshRateX100: rate };
@@ -6441,6 +6462,13 @@ Fingerprint: ${entry.fingerprint}`;
           }
           if (this.state === "stopping") {
             if (message.type === "session-status" && message.state === "idle") this.localClose();
+            return;
+          }
+          if (message.type === "media-facts") {
+            if (validMediaFacts(message)) {
+              this.mediaFacts = message;
+              this.onMediaFacts(message);
+            }
             return;
           }
           if (message.type === "connection-status") {
@@ -6808,9 +6836,47 @@ Fingerprint: ${entry.fingerprint}`;
       __exports.snapRefreshRate = snapRefreshRate;
       __exports.DisplayRefresh = DisplayRefresh;
     });
+    __defs.set("client/gateway/src/media-facts.mjs", function(__exports, __require2) {
+      const EXTENSION = "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay";
+      function engineSummary(userAgent) {
+        var _a, _b, _c, _d, _e, _f;
+        if (typeof userAgent !== "string" || !userAgent) return { engine: "engine unknown", tizen: null };
+        const tizen = (_b = (_a = /Tizen[ /](\d+(?:\.\d+)?)/.exec(userAgent)) == null ? void 0 : _a[1]) != null ? _b : null;
+        const chrome = (_f = (_e = (_c = /Chrom(?:e|ium)\/(\d+)/.exec(userAgent)) == null ? void 0 : _c[1]) != null ? _e : (_d = /\b(\d{2,3})\.\d+\.\d+\.\d+\/\d/.exec(userAgent)) == null ? void 0 : _d[1]) != null ? _f : null;
+        return { engine: chrome ? "Chromium " + chrome : "engine unknown", tizen };
+      }
+      function playoutExtensionNegotiated(sdp) {
+        var _a, _b;
+        if (typeof sdp !== "string") return false;
+        const video = (_b = (_a = /m=video [\s\S]*?(?=\r?\nm=|$)/.exec(sdp)) == null ? void 0 : _a[0]) != null ? _b : "";
+        return new RegExp("^a=extmap:\\d+(?:/\\w+)? " + EXTENSION.replace(/[.\/]/g, "\\$&") + "\\s*$", "m").test(video);
+      }
+      function validMediaFacts(message) {
+        return !!message && typeof message === "object" && !Array.isArray(message) && message.version === 1 && message.type === "media-facts" && typeof message.playoutDelayNegotiated === "boolean" && ["marked", "refused", "not-applied"].includes(message.networkPriority) && Object.keys(message).length === 4;
+      }
+      const yesNo = (value, unknown = "unknown") => value === true ? "yes" : value === false ? "no" : unknown;
+      function describeMediaFacts({ userAgent, hints, extension, gateway }) {
+        var _a;
+        const { engine, tizen } = engineSummary(userAgent);
+        const gatewayFacts = validMediaFacts(gateway) ? gateway : null;
+        return [
+          engine,
+          tizen ? "Tizen " + tizen : null,
+          `playout hint video ${yesNo(hints == null ? void 0 : hints.video)}, audio ${yesNo(hints == null ? void 0 : hints.audio)}`,
+          `extension negotiated ${yesNo(extension === true)}`,
+          `gateway sent it ${yesNo(gatewayFacts == null ? void 0 : gatewayFacts.playoutDelayNegotiated)}`,
+          `network priority ${(_a = gatewayFacts == null ? void 0 : gatewayFacts.networkPriority) != null ? _a : "unknown"}`
+        ].filter(Boolean).join(" · ");
+      }
+      __exports.engineSummary = engineSummary;
+      __exports.playoutExtensionNegotiated = playoutExtensionNegotiated;
+      __exports.validMediaFacts = validMediaFacts;
+      __exports.describeMediaFacts = describeMediaFacts;
+    });
     __defs.set("client/gateway/src/webrtc-media.mjs", function(__exports, __require2) {
       const { defaults } = __require2("client/gateway/src/preferences.mjs");
       const { verifyMediaSdp, requestSurroundAnswer } = __require2("client/gateway/src/media-negotiation.mjs");
+      const { playoutExtensionNegotiated } = __require2("client/gateway/src/media-facts.mjs");
       const LOW_LATENCY_PLAYOUT_HINT = 0;
       const VIDEO_PLAYOUT_FLOOR_MS = 10;
       function applyLowLatencyPlayout(receiver, floorMs = LOW_LATENCY_PLAYOUT_HINT) {
@@ -6859,9 +6925,20 @@ Fingerprint: ${entry.fingerprint}`;
           };
           this.onConnectionLost = (reason) => this.onFailure(reason);
           this.settings = { ...defaults };
+          this.facts = { hints: null, extension: false };
         }
         prepare(settings) {
           this.settings = { ...settings };
+        }
+        // Which playout mechanisms this engine accepted in the current session (nothing is polled).
+        mediaFacts() {
+          return { hints: this.facts.hints ? { ...this.facts.hints } : null, extension: this.facts.extension };
+        }
+        noteHint(receiver, kind) {
+          const applied = applyLowLatencyPlayout(receiver, kind === "video" ? VIDEO_PLAYOUT_FLOOR_MS : LOW_LATENCY_PLAYOUT_HINT);
+          this.facts.hints = { video: false, audio: false, ...this.facts.hints };
+          if (kind === "video" || kind === "audio") this.facts.hints[kind] = this.facts.hints[kind] || applied;
+          return applied;
         }
         async offer(message, active = () => true) {
           if (this.sessionId === message.sessionId && this.peer) throw new Error("Duplicate media offer");
@@ -6891,7 +6968,7 @@ Fingerprint: ${entry.fingerprint}`;
               event.track.stop();
               return;
             }
-            applyLowLatencyPlayout(event.receiver, ((_a = event.track) == null ? void 0 : _a.kind) === "video" ? VIDEO_PLAYOUT_FLOOR_MS : LOW_LATENCY_PLAYOUT_HINT);
+            this.noteHint(event.receiver, (_a = event.track) == null ? void 0 : _a.kind);
             if (!["video", "audio"].includes(event.track.kind) || stream.getTracks().some((t) => t.kind === event.track.kind)) {
               this.onFailure("Unexpected media track");
               this.close();
@@ -6933,6 +7010,7 @@ Fingerprint: ${entry.fingerprint}`;
           if (this.settings.audioChannels === 2) answer.sdp = requestStereo(answer.sdp);
           else answer.sdp = requestSurroundAnswer(answer.sdp, message.sdp, this.settings);
           verifyMediaSdp(answer.sdp, this.settings);
+          this.facts.extension = playoutExtensionNegotiated(answer.sdp);
           await peer.setLocalDescription(answer);
           if (current()) {
             verifyMediaSdp(peer.localDescription.sdp, this.settings);
@@ -6966,6 +7044,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.sessionId = 0;
           this.remote = false;
           this.candidates.length = 0;
+          this.facts = { hints: null, extension: false };
         }
       }
       function requestStereo(sdp) {
@@ -9124,9 +9203,11 @@ Fingerprint: ${entry.fingerprint}`;
           } catch (_) {
           }
         }
-        bind({ title, appId, settings, getStats, getPeer, video }) {
+        bind({ title, appId, settings, getStats, getPeer, video, facts = null }) {
           var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
           this.finish();
+          this.facts = facts;
+          this.lastFacts = null;
           this.startedAt = (_c = (_b = (_a = this.clock).now) == null ? void 0 : _b.call(_a)) != null ? _c : Date.now();
           this.sampler = (_f = (_d = this.samplerFactory) == null ? void 0 : _d.call(this)) != null ? _f : new WebRtcDiagnosticsSampler({
             getStats,
@@ -9189,6 +9270,15 @@ Fingerprint: ${entry.fingerprint}`;
           this.view.show(this.sampler.snapshot(), this.session.context.settings);
           return true;
         }
+        // Read the playout facts while the session and media still exist; closing them clears what they know.
+        snapshotFacts() {
+          var _a;
+          try {
+            const facts = (_a = this.facts) == null ? void 0 : _a.call(this);
+            if (typeof facts === "string" && facts) this.lastFacts = facts;
+          } catch (_) {
+          }
+        }
         finish() {
           var _a, _b, _c;
           this.recoverVisible = void 0;
@@ -9198,6 +9288,9 @@ Fingerprint: ${entry.fingerprint}`;
           this.session = null;
           this.sampler.onSample = null;
           session.context.durationMs = Math.max(0, ((_c = (_b = (_a = this.clock).now) == null ? void 0 : _b.call(_a)) != null ? _c : Date.now()) - this.startedAt);
+          const facts = this.lastFacts;
+          this.lastFacts = null;
+          if (typeof facts === "string" && facts && facts.length <= 512) session.context.facts = facts;
           const result = session.finish();
           if (result) this.notifyUser(result.saved ? "Saved on this TV. Settings → Diagnosis → History." : "Could not save diagnosis. Previous history was preserved.");
           if (this.overlay && this.overlay.diagnostics === this) this.overlay.diagnostics = null;
@@ -9243,6 +9336,7 @@ Fingerprint: ${entry.fingerprint}`;
         const context = value.context;
         if (!context || typeof context !== "object" || Array.isArray(context)) return false;
         if (!["version", "build", "variant", "title"].every((name) => typeof context[name] === "string" && context[name].length <= 512)) return false;
+        if (context.facts !== void 0 && (typeof context.facts !== "string" || context.facts.length > 512)) return false;
         if (typeof context.appId !== "string" || context.appId.length > 256) return false;
         if (!Number.isInteger(context.durationMs) || context.durationMs < 0) return false;
         if (!Number.isInteger(context.recordedMs) || context.recordedMs < 0) return false;

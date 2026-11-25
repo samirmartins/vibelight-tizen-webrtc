@@ -75,12 +75,15 @@ export function reportFromRecord(record,{tv='TV',tizen='',notes={}}={}){
     tv:String(tv).slice(0,120),tizen:String(tizen).slice(0,40),pacing:null,hdr:settings.hdr===true,gameMode:null,
     rumble:settings.rumble!==false,audio:AUDIO[settings.audioChannels]??null,audioLimitMs:null,
     bitrate:number(settings.bitrateKbps)?settings.bitrateKbps/1000:null,stream:streamText(settings)};
+  // What the engine and the gateway reported about the playout mechanisms (media-facts.mjs); absent on older records.
+  const facts=typeof context.facts==='string'&&context.facts.length<=512?context.facts:null;
+  if(facts)config.facts=facts;
   const nativeMs=value(groups,'Coverage','durationMs');
   return {version:2,id:record.id,createdAt:record.savedAt,durationMs:Math.max(context.durationMs,context.recordedMs),
     recordedMs:context.recordedMs,nativeMs:nativeMs??context.recordedMs,game:String(context.title??'').slice(0,120),
     title:`Diagnosis · ${context.version} ${context.variant}`,config,metrics:m,
     device:`${config.tv} · Tizen ${config.tizen}`+(config.build?` · build ${config.build.slice(0,12)}`:''),
-    rows:summaryRows(config,m),details:detailRows(groups,m),finding:'Stopped',peak:'',foot:FOOT};
+    rows:summaryRows(config,m),details:[...detailRows(groups,m),...(facts?[['Playout and engine',facts]]:[])],finding:'Stopped',peak:'',foot:FOOT};
 }
 
 // The in-game statistics panel: the same nine rows, from the latest window where one exists.

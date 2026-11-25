@@ -116,3 +116,15 @@ test('a socket closed while stopping releases the stop deadline immediately',asy
   f.controller.disconnect();assert.equal(f.controller.state,'stopping');
   f.gateway.close();assert.equal(f.controller.state,'idle');assert.equal(f.clock.tasks.size,0);f.controller.dispose();
 });
+
+test('the gateway media facts are kept only when exactly well formed and are dropped with the session',async()=>{
+  const f=fixture(),facts=[];
+  f.controller.onMediaFacts=message=>facts.push(message);
+  await f.controller.start('7',{...defaults});
+  const good={version:1,type:'media-facts',playoutDelayNegotiated:true,networkPriority:'marked'};
+  await f.message({type:'session-status',state:'streaming',sessionId:1});
+  await f.message({...good,networkPriority:'maybe'});await f.message({...good,extra:1});await f.message({...good,type:'media-facts-2'});
+  assert.equal(facts.length,0,'malformed messages never reach the record');assert.equal(f.controller.mediaFacts,null);
+  await f.message(good);
+  assert.deepEqual(facts,[good]);assert.deepEqual(f.controller.mediaFacts,good);
+});

@@ -307,3 +307,20 @@ test('a menu-owned display cadence is sent without restarting its sampler from s
   controller.disconnect();
   assert.equal(refresh.starts,0,'only the menu owner may restart an injected sampler');
 });
+
+test('the media object reports which playout mechanisms the engine accepted for this session',async()=>{
+  const sent=[],video={play:()=>Promise.resolve(),pause(){}};
+  const made=new WebRtcMedia(video,message=>{sent.push(message);return Promise.resolve();},()=>{},Peer,Stream);
+  made.prepare({...defaults,audioChannels:2});
+  assert.deepEqual(made.mediaFacts(),{hints:null,extension:false},'nothing is known before a session');
+  await made.offer(offer);
+  const peer=Peer.instances.at(-1);
+  const accepting={jitterBufferTarget:null,track:{kind:'video'}},refusing=Object.freeze({track:{kind:'audio'}});
+  peer.receivers=[accepting,refusing];
+  peer.ontrack({receiver:accepting,track:{kind:'video',stop(){}}});
+  peer.ontrack({receiver:refusing,track:{kind:'audio',stop(){}}});
+  assert.deepEqual(made.mediaFacts().hints,{video:true,audio:false},'the video receiver took a hint, the audio one did not');
+  assert.equal(accepting.jitterBufferTarget,VIDEO_PLAYOUT_FLOOR_MS/1);
+  made.close();
+  assert.deepEqual(made.mediaFacts(),{hints:null,extension:false},'a closed session forgets its facts');
+});
