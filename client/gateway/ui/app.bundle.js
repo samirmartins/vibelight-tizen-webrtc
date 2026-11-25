@@ -206,9 +206,20 @@
         });
         let quit = null;
         const toast = (message, timeout = 5e3) => {
-          var _a2, _b2, _c2, _d2;
+          var _a2, _b2, _c2, _d2, _e2, _f2;
           try {
-            (_d2 = (_b2 = (_a2 = document2.querySelector) == null ? void 0 : _a2.call(document2, "#snackbar")) == null ? void 0 : _b2.MaterialSnackbar) == null ? void 0 : _d2.showSnackbar({ message: typeof ((_c2 = scope.MenuI18n) == null ? void 0 : _c2.text) === "function" ? scope.MenuI18n.text(message) : message, timeout });
+            if (game.startup.active() && game.startup.stage(message)) return;
+            const dialog = (_a2 = document2.getElementById) == null ? void 0 : _a2.call(document2, "warningDialog");
+            if (dialog == null ? void 0 : dialog.open) {
+              const body = document2.getElementById("warningDialogText"), text = typeof ((_b2 = scope.MenuI18n) == null ? void 0 : _b2.text) === "function" ? scope.MenuI18n.text(message) : message;
+              if (body && body.textContent.indexOf(text) === -1) {
+                const line = document2.createElement("p");
+                line.textContent = text;
+                body.appendChild(line);
+              }
+              return;
+            }
+            (_f2 = (_d2 = (_c2 = document2.querySelector) == null ? void 0 : _c2.call(document2, "#snackbar")) == null ? void 0 : _d2.MaterialSnackbar) == null ? void 0 : _f2.showSnackbar({ message: typeof ((_e2 = scope.MenuI18n) == null ? void 0 : _e2.text) === "function" ? scope.MenuI18n.text(message) : message, timeout });
           } catch (_) {
           }
         };
@@ -286,7 +297,30 @@
           preferences,
           discoveryFactory: () => discovery,
           networkInfo: tvNetworkInfo,
-          pairingFactory: ({ onState }) => new PairingController(new NativeWebSocketNetwork(), trust, () => true, { onState })
+          pairingFactory: ({ onState }) => new PairingController(new NativeWebSocketNetwork(), trust, () => true, { onState }),
+          // One silent check of each saved PC per visit to the list: its own session, closed again, also learns the PC's MAC.
+          check: async (entry) => {
+            var _a2, _b2, _c2;
+            const client = library.clientFactory(entry);
+            try {
+              await ((_a2 = client.connect) == null ? void 0 : _a2.call(client, entry));
+              const status = (_b2 = client.gatewayStatus) != null ? _b2 : {};
+              try {
+                library.onOnline(entry, client);
+              } catch (_) {
+              }
+              return { online: true, paired: status.sunshinePaired !== false, name: status.gatewayName, mac: status.hostMac };
+            } catch (_) {
+              return { online: false };
+            } finally {
+              (_c2 = client.close) == null ? void 0 : _c2.call(client);
+            }
+          },
+          runningId: (entry) => {
+            var _a2, _b2, _c2;
+            return (_c2 = (_b2 = (_a2 = library.store.latest(entry.fingerprint)) == null ? void 0 : _a2.apps.find((app) => app.running === true)) == null ? void 0 : _b2.id) != null ? _c2 : 0;
+          },
+          mac: (entry) => wakeStore.wakeMac(entry.fingerprint)
         }).mount();
         function preferredHost() {
           var _a2;
@@ -5063,9 +5097,16 @@
           onRefresh = () => {
           },
           onProfile = () => {
-          }
+          },
+          // check(entry) answers {online, paired, name, mac} once per visit; runningId(entry) is the game running on that PC; mac(entry) the saved MAC.
+          check = null,
+          runningId = () => 0,
+          mac = () => null
         } = {}) {
-          Object.assign(this, { document: document2, trust, pairingFactory, onOpen, scope, discoveryFactory, networkInfo, crypto, preferences, onDelete, onWake, onRefresh, onProfile });
+          Object.assign(this, { document: document2, trust, pairingFactory, onOpen, scope, discoveryFactory, networkInfo, crypto, preferences, onDelete, onWake, onRefresh, onProfile, check, runningId, mac });
+          this.states = /* @__PURE__ */ new Map();
+          this.statusEpoch = 0;
+          this.clickLocked = false;
           this.discovered = [];
           this.discoveryPending = false;
           this.openState = false;
@@ -5106,6 +5147,7 @@
           if (!this.focusId) this.focusId = (_a = this.cardIds()[0]) != null ? _a : null;
           this.paint();
           this.discover();
+          this.refreshStatus();
           return true;
         }
         cards() {
@@ -5144,7 +5186,82 @@
           button.click();
           return true;
         }
+        // One check of every saved PC per visit to the list, as the release does; leaving the list drops the answers still due.
+        names() {
+          try {
+            return JSON.parse(this.scope.localStorage.getItem("vibelight.webrtc.host-names.v1")) || {};
+          } catch (_) {
+            return {};
+          }
+        }
+        rememberName(entry, name) {
+          if (typeof name !== "string" || !name || name.length > 120) return;
+          try {
+            const names = this.names();
+            if (names[entry.fingerprint] === name) return;
+            names[entry.fingerprint] = name;
+            this.scope.localStorage.setItem("vibelight.webrtc.host-names.v1", JSON.stringify(names));
+          } catch (_) {
+          }
+        }
+        displayName(entry) {
+          var _a;
+          return ((_a = this.states.get(entry.fingerprint)) == null ? void 0 : _a.name) || this.names()[entry.fingerprint] || entry.host;
+        }
+        refreshStatus() {
+          if (!this.check || !this.openState) return Promise.resolve();
+          const epoch = ++this.statusEpoch;
+          let entries;
+          try {
+            entries = this.trust.read();
+          } catch (_) {
+            return Promise.resolve();
+          }
+          this.states.clear();
+          return Promise.all(entries.map(async (entry) => {
+            let answer;
+            try {
+              answer = await Promise.race([this.check(entry), new Promise((_, reject) => this.scope.setTimeout(() => reject(new Error("timeout")), 8e3))]);
+            } catch (_) {
+              answer = { online: false };
+            }
+            if (epoch !== this.statusEpoch || !this.openState) return;
+            this.applyStatus(entry, answer);
+          }));
+        }
+        applyStatus(entry, answer) {
+          const state = { online: (answer == null ? void 0 : answer.online) === true, paired: (answer == null ? void 0 : answer.paired) !== false, name: typeof (answer == null ? void 0 : answer.name) === "string" ? answer.name : null, mac: typeof (answer == null ? void 0 : answer.mac) === "string" ? answer.mac : null };
+          this.states.set(entry.fingerprint, state);
+          this.rememberName(entry, state.name);
+          this.paintStatus(entry);
+        }
+        paintStatus(entry) {
+          var _a;
+          const state = this.states.get(entry.fingerprint), id = entry.fingerprint;
+          const indicator = this.el("host-status-" + id), hint = this.el("host-wake-" + id), cell = this.el("host-" + id), text = (_a = this.el("host-container-" + id)) == null ? void 0 : _a.querySelector(".host-text");
+          if (text) {
+            text.textContent = this.displayName(entry);
+            text.classList.toggle("disable-animation", text.textContent.length <= 26);
+          }
+          if (hint) hint.textContent = (state == null ? void 0 : state.online) === true ? "PC menu · Wake-on-LAN" : "Offline · OK: Wake PC";
+          if (cell) cell.classList.toggle("host-cell-inactive", (state == null ? void 0 : state.online) === false);
+          if (!indicator) return;
+          if (!state) {
+            indicator.style.display = "none";
+            indicator.textContent = "";
+          } else if (!state.online) {
+            indicator.style.display = "block";
+            indicator.textContent = "warning";
+          } else if (!state.paired) {
+            indicator.style.display = "block";
+            indicator.textContent = "lock";
+          } else {
+            indicator.style.display = "none";
+            indicator.textContent = "";
+          }
+        }
         showDetails(entry) {
+          var _a;
           let overlay = this.el("hostDetailsOverlay");
           if (!overlay) {
             overlay = this.document.createElement("div");
@@ -5157,7 +5274,7 @@
             const title = this.document.createElement("h3");
             title.id = "hostDetailsTitle";
             title.className = "mdl-dialog__title";
-            title.textContent = "PC details";
+            title.textContent = "Host Details";
             const content = this.document.createElement("div");
             content.id = "hostDetailsText";
             content.className = "mdl-dialog__content host-details-text";
@@ -5183,9 +5300,16 @@
               close.click();
             });
           }
-          this.el("hostDetailsText").textContent = `Host: ${entry.host}
-Port: ${entry.port}
-Fingerprint: ${entry.fingerprint}`;
+          const state = this.states.get(entry.fingerprint), mac = (_a = state == null ? void 0 : state.mac) != null ? _a : this.mac(entry), running = this.runningId(entry) || 0;
+          this.el("hostDetailsText").textContent = [
+            "Name: " + this.displayName(entry),
+            (state == null ? void 0 : state.online) === true ? "State: ONLINE" : "State: OFFLINE",
+            "Active Address: " + (String(entry.host).includes(":") ? "[" + entry.host + "]" : entry.host) + ":" + entry.port,
+            ...mac ? ["MAC Address: " + mac] : [],
+            "Pair State: " + ((state == null ? void 0 : state.paired) === false ? "UNPAIRED" : "PAIRED"),
+            "Running Game ID: " + running,
+            "Fingerprint: " + entry.fingerprint
+          ].join("\n");
           overlay.style.display = "flex";
           this.el("hostDetailsDialog").showModal();
           this.scope.isDialogOpen = true;
@@ -5332,12 +5456,14 @@ Fingerprint: ${entry.fingerprint}`;
             card.tabIndex = 0;
             card.setAttribute("aria-label", entry.host);
             const title = this.document.createElement("div");
+            title.id = "host-" + entry.fingerprint;
             title.className = "mdl-card__title mdl-card--expand";
             const box = this.document.createElement("div");
             box.className = "host-title mdl-card__title-text";
             const text = this.document.createElement("span");
             text.className = "host-text";
-            text.textContent = entry.host;
+            text.textContent = this.displayName(entry);
+            text.classList.toggle("disable-animation", text.textContent.length <= 26);
             box.appendChild(text);
             title.appendChild(box);
             card.appendChild(title);
@@ -5352,6 +5478,16 @@ Fingerprint: ${entry.fingerprint}`;
               this.toggleMenu(card, entry);
             });
             card.appendChild(menu);
+            const indicator = this.document.createElement("i");
+            indicator.id = "host-status-" + entry.fingerprint;
+            indicator.className = "material-icons host-center-icon";
+            indicator.style.display = "none";
+            const hint = this.document.createElement("span");
+            hint.id = "host-wake-" + entry.fingerprint;
+            hint.className = "host-wake-hint";
+            hint.textContent = "Offline · OK: Wake PC";
+            card.appendChild(indicator);
+            card.appendChild(hint);
             const panel = this.document.createElement("div");
             panel.id = "host-menu-panel-" + entry.fingerprint;
             panel.hidden = true;
@@ -5378,8 +5514,18 @@ Fingerprint: ${entry.fingerprint}`;
             entry.menuPanel = panel;
             card.style.position = "relative";
             card.appendChild(panel);
-            card.addEventListener("click", () => this.onOpen(entry));
+            card.addEventListener("click", () => {
+              var _a2;
+              if (this.clickLocked) return;
+              this.clickLocked = true;
+              this.scope.setTimeout(() => {
+                this.clickLocked = false;
+              }, 2e3);
+              if (((_a2 = this.states.get(entry.fingerprint)) == null ? void 0 : _a2.online) === false) this.onWake(entry);
+              else this.onOpen(entry);
+            });
             grid.insertBefore(card, add);
+            if (this.states.has(entry.fingerprint)) this.paintStatus(entry);
           }
           for (const host of this.discovered) {
             if (known.has(formatEndpoint(host.host, host.port))) continue;

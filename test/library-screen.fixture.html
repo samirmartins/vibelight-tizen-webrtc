@@ -142,6 +142,7 @@ function check(name,value){checks.push({name,value});}
     byId('libraryPCsBtn').click();
     assert(byId('host-grid').style.display!=='none'&&byId('console-panel').style.display==='none','PCs returns to the PC list');
     check('dpad','move/launch/back');
+    await wait(2100);// the release opens a PC once per two seconds
     d.querySelector('#host-grid .host-container').click();await wait(200);
     assert(artCalls[1]===firstArt,'cached cover is not downloaded again');
     assert(byId('game-container-1').querySelector('img').src.startsWith('blob:'),'cached cover renders on reopen');

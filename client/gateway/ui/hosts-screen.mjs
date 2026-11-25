@@ -6,8 +6,11 @@ import {parseGatewayAddress,formatEndpoint} from '../src/gateway-address.mjs';
 
 export class HostsScreen {
   constructor({document=globalThis.document,trust,pairingFactory,onOpen=()=>{},scope=globalThis,
-    discoveryFactory=null,networkInfo=null,crypto=globalThis.crypto,preferences=null,onDelete=()=>{},onWake=()=>{},onRefresh=()=>{},onProfile=()=>{}}={}){
-    Object.assign(this,{document,trust,pairingFactory,onOpen,scope,discoveryFactory,networkInfo,crypto,preferences,onDelete,onWake,onRefresh,onProfile});
+    discoveryFactory=null,networkInfo=null,crypto=globalThis.crypto,preferences=null,onDelete=()=>{},onWake=()=>{},onRefresh=()=>{},onProfile=()=>{},
+    // check(entry) answers {online, paired, name, mac} once per visit; runningId(entry) is the game running on that PC; mac(entry) the saved MAC.
+    check=null,runningId=()=>0,mac=()=>null}={}){
+    Object.assign(this,{document,trust,pairingFactory,onOpen,scope,discoveryFactory,networkInfo,crypto,preferences,onDelete,onWake,onRefresh,onProfile,check,runningId,mac});
+    this.states=new Map();this.statusEpoch=0;this.clickLocked=false;
     this.discovered=[];this.discoveryPending=false;this.openState=false;this.focusId=null;
     this.discoveryRun=null;
     this.pairing=null;this.listeners=[];this.active=null;
@@ -39,6 +42,7 @@ export class HostsScreen {
     if(!this.focusId)this.focusId=this.cardIds()[0]??null;
     this.paint();
     this.discover();
+    this.refreshStatus();
     return true;
   }
   cards(){return [...this.document.querySelectorAll('#host-grid .host-container, #addHostContainer')];}
@@ -51,13 +55,50 @@ export class HostsScreen {
   menu(){return [...this.document.querySelectorAll('#host-grid [id^="host-menu-panel-"]')].find(panel=>!panel.hidden)??null;}
   closeMenu(){const panel=this.menu();if(!panel)return false;panel.hidden=true;panel.style.display='none';this.el(this.focusId)?.focus();return true;}
   press(){const card=this.el(this.focusId);const button=card?.querySelector('.host-menu-button');if(!button)return false;button.click();return true;}
+  // One check of every saved PC per visit to the list, as the release does; leaving the list drops the answers still due.
+  names(){try{return JSON.parse(this.scope.localStorage.getItem('vibelight.webrtc.host-names.v1'))||{};}catch(_){return {};}}
+  rememberName(entry,name){
+    if(typeof name!=='string'||!name||name.length>120)return;
+    try{const names=this.names();if(names[entry.fingerprint]===name)return;names[entry.fingerprint]=name;this.scope.localStorage.setItem('vibelight.webrtc.host-names.v1',JSON.stringify(names));}catch(_){/* The name is only a label. */}
+  }
+  displayName(entry){return this.states.get(entry.fingerprint)?.name||this.names()[entry.fingerprint]||entry.host;}
+  refreshStatus(){
+    if(!this.check||!this.openState)return Promise.resolve();
+    const epoch=++this.statusEpoch;
+    let entries;try{entries=this.trust.read();}catch(_){return Promise.resolve();}
+    this.states.clear();
+    return Promise.all(entries.map(async entry=>{
+      let answer;
+      try{answer=await Promise.race([this.check(entry),new Promise((_,reject)=>this.scope.setTimeout(()=>reject(new Error('timeout')),8000))]);}
+      catch(_){answer={online:false};}
+      if(epoch!==this.statusEpoch||!this.openState)return;
+      this.applyStatus(entry,answer);
+    }));
+  }
+  applyStatus(entry,answer){
+    const state={online:answer?.online===true,paired:answer?.paired!==false,name:typeof answer?.name==='string'?answer.name:null,mac:typeof answer?.mac==='string'?answer.mac:null};
+    this.states.set(entry.fingerprint,state);this.rememberName(entry,state.name);
+    this.paintStatus(entry);
+  }
+  paintStatus(entry){
+    const state=this.states.get(entry.fingerprint),id=entry.fingerprint;
+    const indicator=this.el('host-status-'+id),hint=this.el('host-wake-'+id),cell=this.el('host-'+id),text=this.el('host-container-'+id)?.querySelector('.host-text');
+    if(text){text.textContent=this.displayName(entry);text.classList.toggle('disable-animation',text.textContent.length<=26);}
+    if(hint)hint.textContent=state?.online===true?'PC menu · Wake-on-LAN':'Offline · OK: Wake PC';
+    if(cell)cell.classList.toggle('host-cell-inactive',state?.online===false);
+    if(!indicator)return;
+    if(!state){indicator.style.display='none';indicator.textContent='';}
+    else if(!state.online){indicator.style.display='block';indicator.textContent='warning';}
+    else if(!state.paired){indicator.style.display='block';indicator.textContent='lock';}
+    else{indicator.style.display='none';indicator.textContent='';}
+  }
   showDetails(entry){
     let overlay=this.el('hostDetailsOverlay');
     if(!overlay){
       overlay=this.document.createElement('div');
       overlay.id='hostDetailsOverlay';overlay.className='dialog-overlay';overlay.style.display='none';
       const dialog=this.document.createElement('dialog');dialog.id='hostDetailsDialog';dialog.className='mdl-dialog';
-      const title=this.document.createElement('h3');title.id='hostDetailsTitle';title.className='mdl-dialog__title';title.textContent='PC details';
+      const title=this.document.createElement('h3');title.id='hostDetailsTitle';title.className='mdl-dialog__title';title.textContent='Host Details';
       const content=this.document.createElement('div');content.id='hostDetailsText';content.className='mdl-dialog__content host-details-text';
       content.style.whiteSpace='pre-wrap';
       const actions=this.document.createElement('div');actions.className='mdl-dialog__actions';
@@ -67,7 +108,10 @@ export class HostsScreen {
       actions.appendChild(close);dialog.append(title,content,actions);overlay.appendChild(dialog);this.document.body.appendChild(overlay);
       dialog.addEventListener('cancel',event=>{event.preventDefault();close.click();});
     }
-    this.el('hostDetailsText').textContent=`Host: ${entry.host}\nPort: ${entry.port}\nFingerprint: ${entry.fingerprint}`;
+    const state=this.states.get(entry.fingerprint),mac=state?.mac??this.mac(entry),running=this.runningId(entry)||0;
+    this.el('hostDetailsText').textContent=['Name: '+this.displayName(entry),(state?.online===true?'State: ONLINE':'State: OFFLINE'),
+      'Active Address: '+(String(entry.host).includes(':')?'['+entry.host+']':entry.host)+':'+entry.port,...(mac?['MAC Address: '+mac]:[]),
+      'Pair State: '+(state?.paired===false?'UNPAIRED':'PAIRED'),'Running Game ID: '+running,'Fingerprint: '+entry.fingerprint].join('\n');
     overlay.style.display='flex';this.el('hostDetailsDialog').showModal();this.scope.isDialogOpen=true;
     this.el('closeHostDetails').focus();
     return true;
@@ -159,11 +203,11 @@ export class HostsScreen {
       card.setAttribute('role','link');card.tabIndex=0;
       card.setAttribute('aria-label',entry.host);
       const title=this.document.createElement('div');
-      title.className='mdl-card__title mdl-card--expand';
+      title.id='host-'+entry.fingerprint;title.className='mdl-card__title mdl-card--expand';
       const box=this.document.createElement('div');
       box.className='host-title mdl-card__title-text';
       const text=this.document.createElement('span');
-      text.className='host-text';text.textContent=entry.host;
+      text.className='host-text';text.textContent=this.displayName(entry);text.classList.toggle('disable-animation',text.textContent.length<=26);
       box.appendChild(text);title.appendChild(box);card.appendChild(title);
       const menu=this.document.createElement('button');
       menu.type='button';menu.id='host-menu-'+entry.fingerprint;
@@ -171,6 +215,9 @@ export class HostsScreen {
       menu.setAttribute('aria-label','Remove '+entry.host);
       menu.addEventListener('click',event=>{event.stopPropagation();this.toggleMenu(card,entry);});
       card.appendChild(menu);
+      const indicator=this.document.createElement('i');indicator.id='host-status-'+entry.fingerprint;indicator.className='material-icons host-center-icon';indicator.style.display='none';
+      const hint=this.document.createElement('span');hint.id='host-wake-'+entry.fingerprint;hint.className='host-wake-hint';hint.textContent='Offline · OK: Wake PC';
+      card.appendChild(indicator);card.appendChild(hint);
       const panel=this.document.createElement('div');
       panel.id='host-menu-panel-'+entry.fingerprint;panel.hidden=true;
       panel.style.cssText='position:absolute;right:12px;top:52px;z-index:5;display:none;flex-direction:column;gap:6px;padding:8px;background:#1b2431;border:1px solid #4b5569;border-radius:8px';
@@ -184,8 +231,14 @@ export class HostsScreen {
       action('host-menu-delete-'+entry.fingerprint,'Delete PC',()=>this.onDelete(entry));
       entry.menuPanel=panel;
       card.style.position='relative';card.appendChild(panel);
-      card.addEventListener('click',()=>this.onOpen(entry));
+      card.addEventListener('click',()=>{
+        // One open per two seconds; a PC that did not answer opens Wake PC instead of its library (the release's hostChosen).
+        if(this.clickLocked)return;
+        this.clickLocked=true;this.scope.setTimeout(()=>{this.clickLocked=false;},2000);
+        if(this.states.get(entry.fingerprint)?.online===false)this.onWake(entry);else this.onOpen(entry);
+      });
       grid.insertBefore(card,add);
+      if(this.states.has(entry.fingerprint))this.paintStatus(entry);
     }
     for(const host of this.discovered){
       if(known.has(formatEndpoint(host.host,host.port)))continue;

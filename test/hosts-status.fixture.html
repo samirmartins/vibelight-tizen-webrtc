@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PC cards: status, hint, name and details</title></head>
+<body style="margin:0"><iframe id="ui" src="/ui/index.html" style="width:1920px;height:1080px;border:0"></iframe>
+<script>
+// WASM 4.0.7 checks each PC once per visit to the list: an offline PC is dimmed with a warning icon and OK opens Wake PC,
+// an unpaired one shows a lock, the card names the PC and a card opens once per two seconds. Details list the PC's facts.
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function assert(ok,message){if(!ok)throw Error(message);}
+(async()=>{const result={status:'FAIL',checks};try{
+  const frame=document.getElementById('ui');
+  await new Promise(resolve=>{frame.onload=resolve;});
+  const w=frame.contentWindow,d=frame.contentDocument;
+  for(let i=0;i<60&&!w.__vibelightShell;i++)await wait(50);
+  const shell=w.__vibelightShell;assert(shell,'actual product bundle did not boot');
+  const errors=[];w.addEventListener('error',event=>{if(event.message)errors.push(event.message);});
+  const byId=id=>d.getElementById(id);
+  const A={host:'192.168.0.7',port:8000,fingerprint:'a'.repeat(64),token:'t'},B={host:'192.168.0.8',port:8000,fingerprint:'b'.repeat(64),token:'t'},C={host:'192.168.0.9',port:8000,fingerprint:'c'.repeat(64),token:'t'};
+  const hosts=shell.hosts;hosts.discoveryFactory=null;hosts.trust={read:()=>[A,B,C]};
+  const answers={[A.fingerprint]:{online:true,paired:true,name:'GAMING-PC',mac:'aa:bb:cc:dd:ee:01'},[B.fingerprint]:{online:false},[C.fingerprint]:{online:true,paired:false,name:'OFFICE-PC'}};
+  let probes=0;hosts.check=async entry=>{probes++;return answers[entry.fingerprint];};
+  const opened=[],woken=[];hosts.onOpen=entry=>opened.push(entry.host);hosts.onWake=entry=>woken.push(entry.host);
+  hosts.open();await wait(150);
+  assert(probes===3,'each PC is checked once per visit: '+probes);
+  const card=entry=>byId('host-container-'+entry.fingerprint);
+  assert(card(A).querySelector('.host-text').textContent==='GAMING-PC','the card names the PC once it answered');
+  assert(card(A).querySelector('.host-text').classList.contains('disable-animation'),'a short name does not scroll');
+  assert(byId('host-status-'+A.fingerprint).style.display==='none','an online paired PC has no icon');
+  assert(byId('host-wake-'+A.fingerprint).textContent==='PC menu · Wake-on-LAN','online hint');
+  assert(byId('host-status-'+B.fingerprint).textContent==='warning'&&byId('host-wake-'+B.fingerprint).textContent==='Offline · OK: Wake PC','offline shows a warning and the wake hint');
+  assert(byId('host-'+B.fingerprint).classList.contains('host-cell-inactive'),'an offline PC is dimmed');
+  assert(byId('host-status-'+C.fingerprint).textContent==='lock','an unpaired PC shows a lock');
+  checks.push('status per card');
+
+  card(B).click();await wait(20);
+  assert(woken.join()===B.host&&opened.length===0,'OK on an offline PC opens Wake PC, not the library');
+  card(A).click();await wait(20);
+  assert(opened.length===0,'a second open inside two seconds is ignored, as in the release');
+  await wait(2100);
+  card(A).click();card(A).click();await wait(20);
+  assert(opened.join()===A.host,'an online PC opens once for two clicks inside two seconds: '+opened);
+  checks.push('offline opens Wake PC; one open per two seconds');
+
+  hosts.runningId=entry=>entry.fingerprint===A.fingerprint?7:0;
+  hosts.showDetails(A);
+  const text=byId('hostDetailsText').textContent;
+  assert(byId('hostDetailsTitle').textContent==='Host Details','title as the release');
+  assert(text==='Name: GAMING-PC\nState: ONLINE\nActive Address: 192.168.0.7:8000\nMAC Address: aa:bb:cc:dd:ee:01\nPair State: PAIRED\nRunning Game ID: 7\nFingerprint: '+A.fingerprint,'details in the release layout: '+JSON.stringify(text));
+  byId('closeHostDetails').click();
+  hosts.showDetails(B);
+  assert(/^Name: 192\.168\.0\.8\nState: OFFLINE\n/.test(byId('hostDetailsText').textContent)&&!/MAC Address/.test(byId('hostDetailsText').textContent),'an unanswered PC shows its address and no MAC line');
+  byId('closeHostDetails').click();
+  checks.push('details');
+
+  assert(errors.length===0,'browser errors: '+errors.join(' | '));
+  result.status='PASS';result.code='HOSTS_STATUS_OK';
+}catch(error){result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);}
+fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});})();
+</script></body></html>

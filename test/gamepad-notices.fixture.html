@@ -14,6 +14,7 @@ function assert(ok,message){if(!ok)throw Error(message);}
   const shown=[],snackbar=d.querySelector('#snackbar');
   const material=Object.keys(snackbar).find(key=>/^Material/.test(key));
   snackbar[material].showSnackbar=data=>shown.push([data.message,data.timeout]);
+  const byId=id=>d.getElementById(id);
   const announce=(type,index)=>{const event=new w.Event(type);event.gamepad={index};w.dispatchEvent(event);};
 
   announce('gamepadconnected',1);
@@ -30,6 +31,21 @@ function assert(ok,message){if(!ok)throw Error(message);}
   input.message(JSON.stringify({v:2,controllerId:7,type:'mouse-mode',active:false}));
   assert(JSON.stringify(shown.splice(0))===JSON.stringify([['Mouse emulation is deactivated',5000]]),'mouse mode off is announced');
   checks.push('mouse emulation');
+
+  // As the release's snackbarLog: while a stream starts the message joins the startup steps, and while the warning
+  // dialog is open it is added to the dialog; otherwise it is a snackbar.
+  shown.length=0;
+  shell.game.startup.active=()=>true;let stage=null;shell.game.startup.stage=message=>{stage=message;return true;};
+  announce('gamepadconnected',2);
+  assert(stage==='Gamepad 2 has been connected.'&&shown.length===0,'a message during the start is a startup step, not a snackbar');
+  delete shell.game.startup.active;delete shell.game.startup.stage;
+  const dialog=byId('warningDialog');dialog.showModal();
+  announce('gamepadconnected',3);
+  assert(shown.length===0&&byId('warningDialogText').textContent.includes('Gamepad 3 has been connected.'),'with the warning dialog open the message is added to the dialog');
+  announce('gamepadconnected',3);
+  assert((byId('warningDialogText').textContent.match(/Gamepad 3 has been connected\./g)||[]).length===1,'the same message is not added twice');
+  dialog.close();
+  checks.push('message routing');
 
   assert(errors.length===0,'browser errors: '+errors.join(' | '));
   result.status='PASS';result.code='GAMEPAD_NOTICES_OK';

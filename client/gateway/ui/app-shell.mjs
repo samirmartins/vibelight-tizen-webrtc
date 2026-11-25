@@ -95,7 +95,20 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
       const saved=trust.load(entry.fingerprint);return saved?()=>gateway.connect(saved):null;
     }});
   let quit=null;
-  const toast=(message,timeout=5000)=>{try{document.querySelector?.('#snackbar')?.MaterialSnackbar?.showSnackbar({message:typeof scope.MenuI18n?.text==='function'?scope.MenuI18n.text(message):message,timeout});}catch(_){/* No toast container. */}};
+  // The release's snackbarLog: a message while a stream starts joins the startup steps, one while the warning dialog is
+  // open is added to it once, and any other is a snackbar.
+  const toast=(message,timeout=5000)=>{
+    try{
+      if(game.startup.active()&&game.startup.stage(message))return;
+      const dialog=document.getElementById?.('warningDialog');
+      if(dialog?.open){
+        const body=document.getElementById('warningDialogText'),text=typeof scope.MenuI18n?.text==='function'?scope.MenuI18n.text(message):message;
+        if(body&&body.textContent.indexOf(text)===-1){const line=document.createElement('p');line.textContent=text;body.appendChild(line);}
+        return;
+      }
+      document.querySelector?.('#snackbar')?.MaterialSnackbar?.showSnackbar({message:typeof scope.MenuI18n?.text==='function'?scope.MenuI18n.text(message):message,timeout});
+    }catch(_){/* No toast container. */}
+  };
   const profileMenu=new StreamProfileMenu({document,scope,profiles:streamProfiles,toast,
     onChange:()=>library.updateSelection()});
   const library=new LibraryScreen({document,storage,trust,preferences,profiles:streamProfiles,
@@ -116,7 +129,20 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const discovery=new NativeGatewayDiscovery();
   const hosts=new HostsScreen({document,trust,scope,preferences,
     discoveryFactory:()=>discovery,networkInfo:tvNetworkInfo,
-    pairingFactory:({onState})=>new PairingController(new NativeWebSocketNetwork(),trust,()=>true,{onState})}).mount();
+    pairingFactory:({onState})=>new PairingController(new NativeWebSocketNetwork(),trust,()=>true,{onState}),
+    // One silent check of each saved PC per visit to the list: its own session, closed again, also learns the PC's MAC.
+    check:async entry=>{
+      const client=library.clientFactory(entry);
+      try{
+        await client.connect?.(entry);
+        const status=client.gatewayStatus??{};
+        try{library.onOnline(entry,client);}catch(_){/* Remembering the reported MAC is best effort. */}
+        return {online:true,paired:status.sunshinePaired!==false,name:status.gatewayName,mac:status.hostMac};
+      }catch(_){return {online:false};}
+      finally{client.close?.();}
+    },
+    runningId:entry=>library.store.latest(entry.fingerprint)?.apps.find(app=>app.running===true)?.id??0,
+    mac:entry=>wakeStore.wakeMac(entry.fingerprint)}).mount();
   function preferredHost(){
     const fingerprint=library.store.preferred;
     try{
