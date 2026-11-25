@@ -11,8 +11,8 @@ const rates=new Set(['30','60']);
 const codecs=new Set(['H264','HEVC','AV1']);
 
 export class PictureSettings {
-  constructor({document,preferences,onChange=()=>{},notices=null}={}){
-    this.document=document;this.preferences=preferences;this.onChange=onChange;this.notices=notices;
+  constructor({document,preferences,onChange=()=>{},notices=null,limits={}}={}){
+    this.document=document;this.preferences=preferences;this.onChange=onChange;this.notices=notices;this.limits=limits||{};
     this.value=preferences.load();this.listeners=[];
   }
   bind(target,type,handler){
@@ -39,13 +39,36 @@ export class PictureSettings {
     });
     this.bind(this.document.getElementById('hdrModeSwitch'),'change',event=>this.chooseHdr(event.target.checked===true));
     this.bind(this.document.getElementById('fullRangeSwitch'),'change',event=>this.save({fullRange:event.target.checked===true}));
-    this.apply(this.value);
+    this.filterUnsupported();
+    this.clampSaved();
+    this.apply(this.preferences.load());
     return this;
+  }
+  maxWidth(){return typeof this.limits.maxWidth==='number'?this.limits.maxWidth:Infinity;}
+  // As the release (filterUnsupportedResolutions): a resolution wider than the panel is listed but cannot be chosen.
+  filterUnsupported(){
+    this.document.querySelectorAll('.videoResolutionMenu .mdl-menu__item[data-value]').forEach(item=>{
+      const width=parseInt(item.dataset.value.split(':')[0],10);
+      if(width>this.maxWidth()&&!item.classList.contains('unsupported-resolution')){
+        item.classList.add('mdl-menu__item--full-bleed-divider','unsupported-resolution');
+        item.setAttribute('disabled','disabled');
+        item.textContent=item.textContent+' [Unsupported]';
+      }
+    });
+  }
+  // A saved resolution wider than the panel falls back to 4K or 1080p, as the release does when it loads preferences.
+  clampSaved(){
+    const saved=this.preferences.load();
+    if(saved.width>this.maxWidth()){
+      const [width,height]=this.maxWidth()>=3840?[3840,2160]:[1920,1080];
+      this.save({width,height});
+    }
   }
   select(kind,value){
     if(kind==='resolution'){
       if(!resolutions.has(value))return false;
       const [width,height]=value.split(':').map(Number);
+      if(width>this.maxWidth())return false;
       const saved=this.save({width,height,...this.presetFor(value,this.preferences.load().fps)});
       this.warnResolution();return saved;
     }

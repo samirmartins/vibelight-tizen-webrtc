@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Resolutions the panel cannot show</title></head>
+<body style="margin:0"><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script type="module">
+import {Preferences} from '/files/client/gateway/src/preferences.mjs';
+import {PictureSettings} from '/files/client/gateway/ui/settings-picture.mjs';
+// The release lists a resolution wider than the panel as [Unsupported] and disabled, and a saved one that is too wide falls back to 4K or 1080p.
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function assert(ok,message){if(!ok)throw Error(message);}
+(async()=>{const result={status:'FAIL',checks};try{
+  const frame=document.getElementById('ui');
+  await new Promise(resolve=>{frame.onload=resolve;});
+  const w=frame.contentWindow,d=frame.contentDocument;
+  for(let i=0;i<60&&!w.__vibelightShell;i++)await wait(50);
+  const items=()=>[...d.querySelectorAll('.videoResolutionMenu .mdl-menu__item[data-value]')];
+  const state=()=>items().map(item=>[item.dataset.value.split(':')[0],item.hasAttribute('disabled'),item.textContent.includes('[Unsupported]')]);
+  const make=(maxWidth,saved)=>{
+    const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+    const preferences=new Preferences(storage);if(saved)preferences.save({...preferences.load(),...saved});
+    return {preferences,pane:new PictureSettings({document:d,preferences,limits:maxWidth===undefined?{}:{maxWidth}}).mount()};
+  };
+  // No limit known: everything is available.
+  make();assert(state().every(row=>!row[1]&&!row[2]),'without a limit nothing is marked');
+  // A 1080p panel.
+  let {preferences,pane}=make(1920,{width:3840,height:2160});
+  assert(JSON.stringify(state().map(row=>row.slice(1)))===JSON.stringify([[false,false],[false,false],[false,false],[true,true],[true,true]]),'1440p and 4K are disabled and marked: '+JSON.stringify(state()));
+  assert(preferences.load().width===1920&&preferences.load().height===1080,'a saved 4K falls back to 1080p');
+  assert(d.getElementById('selectResolution').textContent.includes('1080p'),'the button shows the fallback');
+  assert(pane.select('resolution','3840:2160')===false&&preferences.load().width===1920,'an unsupported resolution cannot be chosen');
+  assert(pane.select('resolution','1280:720')===true&&preferences.load().width===1280,'a supported one can');
+  checks.push('1080p panel');
+  // A 4K panel keeps 4K and a 1440p panel falls back to 1080p from 4K.
+  ({preferences}=make(3840,{width:3840,height:2160}));assert(preferences.load().width===3840,'a 4K panel keeps a saved 4K');
+  ({preferences}=make(2560,{width:3840,height:2160}));assert(preferences.load().width===1920,'a 1440p panel falls back to 1080p');
+  checks.push('4K and 1440p panels');
+  result.status='PASS';result.code='SETTINGS_PANEL_OK';
+}catch(error){result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);}
+fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});})();
+</script></body></html>

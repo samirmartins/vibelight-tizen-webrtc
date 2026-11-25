@@ -70,6 +70,7 @@
       const { SoundSettings } = __require2("client/gateway/ui/settings-sound.mjs");
       const { registerSettingsMenus } = __require2("client/gateway/ui/settings-menus.mjs");
       const { createSettingsNotices } = __require2("client/gateway/src/settings-notices.mjs");
+      const { panelLimits } = __require2("client/gateway/src/panel-limits.mjs");
       const { ControlsSettings } = __require2("client/gateway/ui/settings-controls.mjs");
       const { HostsSettings } = __require2("client/gateway/ui/settings-hosts.mjs");
       const { WakePlaySetting } = __require2("client/gateway/ui/settings-wake-play.mjs");
@@ -117,9 +118,10 @@
         var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
         let updates = null;
         const preferences = new Preferences(storage);
+        const panel = panelLimits(scope), limits = panel.maxWidth === null ? {} : { maxWidth: panel.maxWidth };
         const notices = createSettingsNotices({ say: (message, long) => toast(message, long ? 5e3 : 2500) });
         const panes = [
-          new PictureSettings({ document: document2, preferences, notices, onChange: () => {
+          new PictureSettings({ document: document2, preferences, notices, limits, onChange: () => {
             var _a2;
             return (_a2 = scope.dispatchEvent) == null ? void 0 : _a2.call(scope, new Event("vibelight-preferences"));
           } }).mount(),
@@ -175,6 +177,7 @@
           scope,
           warnings,
           profiles: streamProfiles,
+          limits,
           hostUid: () => {
             var _a2, _b2;
             return (_b2 = (_a2 = library.entry) == null ? void 0 : _a2.fingerprint) != null ? _b2 : null;
@@ -231,7 +234,7 @@
             appId: app.id,
             title: app.title,
             settings: globalValues(preferences.load()),
-            limits: {},
+            limits,
             opener: "libraryProfile"
           }),
           clientFactory: (entry) => new GatewayClient(new NativeWebSocketNetwork(), scope),
@@ -372,7 +375,7 @@
           uid: entry.fingerprint,
           title: entry.host,
           settings: globalValues(preferences.load()),
-          limits: {},
+          limits,
           opener: "host-container-" + entry.fingerprint
         });
         hosts.onWake = (entry) => wake.open(entry);
@@ -805,11 +808,12 @@
       const codecs = /* @__PURE__ */ new Set(["H264", "HEVC", "AV1"]);
       class PictureSettings {
         constructor({ document: document2, preferences, onChange = () => {
-        }, notices = null } = {}) {
+        }, notices = null, limits = {} } = {}) {
           this.document = document2;
           this.preferences = preferences;
           this.onChange = onChange;
           this.notices = notices;
+          this.limits = limits || {};
           this.value = preferences.load();
           this.listeners = [];
         }
@@ -841,13 +845,38 @@
           });
           this.bind(this.document.getElementById("hdrModeSwitch"), "change", (event) => this.chooseHdr(event.target.checked === true));
           this.bind(this.document.getElementById("fullRangeSwitch"), "change", (event) => this.save({ fullRange: event.target.checked === true }));
-          this.apply(this.value);
+          this.filterUnsupported();
+          this.clampSaved();
+          this.apply(this.preferences.load());
           return this;
+        }
+        maxWidth() {
+          return typeof this.limits.maxWidth === "number" ? this.limits.maxWidth : Infinity;
+        }
+        // As the release (filterUnsupportedResolutions): a resolution wider than the panel is listed but cannot be chosen.
+        filterUnsupported() {
+          this.document.querySelectorAll(".videoResolutionMenu .mdl-menu__item[data-value]").forEach((item) => {
+            const width = parseInt(item.dataset.value.split(":")[0], 10);
+            if (width > this.maxWidth() && !item.classList.contains("unsupported-resolution")) {
+              item.classList.add("mdl-menu__item--full-bleed-divider", "unsupported-resolution");
+              item.setAttribute("disabled", "disabled");
+              item.textContent = item.textContent + " [Unsupported]";
+            }
+          });
+        }
+        // A saved resolution wider than the panel falls back to 4K or 1080p, as the release does when it loads preferences.
+        clampSaved() {
+          const saved = this.preferences.load();
+          if (saved.width > this.maxWidth()) {
+            const [width, height] = this.maxWidth() >= 3840 ? [3840, 2160] : [1920, 1080];
+            this.save({ width, height });
+          }
         }
         select(kind, value) {
           if (kind === "resolution") {
             if (!resolutions.has(value)) return false;
             const [width, height] = value.split(":").map(Number);
+            if (width > this.maxWidth()) return false;
             const saved = this.save({ width, height, ...this.presetFor(value, this.preferences.load().fps) });
             this.warnResolution();
             return saved;
@@ -1157,6 +1186,34 @@
         return 0;
       }
       __exports.registerSettingsMenus = registerSettingsMenus;
+    });
+    __defs.set("client/gateway/src/panel-limits.mjs", function(__exports, __require2) {
+      function panelLimits(scope = globalThis) {
+        const info = scope.webapis && scope.webapis.productinfo;
+        if (!info) return { maxWidth: null, maxHeight: null, is4kPanel: false, is8kPanel: false };
+        let is4kPanel = false, is8kPanel = false;
+        try {
+          is4kPanel = typeof info.isUdPanelSupported === "function" && !!info.isUdPanelSupported();
+          is8kPanel = typeof info.is8KPanelSupported === "function" && !!info.is8KPanelSupported();
+        } catch (e) {
+        }
+        let maxWidth = 1920, maxHeight = 1080;
+        try {
+          if (is8kPanel) {
+            maxWidth = 7680;
+            maxHeight = 4320;
+          } else if (is4kPanel) {
+            maxWidth = 3840;
+            maxHeight = 2160;
+          } else if (scope.screen && (scope.screen.width >= 2560 || scope.screen.height >= 1440)) {
+            maxWidth = 2560;
+            maxHeight = 1440;
+          }
+        } catch (e) {
+        }
+        return { maxWidth, maxHeight, is4kPanel, is8kPanel };
+      }
+      __exports.panelLimits = panelLimits;
     });
     __defs.set("client/gateway/ui/settings-controls.mjs", function(__exports, __require2) {
       class ControlsSettings {
@@ -3262,28 +3319,42 @@
             return null;
           }
         }
+        product(method) {
+          var _a, _b, _c;
+          try {
+            const value = (_c = (_b = (_a = this.scope.webapis) == null ? void 0 : _a.productinfo) == null ? void 0 : _b[method]) == null ? void 0 : _c.call(_b);
+            return typeof value === "string" && value ? value : null;
+          } catch (_) {
+            return null;
+          }
+        }
         info() {
-          var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+          var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
           let supplied = {};
           try {
             supplied = (_c = (_b = (_a = this.provider) == null ? void 0 : _a.call(this)) != null ? _b : this.scope.vibelightInfo) != null ? _c : {};
           } catch (_) {
             supplied = {};
           }
-          const version = (_e = (_d = supplied.version) != null ? _d : this.capability("http://tizen.org/feature/platform.version")) != null ? _e : "Unavailable";
-          const variant = (_f = supplied.variant) != null ? _f : "Unavailable";
-          const model = (_h = (_g = supplied.model) != null ? _g : this.capability("http://tizen.org/system/model_name")) != null ? _h : "Unavailable";
-          const build = (_i = supplied.build) != null ? _i : "Unavailable";
-          return { version, variant, model, build };
+          return {
+            name: (_d = supplied.name) != null ? _d : "VibeLight WebRTC",
+            version: (_e = supplied.version) != null ? _e : "Unavailable",
+            variant: (_f = supplied.variant) != null ? _f : "variant unavailable",
+            build: /^[a-f0-9]{7,40}$/.test(String((_g = supplied.build) != null ? _g : "")) ? String(supplied.build).slice(0, 12) : "Unavailable",
+            platform: (_h = supplied.platform) != null ? _h : this.capability("http://tizen.org/feature/platform.version"),
+            series: (_i = supplied.series) != null ? _i : this.product("getModel"),
+            model: (_j = supplied.model) != null ? _j : this.product("getRealModel"),
+            group: (_k = supplied.group) != null ? _k : this.product("getModelCode")
+          };
         }
         text() {
           const value = this.info();
-          return `VibeLight ${value.version} · ${value.variant} · ${value.model} · build ${value.build}`;
+          return "App Version: " + value.name + " v" + value.version + " · " + value.variant + "\nBuild: " + value.build + "\nPlatform Version: Tizen " + (value.platform || "Unknown") + "\nTV Model Series: " + (value.series || "Unknown") + "\nTV Model Name: " + (value.model || "Unknown") + "\nTV Model Group: " + (value.group || "Unknown");
         }
         refresh() {
-          const button = this.el("systemInfoBtn");
-          if (button) button.textContent = this.text();
-          return this.text();
+          const button = this.el("systemInfoBtn"), text = this.text();
+          if (button) button.innerText = text;
+          return text;
         }
         mount() {
           var _a;
@@ -6185,10 +6256,11 @@ Fingerprint: ${entry.fingerprint}`;
           warnings = null,
           reconnect = null,
           profiles = null,
-          hostUid = () => null
+          hostUid = () => null,
+          limits = {}
         } = {}) {
           var _a, _b;
-          Object.assign(this, { document: document2, storage, preferences, gateway, scope, onExit, onStart, onPlayed, factories, warnings, reconnect, profiles, hostUid });
+          Object.assign(this, { document: document2, storage, preferences, gateway, scope, onExit, onStart, onPlayed, factories, warnings, reconnect, profiles, hostUid, limits });
           this.inGame = false;
           this.session = null;
           this.input = null;
@@ -6279,7 +6351,7 @@ Fingerprint: ${entry.fingerprint}`;
           let settings = this.preferences.load(), suffix = "";
           try {
             const uid = this.hostUid();
-            const effective = this.profiles && uid ? this.profiles.effective(uid, appId, globalValues(settings)) : null;
+            const effective = this.profiles && uid ? this.profiles.effective(uid, appId, globalValues(settings), this.limits) : null;
             if (effective && effective.source !== "none") {
               settings = applyProfile(settings, effective);
               const i18n = this.scope.MenuI18n;

@@ -136,6 +136,20 @@
       "source_sha256": "199f9d60eb5fbfe3465bc1847580f47ade9cb5c1d254684a27fc5777fa2792d5",
       "destination": "client/gateway/src/settings-notices.mjs",
       "adaptation": "warn* functions and the HDR/H.264 rules as a small state machine over an injected say(); string comparisons of width, height and frame rate became numbers; texts compared with the release by client/gateway/tests/settings-notices.test.mjs"
+    },
+    {
+      "item": "panel.limits",
+      "source": "wasm/platform/index.js",
+      "source_sha256": "199f9d60eb5fbfe3465bc1847580f47ade9cb5c1d254684a27fc5777fa2792d5",
+      "destination": "client/gateway/src/panel-limits.mjs",
+      "adaptation": "maxSupportedWidth block as a function over the Samsung product API; no limit when the API is absent; checked against the release source for every panel kind by client/gateway/tests/panel-limits.test.mjs"
+    },
+    {
+      "item": "settings.system-info",
+      "source": "wasm/platform/index.js",
+      "source_sha256": "199f9d60eb5fbfe3465bc1847580f47ade9cb5c1d254684a27fc5777fa2792d5",
+      "destination": "client/gateway/ui/system-info.mjs",
+      "adaptation": "loadSystemInfo layout (app, variant, build, Tizen version and three model names); the package supplies app, variant and build instead of the Tizen app info and metadata"
     }
   ]
 }

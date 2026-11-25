@@ -23,6 +23,7 @@ const EXEMPT=new Map([
   ...['Escape','Enter','Backspace','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyS','BrowserBack'].map(key=>[key,'keyboard key name']),
   ...['Xbox','PlayStation','Switch','Cross / A','Circle / B','Square / X','Triangle / Y','Create / Back','Options / Start'].map(name=>[name,'controller brand or button name']),
   ['VibeLight {0} · {0} · {0} · build {0}','version, variant, model and build identifiers'],
+  ['VibeLight WebRTC','product name'],['Unknown','value substituted into a translated {0} row of the system information'],
   ...OWN.map(text=>[text,'carries its own three languages']),
   ...['VibeLight WebRTC {0} is available.','VibeLight WebRTC {0} disponível.','VibeLight WebRTC {0} disponible.','Atualização disponível','Actualización disponible'].map(text=>[text,'release notice carries its own three languages']),
 ]);

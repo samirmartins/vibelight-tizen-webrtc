@@ -8,6 +8,7 @@ import {PictureSettings} from './settings-picture.mjs';
 import {SoundSettings} from './settings-sound.mjs';
 import {registerSettingsMenus} from './settings-menus.mjs';
 import {createSettingsNotices} from '../src/settings-notices.mjs';
+import {panelLimits} from '../src/panel-limits.mjs';
 import {ControlsSettings} from './settings-controls.mjs';
 import {HostsSettings} from './settings-hosts.mjs';
 import {WakePlaySetting} from './settings-wake-play.mjs';
@@ -49,9 +50,10 @@ const tvKeys={38:'up',40:'down',37:'left',39:'right',13:'accept',10009:'back'};
 export function createShell({document=globalThis.document,storage=globalThis.localStorage,scope=globalThis}={}){
   let updates=null;
   const preferences=new Preferences(storage);
+  const panel=panelLimits(scope),limits=panel.maxWidth===null?{}:{maxWidth:panel.maxWidth};
   const notices=createSettingsNotices({say:(message,long)=>toast(message,long?5000:2500)});
   const panes=[
-    new PictureSettings({document,preferences,notices,onChange:()=>scope.dispatchEvent?.(new Event('vibelight-preferences'))}).mount(),
+    new PictureSettings({document,preferences,notices,limits,onChange:()=>scope.dispatchEvent?.(new Event('vibelight-preferences'))}).mount(),
     new SoundSettings({document,preferences,notices}).mount(),
     new ControlsSettings({document,preferences}).mount(),
     new HostsSettings({document,preferences}).mount(),
@@ -83,7 +85,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     currentEntry:()=>library.isOpen()?library.entry:null,
     detected:entry=>(entry?.fingerprint===library.entry?.fingerprint?library.client?.gatewayStatus?.hostMac??null:null)??(entry?wakeStore.reportedMac(entry.fingerprint):null),
     inGame:()=>game?.inGame===true}).mount();
-  const game=new GameScreen({document,storage,preferences,scope,warnings,profiles:streamProfiles,hostUid:()=>library.entry?.fingerprint??null,
+  const game=new GameScreen({document,storage,preferences,scope,warnings,profiles:streamProfiles,limits,hostUid:()=>library.entry?.fingerprint??null,
     gateway:null,onStart:()=>{updates?.cancel();library.pauseCovers();},
     onExit:()=>{if(library.isOpen())library.show();library.resumeCovers();return library.refresh();},
     onPlayed:(id,gateway)=>{if(library.client===gateway&&library.record)library.store.played(library.record,id);},reconnect:gateway=>{
@@ -97,7 +99,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const library=new LibraryScreen({document,storage,trust,preferences,profiles:streamProfiles,
     onOnline:(entry,client)=>{const mac=client?.gatewayStatus?.hostMac;if(mac)wakeStore.rememberReported(entry.fingerprint,mac);},
     onProfile:(entry,app)=>profileMenu.open({scope:'game',uid:entry.fingerprint,appId:app.id,title:app.title,
-      settings:globalValues(preferences.load()),limits:{},opener:'libraryProfile'}),
+      settings:globalValues(preferences.load()),limits,opener:'libraryProfile'}),
     clientFactory:entry=>new GatewayClient(new NativeWebSocketNetwork(),scope),
     onRender:()=>{quit?.sync();updates?.check();},onLeave:()=>{wakePlayFlow.abort();updates?.cancel();},
     onBack:()=>{wakePlayFlow.abort();if(!nav.navigation.isRunning())hosts.open();},onExit:()=>appActions.open('exit'),
@@ -156,7 +158,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   hosts.onOpen=entry=>{if(entry){hosts.openState=false;hosts.cancelDiscovery();library.open(entry);syncHeader();}};
   hosts.onDelete=entry=>maintenance.openHostDelete(entry);
   hosts.onProfile=entry=>profileMenu.open({scope:'host',uid:entry.fingerprint,title:entry.host,
-    settings:globalValues(preferences.load()),limits:{},opener:'host-container-'+entry.fingerprint});
+    settings:globalValues(preferences.load()),limits,opener:'host-container-'+entry.fingerprint});
   hosts.onWake=entry=>wake.open(entry);
   hosts.onRefresh=hosts.onOpen;
   const restoreMenu=()=>{

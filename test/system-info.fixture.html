@@ -21,16 +21,19 @@ function check(name,value){checks.push({name,value});}
     const shell=w.__vibelightShell,byId=id=>d.getElementById(id);
     shell.open();w.handleSettingsView('aboutSettings');await wait(340);
 
-    shell.systemInfo.provider=()=>({version:'4.0.4',build:'local',variant:'Normal',model:'QA75Q60'});
+    // The release lists app, variant, build, Tizen version and the three TV model names, one per line.
+    const text=()=>byId('systemInfoBtn').innerText;
+    shell.systemInfo.provider=()=>({name:'VibeLight WebRTC',version:'0.1.0',variant:'Normal',build:'c27984e9afa5ab',platform:'9.0',series:'DU7700',model:'UN65DU7700GXZD',group:'UN65DU7700GXZD-ZA'});
     byId('systemInfoBtn').click();await wait(20);
-    assert(byId('systemInfoBtn').textContent==='VibeLight 4.0.4 · Normal · QA75Q60 · build local','supplied info rendered');
-    check('supplied','version/variant/model/build');
+    assert(text()==='App Version: VibeLight WebRTC v0.1.0 · Normal\nBuild: c27984e9afa5\nPlatform Version: Tizen 9.0\nTV Model Series: DU7700\nTV Model Name: UN65DU7700GXZD\nTV Model Group: UN65DU7700GXZD-ZA','supplied info rendered as the release lists it: '+JSON.stringify(text()));
+    check('supplied','six lines');
 
-    shell.systemInfo.provider=null;
-    w.tizen={systeminfo:{getCapability:name=>name.includes('platform.version')?'9.0':name.includes('model_name')?'QA75Q60':null}};
+    shell.systemInfo.provider=()=>({name:'VibeLight WebRTC',version:'0.1.0',variant:'ForceGM',build:'local'});
+    w.tizen={systeminfo:{getCapability:name=>name.includes('platform.version')?'9.0':null}};
+    w.webapis={productinfo:{getModel:()=>'S1',getRealModel:()=>'QA75Q60',getModelCode:()=>''}};
     byId('systemInfoBtn').click();await wait(20);
-    assert(byId('systemInfoBtn').textContent.includes('VibeLight 9.0')&&byId('systemInfoBtn').textContent.includes('build Unavailable'),'Tizen fallback fills platform/model and marks build');
-    check('fallback','tizen capability');
+    assert(text()==='App Version: VibeLight WebRTC v0.1.0 · ForceGM\nBuild: Unavailable\nPlatform Version: Tizen 9.0\nTV Model Series: S1\nTV Model Name: QA75Q60\nTV Model Group: Unknown','the TV fills the model lines, Unknown and Unavailable otherwise: '+JSON.stringify(text()));
+    check('fallback','tizen and product info');
     result.status='PASS';result.code='SYSTEM_INFO_OK';
   }catch(error){
     result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);

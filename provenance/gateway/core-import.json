@@ -2019,7 +2019,7 @@
     },
     {
       "destination": "client/gateway/ui/game-screen.mjs",
-      "sha256": "a3970c0584ca9c8050ec07521dacc67dfea1ae27c5976ef91515a2853f74cf1d",
+      "sha256": "a9efb965733aecd00bb6bdf06d3c333dbe774adf2573d3af778bc6918989daf0",
       "note": "Record successful play once per logical session, preserve PC client identity, and reuse the localized cancellable panel after a failed host stop with media lost."
     },
     {
@@ -2097,7 +2097,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "f664e78202526f4c27dd2094c3b31eb5921200bd435deb31f277239fae6bbb47"
+      "sha256": "a7f229fc687a6363a0a621928b096070300ef7c373b1bc5804d71a1aba76a7a3"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",
@@ -2107,7 +2107,7 @@
     {
       "destination": "client/gateway/ui/settings-picture.mjs",
       "note": "Canonical Picture settings persist a patch against the latest shared preferences, preserving choices from other panes.",
-      "sha256": "6663506efd182a54a03488d577771a5e16689654575ac643dd3a55d6592c9109"
+      "sha256": "6a4cbcaa705e1b315b89369135a7705eed018277235c72401867b3ff6eb8fad9"
     },
     {
       "destination": "client/gateway/ui/settings-sound.mjs",

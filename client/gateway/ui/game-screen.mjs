@@ -17,8 +17,8 @@ import {globalValues,applyProfile,profileSuffix} from '../src/stream-profile-set
 
 export class GameScreen {
   constructor({document=globalThis.document,storage=globalThis.localStorage,preferences,gateway,scope=globalThis,
-    onExit=()=>{},onStart=()=>{},onPlayed=()=>{},factories={},warnings=null,reconnect=null,profiles=null,hostUid=()=>null}={}){
-    Object.assign(this,{document,storage,preferences,gateway,scope,onExit,onStart,onPlayed,factories,warnings,reconnect,profiles,hostUid});
+    onExit=()=>{},onStart=()=>{},onPlayed=()=>{},factories={},warnings=null,reconnect=null,profiles=null,hostUid=()=>null,limits={}}={}){
+    Object.assign(this,{document,storage,preferences,gateway,scope,onExit,onStart,onPlayed,factories,warnings,reconnect,profiles,hostUid,limits});
     this.inGame=false;this.session=null;this.input=null;this.overlay=null;this.menu=null;
     this.startupFailed=false;
     this.recoveryUi=false;
@@ -70,7 +70,7 @@ export class GameScreen {
     let settings=this.preferences.load(),suffix='';
     try{
       const uid=this.hostUid();
-      const effective=this.profiles&&uid?this.profiles.effective(uid,appId,globalValues(settings)):null;
+      const effective=this.profiles&&uid?this.profiles.effective(uid,appId,globalValues(settings),this.limits):null;
       if(effective&&effective.source!=='none'){
         settings=applyProfile(settings,effective);
         const i18n=this.scope.MenuI18n;
