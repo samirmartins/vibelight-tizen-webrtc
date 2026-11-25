@@ -1,0 +1,91 @@
+"""Finishing a candidate: audit the three built files and replace the workspace-root ones, never half way."""
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+import zipfile
+
+ROOT=Path(__file__).resolve().parent.parent
+def load():
+    spec=importlib.util.spec_from_file_location('finish_candidate',ROOT/'tools/finish_candidate.py')
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+
+def exe_bytes(machine=0x8664,magic=0x20b,subsystem=2,extra=b''):
+    dos=b'MZ'+b'\0'*58+struct.pack('<I',0x80)+b'\0'*(0x80-64)
+    coff=b'PE\0\0'+struct.pack('<HHIIIHH',machine,1,0,0,0,240,0x22)
+    optional=struct.pack('<H',magic)+b'\0'*66+struct.pack('<H',subsystem)+b'\0'*(240-70)
+    return dos+coff+optional+b'\0'*640+extra
+
+def wgt_file(path,variant,build='abcdef012345',game_mode=None,extra=b'bundle'):
+    game_mode=(variant=='ForceGM') if game_mode is None else game_mode
+    config=('<widget xmlns:tizen="http://tizen.org/ns/widgets"><tizen:metadata key="http://samsung.com/tv/metadata/use.game.mode" value="%s"/></widget>'%('true' if game_mode else 'false'))
+    info='window.vibelightInfo = '+json.dumps({'variant':variant,'build':build,'version':'0.1.0'})+';\n'
+    with zipfile.ZipFile(path,'w') as archive:
+        archive.writestr('config.xml',config);archive.writestr('app-info.js',info);archive.writestr('app.bundle.js',extra)
+
+class Workspace:
+    def __init__(self,folder):
+        self.root=Path(folder);self.build=self.root/'local-data/build/candidate-0.1.0';self.build.mkdir(parents=True)
+        self.names=load().names()
+    def candidates(self,build='abcdef012345',exe=None):
+        wgt_file(self.build/self.names['wgt'],'Normal',build);wgt_file(self.build/self.names['forcegm'],'ForceGM',build)
+        (self.build/self.names['exe']).write_bytes(exe if exe is not None else exe_bytes())
+    def old_root(self):
+        for name in self.names.values():(self.root/name).write_bytes(b'old '+name.encode())
+
+class Finish(unittest.TestCase):
+    def setUp(self):
+        self.module=load();self.folder=tempfile.TemporaryDirectory();self.addCleanup(self.folder.cleanup);self.ws=Workspace(self.folder.name)
+    def run_finish(self,**kwargs):
+        defaults={'head':'abcdef012345','product_changed':lambda build:False,'exe_is_current':lambda exe:True}
+        defaults.update(kwargs)
+        return self.module.finish(self.ws.root,self.ws.build,**defaults)
+
+    def test_a_complete_valid_set_replaces_the_root_candidates_and_rewrites_the_checksums(self):
+        self.ws.candidates();self.ws.old_root()
+        self.run_finish()
+        names=self.ws.names
+        for key in ('wgt','forcegm','exe'):
+            self.assertEqual((self.ws.root/names[key]).read_bytes(),(self.ws.build/names[key]).read_bytes() if (self.ws.build/names[key]).exists() else (self.ws.root/names[key]).read_bytes())
+            self.assertFalse((self.ws.root/names[key]).read_bytes().startswith(b'old '),key+' still the old file')
+        lines=(self.ws.root/'SHA256SUMS').read_text().splitlines()
+        self.assertEqual(sorted(line.split('  ',1)[1] for line in lines),sorted(names.values()))
+        for line in lines:
+            digest,name=line.split('  ',1);self.assertEqual(digest,hashlib.sha256((self.ws.root/name).read_bytes()).hexdigest())
+
+    def refused(self,message,**kwargs):
+        self.ws.old_root();before={p.name:p.read_bytes() for p in self.ws.root.iterdir() if p.is_file()}
+        with self.assertRaises(self.module.CandidateError) as caught:self.run_finish(**kwargs)
+        self.assertIn(message,str(caught.exception))
+        after={p.name:p.read_bytes() for p in self.ws.root.iterdir() if p.is_file()}
+        self.assertEqual(before,after,'a refused candidate must not touch the root')
+
+    def test_a_missing_file_is_refused(self):
+        self.ws.candidates();(self.ws.build/self.ws.names['exe']).unlink()
+        self.refused('missing')
+    def test_an_exe_that_is_not_a_64_bit_windows_gui_program_is_refused(self):
+        for exe in (b'not an exe',exe_bytes(machine=0x14c),exe_bytes(magic=0x10b),exe_bytes(subsystem=3)):
+            with self.subTest(size=len(exe)):
+                self.ws.candidates(exe=exe);self.refused('EXE')
+    def test_a_private_key_or_a_home_path_in_any_file_is_refused(self):
+        key=b'-----BEGIN PRIVATE KEY-----\n'+b'A'*200+b'\n-----END PRIVATE KEY-----'  # security-scan: allow
+        self.ws.candidates(exe=exe_bytes(extra=key));self.refused('private')
+        self.ws.candidates(exe=exe_bytes(extra=b'/home/jdoe/x'));self.refused('private')  # security-scan: allow
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],'Normal',extra=b'x jdoe@x');self.refused('private')
+    def test_the_upstream_helper_build_paths_are_not_personal_paths(self):
+        self.ws.candidates(exe=exe_bytes(extra=b'/home/web_user/ /home/moonlight/.emscripten_ports/ssl/openssl-1.1.1d'));self.run_finish()
+    def test_openssl_label_constants_are_not_mistaken_for_a_key(self):
+        self.ws.candidates(exe=exe_bytes(extra=b'-----BEGIN PRIVATE KEY-----\0-----END PRIVATE KEY-----\0/workspace/build/x'));self.run_finish()  # security-scan: allow
+    def test_each_widget_must_carry_its_own_variant_and_panel_game_mode_request(self):
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['forcegm'],'ForceGM',game_mode=False);self.refused('Game Mode')
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],'ForceGM',game_mode=False);self.refused('variant')
+    def test_the_widgets_must_come_from_one_build_that_still_matches_the_product(self):
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['forcegm'],'ForceGM',build='111111111111');self.refused('same build')
+        self.ws.candidates();self.refused('changed since',product_changed=lambda build:True)
+    def test_an_exe_older_than_the_last_gateway_change_is_refused(self):
+        self.ws.candidates();self.refused('older than',exe_is_current=lambda exe:False)
+
+if __name__=='__main__':unittest.main()
