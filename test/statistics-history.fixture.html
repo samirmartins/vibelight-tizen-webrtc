@@ -21,8 +21,10 @@ const sampler=new WebRtcDiagnosticsSampler({clock:{setTimeout(){return 1;},clear
 sampler.start();const diagnosticGroups=sampler.stop().groups;
 const field=(value,unit)=>({value,unit,coverage:'session'});
 const record=(id,title,fps,offset)=>({id,savedAt:1000+offset,context:context(title),
-  groups:{...diagnosticGroups,Video:{...diagnosticGroups.Video,decodedFps:field(fps,'fps'),presentedFps:field(fps-2,'fps'),droppedFrames:field(10+offset,'frames')},
-    Network:{...diagnosticGroups.Network,bitrateMbps:field(30+offset/100,'Mbps'),rttMs:field(3,'ms')}}});
+  groups:{...diagnosticGroups,Video:{...diagnosticGroups.Video,receivedFps:field(fps,'fps'),decodedFps:field(fps,'fps'),presentedFps:field(fps-2,'fps'),droppedFrames:field(10+offset,'frames')},
+    Network:{...diagnosticGroups.Network,bitrateMbps:field(30+offset/100,'Mbps'),rttMs:field(3,'ms'),lossPercent:field(0,'%')},
+    Audio:{...diagnosticGroups.Audio,bufferMs:field(50,'ms')},
+    Composition:{...diagnosticGroups.Composition,worstWindowP95:field(30,'ms'),max:field(40,'ms')}}});
 
 (async()=>{
   const result={status:'FAIL',code:'UNKNOWN',checks};
@@ -64,16 +66,19 @@ const record=(id,title,fps,offset)=>({id,savedAt:1000+offset,context:context(tit
     assert(byId('diagnosisTitle').textContent==='Compare diagnoses','compare title');
     assert(rows()[0].textContent.replace(/\s+/g,' ')==='MetricSession ASession BDifference B − A','compare header');
     assert(rows().length===9,'eight metrics per page');
-    assert(byId('diagnosisFoot').textContent.startsWith('1 / 3'),'page 1 of 3');
-    assert(rows()[1].cells[0].textContent==='PC FPS'&&rows()[2].cells[0].textContent==='Received FPS','WASM metric names');
+    assert(byId('diagnosisFoot').textContent.startsWith('1 / 2'),'page 1 of 2: only the measured metrics are listed');
+    assert(rows()[1].cells[0].textContent==='Received FPS'&&rows()[2].cells[0].textContent==='Player FPS','WASM metric names');
     const fpsRow=rows().find(row=>row.cells[0]?.textContent==='Player FPS');
     assert(fpsRow&&fpsRow.cells[1].textContent==='60.00 FPS'&&fpsRow.cells[2].textContent==='57.00 FPS'&&fpsRow.cells[3].textContent==='-3.00 FPS','actual A/B values and difference');
-    const missing=rows().find(row=>row.cells[0]?.textContent==='PC FPS');
-    assert(missing.cells[1].textContent==='No data','a metric without a source is "No data", not zero');
+    const everyRow=()=>{const names=[];for(let page=0;page<2;page++){names.push(...rows().slice(1).map(row=>row.cells[0].textContent));if(page===0)byId('diagnosisNext').click();}byId('diagnosisPrev').click();return names;};
+    const listed=everyRow();
+    for(const unmeasured of ['PC FPS','PC processing mean','PC processing max','Player submission mean','Audio overruns'])
+      assert(!listed.includes(unmeasured),unmeasured+' is not listed: nothing measures it');
+    assert(listed.includes('Browser drops')&&listed.includes('Audio buffer mean'),'what is measured is listed');
     const table=byId('diagnosisRows').parentElement.getBoundingClientRect();
     assert(table.left>=0&&table.right<=w.innerWidth,'comparison fits TV width');
     byId('diagnosisNext').click();await wait(20);
-    assert(byId('diagnosisFoot').textContent.startsWith('2 / 3')&&byId('diagnosisPrev').disabled===false,'next page');
+    assert(byId('diagnosisFoot').textContent.startsWith('2 / 2')&&byId('diagnosisPrev').disabled===false&&byId('diagnosisNext').disabled===true,'next page is the last');
     byId('diagnosisClose').click();await wait(20);
     assert(byId('diagnosisTitle').textContent==='Diagnosis history','Back returns to the history');
     check('compare','paged A/B');
@@ -82,11 +87,11 @@ const record=(id,title,fps,offset)=>({id,savedAt:1000+offset,context:context(tit
     assert(buttons().every(button=>button.textContent.startsWith('□')),'clear selection');
     buttons()[0].click();await wait(20);byId('diagnosisViewSelected').click();await wait(30);
     assert(byId('diagnosisTitle').textContent==='Last diagnosis','a selected record opens as the report');
-    assert(JSON.stringify(rows().map(row=>row.cells[0].textContent))==='["Transmission","FPS","Smoothness","Network","Frames","PC","TV work","Audio","Events"]','nine summary rows');
+    assert(JSON.stringify(rows().map(row=>row.cells[0].textContent))==='["Transmission","FPS","Smoothness","Network","Frames","Audio","Events"]','summary rows without the unmeasured ones');
     assert(rows()[0].cells[1].textContent==='1920×1080 H264 60fps · 30.0/30.2 Mbps cfg/rx','transmission row');
     assert(byId('diagnosisDevice').textContent.includes('Neo QLED · Tizen 9.0 · build abcdef123456'),'device line');
     byId('diagnosisDetails').click();await wait(20);
-    assert(byId('diagnosisTitle').textContent==='Technical details'&&rows().length===8,'eight technical detail rows');
+    assert(byId('diagnosisTitle').textContent==='Technical details'&&rows().length===4,'only the measured technical detail rows');
     assert(byId('diagnosisFoot').textContent.startsWith('Clock ≠ input latency.'),'footnote');
     byId('diagnosisClose').click();await wait(20);
     assert(byId('diagnosisTitle').textContent==='Last diagnosis','Back returns to the report');
@@ -104,7 +109,7 @@ const record=(id,title,fps,offset)=>({id,savedAt:1000+offset,context:context(tit
     byId('diagnosisClose').click();await wait(20);
     assert(byId('diagnosisDialog').open===false,'Close leaves the history');
     byId('diagnosticsReportBtn').click();await wait(30);
-    assert(byId('diagnosisTitle').textContent==='Last diagnosis'&&rows().length===9,'last diagnosis shows the newest report');
+    assert(byId('diagnosisTitle').textContent==='Last diagnosis'&&rows().length===7,'last diagnosis shows the newest report');
     byId('diagnosisClose').click();await wait(20);
     for(const [code,title,first] of [['pt-BR','Último diagnóstico','Transmissão'],['es','Último diagnóstico','Transmisión']]){
       w.MenuI18n.choose(code);await wait(30);

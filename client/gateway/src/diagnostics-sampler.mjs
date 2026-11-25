@@ -8,7 +8,9 @@ import {DiagnosticTrend} from './diagnostic-trend.mjs';
 const KINDS=['framesReceived','framesDecoded','bytesReceived','packetsReceived','packetsLost','freezeCount',
   'totalFreezesDuration','jitterBufferDelay','jitterBufferEmittedCount','totalDecodeTime',
   'totalSamplesReceived','concealedSamples','totalInterFrameDelay','totalSquaredInterFrameDelay','framesDropped',
-  'nackCount','pliCount','insertedSamplesForDeceleration','removedSamplesForAcceleration'];
+  'nackCount','pliCount','insertedSamplesForDeceleration','removedSamplesForAcceleration',
+  // Frame assembly, the audio buffer target and concealment events (Chromium 117 and later).
+  'totalAssemblyTime','framesAssembledFromMultiplePackets','jitterBufferTargetDelay','concealmentEvents'];
 // Chromium's callback getStats() (Tizen 5.5 / Chrome 69) reports instantaneous goog* delays when the
 // standard jitter-buffer and decode counters are absent. A silent callback must not stall sampling.
 const LEGACY_TIMEOUT_MS=500;
@@ -48,6 +50,7 @@ export class WebRtcDiagnosticsSampler {
       received:0,receivedFrames:0,lost:0,videoDelay:0,videoEmitted:0,audioDelay:0,audioEmitted:0,decodeSeconds:0,
       audioSamples:0,concealed:0,audioLost:0,messages:0,rttSum:0,rttN:0,jitterSum:0,jitterN:0,
       interDelay:0,interDelaySq:0,interFrames:0,engineDropped:0,nack:0,pli:0,inserted:0,removed:0,
+      assemblySeconds:0,assembled:0,audioTarget:0,audioTargetEmitted:0,concealEvents:0,
       width:null,height:null};
     this.legacy={failed:false,sum:{},count:{},counters:{}};
     this.rateSeconds={decoded:0,received:0,bytes:0,presented:0};
@@ -200,6 +203,10 @@ export class WebRtcDiagnosticsSampler {
       add('interDelay',interDelay);add('interDelaySq',interSquared);add('interFrames',decoded);
     }
     add('engineDropped',delta(videoStats,beforeVideo,'framesDropped'));
+    // Mean time to assemble a frame from its packets, over the frames that needed more than one packet.
+    const assembled=delta(videoStats,beforeVideo,'framesAssembledFromMultiplePackets');
+    const assemblySeconds=delta(videoStats,beforeVideo,'totalAssemblyTime');
+    if(finite(assembled)&&assembled>0&&finite(assemblySeconds)){add('assembled',assembled);add('assemblySeconds',assemblySeconds);}
     add('nack',delta(videoStats,beforeVideo,'nackCount'));
     add('pli',delta(videoStats,beforeVideo,'pliCount'));
     add('inserted',delta(audioStats,beforeAudio,'insertedSamplesForDeceleration'));
@@ -226,11 +233,14 @@ export class WebRtcDiagnosticsSampler {
     add('audioSamples',audioSamples);
     add('concealed',concealed);
     add('audioLost',delta(audioStats,beforeAudio,'packetsLost'));
+    add('concealEvents',delta(audioStats,beforeAudio,'concealmentEvents'));
     const audioEmitted=delta(audioStats,beforeAudio,'jitterBufferEmittedCount');
     const audioDelay=delta(audioStats,beforeAudio,'jitterBufferDelay');
     if(finite(audioEmitted)&&audioEmitted>0&&finite(audioDelay)){
       add('audioEmitted',audioEmitted);add('audioDelay',audioDelay);
     }
+    const audioTarget=delta(audioStats,beforeAudio,'jitterBufferTargetDelay');
+    if(finite(audioEmitted)&&audioEmitted>0&&finite(audioTarget)){add('audioTargetEmitted',audioEmitted);add('audioTarget',audioTarget);}
     if(elapsed!==null){
       if(finite(pair?.currentRoundTripTime)&&pair.currentRoundTripTime>=0){
         this.totals.rttSum+=pair.currentRoundTripTime;this.totals.rttN++;
@@ -321,6 +331,7 @@ export class WebRtcDiagnosticsSampler {
           ?1000*Math.sqrt(Math.max(0,totals.interDelaySq/totals.interFrames-(totals.interDelay/totals.interFrames)**2)):null,
           'ms','decoded frames (engine), session'),
         engineDroppedFrames:field(has('engineDropped')?totals.engineDropped:null,'frames','session'),
+        assemblyMsPerFrame:field(has('assembled')&&totals.assembled>0?1000*totals.assemblySeconds/totals.assembled:null,'ms','frames assembled from several packets, session'),
         dropsPerMinute:field(this.rateSeconds.presented>0?60*totals.dropped/this.rateSeconds.presented:null,'frames/min','valid quality intervals'),
       },
       Network:{
@@ -336,6 +347,8 @@ export class WebRtcDiagnosticsSampler {
       },
       Audio:{
         bufferMs:field(totals&&totals.audioEmitted>0?1000*totals.audioDelay/totals.audioEmitted:null,'ms','session'),
+        targetMs:field(has('audioTarget')&&totals.audioTargetEmitted>0?1000*totals.audioTarget/totals.audioTargetEmitted:null,'ms','session'),
+        concealmentEvents:field(has('concealEvents')?totals.concealEvents:null,'count','session'),
         jitterMs:field(totals&&totals.jitterN>0?1000*totals.jitterSum/totals.jitterN:null,'ms','sample'),
         concealPercent:field(has('concealed')&&has('audioSamples')&&totals.audioSamples>0
           ?100*totals.concealed/totals.audioSamples:null,'%','session'),

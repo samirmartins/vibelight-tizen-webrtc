@@ -4408,7 +4408,10 @@
           const header = this.node("tr");
           for (const label of ["Metric", "Session A", "Session B", "Difference B − A"]) header.appendChild(this.node("th", this.tr(label)));
           this.el("diagnosisRows").appendChild(header);
-          DiagnosticHistory.compare(a, b).slice(this.page * 8, this.page * 8 + 8).forEach((field) => {
+          const fields = DiagnosticHistory.compare(a, b).filter((field) => field.a !== null || field.b !== null);
+          const pages = Math.max(1, Math.ceil(fields.length / 8));
+          this.page = Math.min(this.page, pages - 1);
+          fields.slice(this.page * 8, this.page * 8 + 8).forEach((field) => {
             const row = this.node("tr");
             row.appendChild(this.node("th", this.tr(field.label)));
             [field.a, field.b, field.delta].forEach((value, i) => {
@@ -4421,7 +4424,7 @@
             });
             this.el("diagnosisRows").appendChild(row);
           });
-          this.el("diagnosisFoot").textContent = this.page + 1 + " / 3 · " + this.tr("No automatic winner. Missing values are not zero.");
+          this.el("diagnosisFoot").textContent = this.page + 1 + " / " + pages + " · " + this.tr("No automatic winner. Missing values are not zero.");
           this.el("diagnosisActions").appendChild(this.button("diagnosisPrev", "Previous", () => {
             this.page--;
             this.compare();
@@ -4429,7 +4432,7 @@
           this.el("diagnosisActions").appendChild(this.button("diagnosisNext", "Next", () => {
             this.page++;
             this.compare();
-          }, this.page === 2));
+          }, this.page >= pages - 1));
           this.backButton(() => this.history());
           this.open();
         }
@@ -4808,17 +4811,20 @@
           presentP95: value(groups, "Composition", "worstWindowP95"),
           presentMax: value(groups, "Composition", "max"),
           rtt: value(groups, "Network", "rttMs"),
-          rttVariation: null,
+          // The spread of the RTT samples of the session (largest minus smallest).
+          rttVariation: value(groups, "Network", "rttRangeMs"),
           lossPercent: value(groups, "Network", "lossPercent"),
-          clientRejects: null,
+          // Frames the engine dropped before showing them, the closest counter to the player's rejections.
+          clientRejects: value(groups, "Video", "engineDroppedFrames"),
           browserDrops: value(groups, "Video", "droppedFrames"),
           hostProcessing: null,
           hostProcessingMax: null,
-          assembly: null,
+          assembly: value(groups, "Video", "assemblyMsPerFrame"),
           append: null,
+          // Audio concealment events are the engine's report of a buffer that ran dry.
           audioQueue: value(groups, "Audio", "bufferMs"),
-          audioTarget: null,
-          audioUnderruns: null,
+          audioTarget: value(groups, "Audio", "targetMs"),
+          audioUnderruns: value(groups, "Audio", "concealmentEvents"),
           audioOverruns: null,
           recoveries: value(groups, "Network", "pliCount"),
           waits: value(groups, "Video", "freezes"),
@@ -4829,34 +4835,39 @@
       }
       function summaryRows(config, m, events = {}) {
         var _a, _b, _c, _d, _e;
-        const f = fmt;
-        return [
-          ["Transmission", `${config.stream || "Waiting for stream"} · ${f(config.bitrate)}/${f(m.bitrate)} Mbps cfg/rx`],
-          ["FPS", "PC/Rx/Player/Browser " + [m.fpsHost, m.fpsReceived, m.fpsSubmitted, m.fpsPresented].map((v) => f(v)).join("/")],
-          ["Smoothness", `Browser interval p95/max (recorded) ${f(m.presentP95)}/${f(m.presentMax)} ms`],
-          ["Network", `RTT ${f(m.rtt)} ms · variation ${f(m.rttVariation)} ms`],
-          ["Frames", `gaps ${f(m.lossPercent, 2)}% · reject ${f(m.clientRejects, 0)} · browser drop ${f(m.browserDrops, 0)}`],
-          ["PC", `processing mean/max ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`],
-          ["TV work", `assembly ${f(m.assembly, 2)} ms · submit ${f(m.append, 2)} ms`],
-          ["Audio", `buffer/target ${f(m.audioQueue)}/${f(m.audioTarget)} ms · U/O ${f(m.audioUnderruns, 0)}/${f(m.audioOverruns, 0)}`],
-          ["Events", `recover ${f(m.recoveries, 0)} · waits ${(_a = events.waits) != null ? _a : f(m.waits, 0)} · warnings ${(_c = (_b = events.warnings) != null ? _b : m.warnings) != null ? _c : 0} · errors ${(_e = (_d = events.errors) != null ? _d : m.errors) != null ? _e : 0}`]
-        ];
+        const f = fmt, has = number;
+        const rows = [];
+        rows.push(["Transmission", `${config.stream || "Waiting for stream"} · ${f(config.bitrate)}/${f(m.bitrate)} Mbps cfg/rx`]);
+        rows.push(["FPS", (has(m.fpsHost) ? "PC/Rx/Player/Browser " : "Rx/Player/Browser ") + [...has(m.fpsHost) ? [m.fpsHost] : [], m.fpsReceived, m.fpsSubmitted, m.fpsPresented].map((v) => f(v)).join("/")]);
+        rows.push(["Smoothness", `Browser interval p95/max (recorded) ${f(m.presentP95)}/${f(m.presentMax)} ms`]);
+        rows.push(["Network", `RTT ${f(m.rtt)} ms` + (has(m.rttVariation) ? ` · variation ${f(m.rttVariation)} ms` : "")]);
+        rows.push(["Frames", `gaps ${f(m.lossPercent, 2)}%` + (has(m.clientRejects) ? ` · reject ${f(m.clientRejects, 0)}` : "") + ` · browser drop ${f(m.browserDrops, 0)}`]);
+        if (has(m.hostProcessing)) rows.push(["PC", `processing mean/max ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`]);
+        if (has(m.assembly) || has(m.append)) {
+          rows.push(["TV work", (has(m.assembly) ? `assembly ${f(m.assembly, 2)} ms` : "") + (has(m.assembly) && has(m.append) ? " · " : "") + (has(m.append) ? `submit ${f(m.append, 2)} ms` : "")]);
+        }
+        if (has(m.audioQueue) || has(m.audioTarget) || has(m.audioUnderruns)) {
+          rows.push(["Audio", `buffer${has(m.audioTarget) ? "/target" : ""} ${f(m.audioQueue)}${has(m.audioTarget) ? "/" + f(m.audioTarget) : ""} ms` + (has(m.audioUnderruns) ? ` · underruns ${f(m.audioUnderruns, 0)}` : "")]);
+        }
+        rows.push(["Events", `recover ${f(m.recoveries, 0)} · waits ${(_a = events.waits) != null ? _a : f(m.waits, 0)} · warnings ${(_c = (_b = events.warnings) != null ? _b : m.warnings) != null ? _c : 0} · errors ${(_e = (_d = events.errors) != null ? _d : m.errors) != null ? _e : 0}`]);
+        return rows;
       }
       const trend = (groups, first, last, digits = 1) => fmt(value(groups, "Trend", first), digits) + "→" + fmt(value(groups, "Trend", last), digits);
       function detailRows(groups, m) {
         var _a, _b, _c, _d, _e, _f;
         const g = (group, name) => value(groups, group, name);
         const mem = groups == null ? void 0 : groups.Resources;
-        return [
-          ["Clock*", "lead start→end --→-- ms · |max| -- · target -- · age max -- ms · step --"],
-          ["Host cadence", `mean ${fmt(g("HostRtp", "mean"))} · worst window p95 ${fmt(g("HostRtp", "worstWindowP95"))} ms · window deviation mean ${fmt(g("HostRtp", "windowDeviation"))} ms · late ${fmt(g("HostRtp", "latePercent"))}%`],
-          ["Player cadence", `p95 start→end ${fmt(g("Composition", "firstWindowP95"))}→${fmt(g("Composition", "lastWindowP95"))} ms · worst p95/max ${fmt(g("Composition", "worstWindowP95"))}/${fmt(g("Composition", "max"))} ms · window deviation mean ${fmt(g("Composition", "windowDeviation"))} ms · late ${fmt(g("Composition", "latePercent"))}%`],
-          ["Frame load", `mean/worst p95/max ${fmt(g("EncodedFrames", "mean"))}/${fmt(g("EncodedFrames", "worstWindowP95"))}/${fmt(g("EncodedFrames", "max"))} KiB · packets --/--/--`],
-          ["TV work", "assembly worst p95/max --/-- ms · submit --/-- ms · zero-copy --%"],
-          ["TV / JS", `TV CPU mean/max ${fmt((_a = mem == null ? void 0 : mem.cpuMean) == null ? void 0 : _a.value, 0)}/${fmt((_b = mem == null ? void 0 : mem.cpuMax) == null ? void 0 : _b.value, 0)}% · free ${fmt((_c = mem == null ? void 0 : mem.freeFirstMb) == null ? void 0 : _c.value, 0)}→${fmt((_d = mem == null ? void 0 : mem.freeLastMb) == null ? void 0 : _d.value, 0)} MB · JS delay max ${fmt(g("JavaScript", "timerDelayMaxMs"))} ms`],
-          ["Observations", `audio WebRTC · coalesced ${(_e = m.coalesced) != null ? _e : 0} · counter resets 0 · callback max ${fmt(g("Composition", "max"))} ms · native coverage ${seconds((_f = g("Coverage", "durationMs")) != null ? _f : 0)}`],
-          ["Trend", `Browser FPS start→end ${trend(groups, "firstPresentedFps", "lastPresentedFps")} · bitrate ${trend(groups, "firstBitrateMbps", "lastBitrateMbps")} Mbps`]
-        ];
+        const any = (group, names) => names.some((name) => g(group, name) !== null);
+        const rows = [];
+        if (any("HostRtp", ["mean", "worstWindowP95", "windowDeviation", "latePercent"]))
+          rows.push(["Host cadence", `mean ${fmt(g("HostRtp", "mean"))} · worst window p95 ${fmt(g("HostRtp", "worstWindowP95"))} ms · window deviation mean ${fmt(g("HostRtp", "windowDeviation"))} ms · late ${fmt(g("HostRtp", "latePercent"))}%`]);
+        rows.push(["Player cadence", `p95 start→end ${fmt(g("Composition", "firstWindowP95"))}→${fmt(g("Composition", "lastWindowP95"))} ms · worst p95/max ${fmt(g("Composition", "worstWindowP95"))}/${fmt(g("Composition", "max"))} ms · window deviation mean ${fmt(g("Composition", "windowDeviation"))} ms · late ${fmt(g("Composition", "latePercent"))}%`]);
+        if (any("EncodedFrames", ["mean", "worstWindowP95", "max"]))
+          rows.push(["Frame load", `mean/worst p95/max ${fmt(g("EncodedFrames", "mean"))}/${fmt(g("EncodedFrames", "worstWindowP95"))}/${fmt(g("EncodedFrames", "max"))} KiB`]);
+        rows.push(["TV / JS", `TV CPU mean/max ${fmt((_a = mem == null ? void 0 : mem.cpuMean) == null ? void 0 : _a.value, 0)}/${fmt((_b = mem == null ? void 0 : mem.cpuMax) == null ? void 0 : _b.value, 0)}% · free ${fmt((_c = mem == null ? void 0 : mem.freeFirstMb) == null ? void 0 : _c.value, 0)}→${fmt((_d = mem == null ? void 0 : mem.freeLastMb) == null ? void 0 : _d.value, 0)} MB · JS delay max ${fmt(g("JavaScript", "timerDelayMaxMs"))} ms`]);
+        rows.push(["Observations", `audio WebRTC · coalesced ${(_e = m.coalesced) != null ? _e : 0} · counter resets 0 · callback max ${fmt(g("Composition", "max"))} ms · native coverage ${seconds((_f = g("Coverage", "durationMs")) != null ? _f : 0)}`]);
+        rows.push(["Trend", `Browser FPS start→end ${trend(groups, "firstPresentedFps", "lastPresentedFps")} · bitrate ${trend(groups, "firstBitrateMbps", "lastBitrateMbps")} Mbps`]);
+        return rows;
       }
       function reportFromRecord(record, { tv = "TV", tizen = "", notes = {} } = {}) {
         var _a, _b, _c;
@@ -9986,7 +9997,12 @@ Fingerprint: ${entry.fingerprint}`;
         "nackCount",
         "pliCount",
         "insertedSamplesForDeceleration",
-        "removedSamplesForAcceleration"
+        "removedSamplesForAcceleration",
+        // Frame assembly, the audio buffer target and concealment events (Chromium 117 and later).
+        "totalAssemblyTime",
+        "framesAssembledFromMultiplePackets",
+        "jitterBufferTargetDelay",
+        "concealmentEvents"
       ];
       const LEGACY_TIMEOUT_MS = 500;
       const LEGACY_FIELDS = {
@@ -10083,6 +10099,11 @@ Fingerprint: ${entry.fingerprint}`;
             pli: 0,
             inserted: 0,
             removed: 0,
+            assemblySeconds: 0,
+            assembled: 0,
+            audioTarget: 0,
+            audioTargetEmitted: 0,
+            concealEvents: 0,
             width: null,
             height: null
           };
@@ -10307,6 +10328,12 @@ Fingerprint: ${entry.fingerprint}`;
             add("interFrames", decoded);
           }
           add("engineDropped", delta(videoStats, beforeVideo, "framesDropped"));
+          const assembled = delta(videoStats, beforeVideo, "framesAssembledFromMultiplePackets");
+          const assemblySeconds = delta(videoStats, beforeVideo, "totalAssemblyTime");
+          if (finite(assembled) && assembled > 0 && finite(assemblySeconds)) {
+            add("assembled", assembled);
+            add("assemblySeconds", assemblySeconds);
+          }
           add("nack", delta(videoStats, beforeVideo, "nackCount"));
           add("pli", delta(videoStats, beforeVideo, "pliCount"));
           add("inserted", delta(audioStats, beforeAudio, "insertedSamplesForDeceleration"));
@@ -10338,11 +10365,17 @@ Fingerprint: ${entry.fingerprint}`;
           add("audioSamples", audioSamples);
           add("concealed", concealed);
           add("audioLost", delta(audioStats, beforeAudio, "packetsLost"));
+          add("concealEvents", delta(audioStats, beforeAudio, "concealmentEvents"));
           const audioEmitted = delta(audioStats, beforeAudio, "jitterBufferEmittedCount");
           const audioDelay = delta(audioStats, beforeAudio, "jitterBufferDelay");
           if (finite(audioEmitted) && audioEmitted > 0 && finite(audioDelay)) {
             add("audioEmitted", audioEmitted);
             add("audioDelay", audioDelay);
+          }
+          const audioTarget = delta(audioStats, beforeAudio, "jitterBufferTargetDelay");
+          if (finite(audioEmitted) && audioEmitted > 0 && finite(audioTarget)) {
+            add("audioTargetEmitted", audioEmitted);
+            add("audioTarget", audioTarget);
           }
           if (elapsed !== null) {
             if (finite(pair == null ? void 0 : pair.currentRoundTripTime) && pair.currentRoundTripTime >= 0) {
@@ -10468,6 +10501,7 @@ Fingerprint: ${entry.fingerprint}`;
                 "decoded frames (engine), session"
               ),
               engineDroppedFrames: field(has("engineDropped") ? totals.engineDropped : null, "frames", "session"),
+              assemblyMsPerFrame: field(has("assembled") && totals.assembled > 0 ? 1e3 * totals.assemblySeconds / totals.assembled : null, "ms", "frames assembled from several packets, session"),
               dropsPerMinute: field(this.rateSeconds.presented > 0 ? 60 * totals.dropped / this.rateSeconds.presented : null, "frames/min", "valid quality intervals")
             },
             Network: {
@@ -10482,6 +10516,8 @@ Fingerprint: ${entry.fingerprint}`;
             },
             Audio: {
               bufferMs: field(totals && totals.audioEmitted > 0 ? 1e3 * totals.audioDelay / totals.audioEmitted : null, "ms", "session"),
+              targetMs: field(has("audioTarget") && totals.audioTargetEmitted > 0 ? 1e3 * totals.audioTarget / totals.audioTargetEmitted : null, "ms", "session"),
+              concealmentEvents: field(has("concealEvents") ? totals.concealEvents : null, "count", "session"),
               jitterMs: field(totals && totals.jitterN > 0 ? 1e3 * totals.jitterSum / totals.jitterN : null, "ms", "sample"),
               concealPercent: field(has("concealed") && has("audioSamples") && totals.audioSamples > 0 ? 100 * totals.concealed / totals.audioSamples : null, "%", "session"),
               packetsLost: field(has("audioLost") ? totals.audioLost : null, "packets", "session"),

@@ -524,3 +524,30 @@ test('TV CPU load and free memory are read only while recording and stay unavail
   const unavailable=none.stop().groups.Resources;
   assert.equal(unavailable.cpuMean.value,null);assert.equal(unavailable.freeFirstMb.value,null);
 });
+
+test('frame assembly, the audio buffer target and concealment events come from their own engine counters',async()=>{
+  const clock=new FakeClock();let t=0;
+  const sampler=new WebRtcDiagnosticsSampler({clock,getStats:()=>{
+    t++;
+    return report({
+      video:videoReport({timestamp:t*1000,framesDecoded:t*60,framesDropped:t*3,totalAssemblyTime:t*0.06,framesAssembledFromMultiplePackets:t*30}),
+      audio:audioReport({timestamp:t*1000,jitterBufferDelay:t*0.5,jitterBufferTargetDelay:t*0.6,jitterBufferEmittedCount:t*100,concealmentEvents:t*2})});}});
+  sampler.start();
+  for(let i=0;i<5;i++)await clock.advance(1000);
+  const g=sampler.stop().groups;
+  assert.equal(count(g,'Video','assemblyMsPerFrame'),2,'0.06 s over 30 assembled frames is 2 ms');
+  assert.equal(Math.round(count(g,'Audio','targetMs')*100)/100,6,'0.6 s over 100 emitted samples is 6 ms');
+  assert.equal(count(g,'Audio','concealmentEvents'),8,'four intervals of two events');
+  assert.equal(count(g,'Video','engineDroppedFrames'),12);
+});
+
+test('counters the engine does not report stay unavailable instead of zero',async()=>{
+  const clock=new FakeClock();let t=0;
+  const sampler=new WebRtcDiagnosticsSampler({clock,getStats:()=>report({video:videoReport({timestamp:++t*1000,framesDecoded:t*60}),audio:audioReport({timestamp:t*1000})})});
+  sampler.start();
+  for(let i=0;i<4;i++)await clock.advance(1000);
+  const g=sampler.stop().groups;
+  assert.equal(count(g,'Video','assemblyMsPerFrame'),null);
+  assert.equal(count(g,'Audio','targetMs'),null);
+  assert.equal(count(g,'Audio','concealmentEvents'),null);
+});

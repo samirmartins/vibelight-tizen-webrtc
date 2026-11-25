@@ -1866,7 +1866,7 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-sampler.mjs",
-      "sha256": "457ef4a12d622a949d4fbc1efb85cd82c2767ccbea3f2c66d02a777531de5314",
+      "sha256": "0ad776c0d6c1a0e17560d308dca2fa2a47f0ef0bcaf3508d11de6c7f62fdc1f6",
       "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines and conditional encoded source. Adds decoded-frame cadence spread, engine drops, NACK/PLI, audio time stretch and legacy goog delays only when the standard counters are absent; missing counters stay unavailable. No raw stats/payload/addresses stored; not input-to-photon latency.",
       "reference_source": "client/src/diagnostics.mjs",
       "derived_from": [
@@ -2004,7 +2004,7 @@
     },
     {
       "destination": "client/gateway/tests/diagnostics-sampler.test.mjs",
-      "sha256": "0d9b2adc6dceef897d084e0b1e44bb94ac70dee4b0ad5e5e78738921ce95685b",
+      "sha256": "cd6e1edb4ae289e3785e7e309b60bb38e5143aa972f1568a46d666ff35ed4bf7",
       "note": "Diagnostic source consumers: OFF, known windows, RTP wrap, passthrough identity, missing counters/quality, bounded memory, stale callbacks, unavailable encoded sources, cadence/recovery/stretch counters and the legacy delay fallback."
     },
     {
@@ -2014,7 +2014,7 @@
     },
     {
       "destination": "client/gateway/ui/statistics-history.mjs",
-      "sha256": "029918166a6df30dec9015600ce4fc3ec652453f4e0959500d571355812c99e1",
+      "sha256": "21c28e6b5b41afb50f6968fd6dde32cd68ac2c83d0f2e21b237bd572e1cb042b",
       "note": "Refresh long-lived history and A/B selections; failed deletion keeps the target/confirmation, renders the existing localized error footer and supports retry/Cancel without deleting unseen sessions."
     },
     {
@@ -2024,12 +2024,12 @@
     },
     {
       "destination": "test/statistics-history.fixture.html",
-      "sha256": "476bd8b5c0c1e11f3a23599f8f1a6a54a7eaf74367c58784e7e7113c3d64934a",
+      "sha256": "7d329092143779ba60ac5d6f4a283af54e80e156fa252739597035fa5cc3bc82",
       "note": "Canonical-page consumer of complete diagnostic records, A/B fields, width, last record and individual deletion; handles already-loaded iframe."
     },
     {
       "destination": "test/diagnostic-sources.fixture.html",
-      "sha256": "9ca58e5400640e89949e49f2d7a323f771c86e20eb45f6d2c10809f53a96c00c",
+      "sha256": "9a82782c1a00da2f14e4cc077333c9be468d1d66f87ecc1f8cad465a9214a9ea",
       "note": "Native synthetic Chromium media proves OFF, composition/RTP/trend, hidden recording/recovery/finish and current summary visible in a pre-existing history store; optional encoded source limits remain explicit."
     },
     {
@@ -2054,7 +2054,7 @@
     },
     {
       "destination": "test/game-screen.fixture.html",
-      "sha256": "bf8e2a81fdfa6c1c0dc7c0dc8cd788ea431ecd6f0bacca13664c6f17666585d4",
+      "sha256": "64e6c34c5f13035592c22100d56ab06c2d0c9cf48c1d30d714b031a676ac2ca7",
       "note": "Canonical gameplay/recovery/Recent consumers plus long-lived history created before play, actual fresh Last diagnosis and hidden-recording label."
     },
     {

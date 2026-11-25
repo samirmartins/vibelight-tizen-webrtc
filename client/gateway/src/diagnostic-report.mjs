@@ -1,6 +1,8 @@
 // Saved diagnosis in the WASM 4.0.4 shape (summary rows, technical details, finding, footnote) built from the
-// opt-in WebRTC counters. Row names, order and wording are the WASM ones; a value with no WebRTC source is
-// printed as "--", never as zero (pact: missing is not zero). Formatting follows wasm/platform/diagnostics.js.
+// opt-in WebRTC counters. Row names, order and wording are the WASM ones. A field nothing on this route measures
+// (the PC's processing time, the player's submission time, the clock lead, the host cadence and frame load that need
+// per-frame hooks) is not listed; a measured field that one record lacks prints "--", never zero (pact: missing is not
+// zero). Formatting follows wasm/platform/diagnostics.js.
 const number=value=>typeof value==='number'&&Number.isFinite(value);
 const fmt=(value,digits=1)=>number(value)?value.toFixed(digits):'--';
 const seconds=ms=>fmt(ms/1000,0)+'s';
@@ -25,11 +27,17 @@ export function metricsFromGroups(groups,{notes={}}={}){
     bitrate:value(groups,'Network','bitrateMbps'),
     presentP95:value(groups,'Composition','worstWindowP95'),
     presentMax:value(groups,'Composition','max'),
-    rtt:value(groups,'Network','rttMs'),rttVariation:null,
+    rtt:value(groups,'Network','rttMs'),
+    // The spread of the RTT samples of the session (largest minus smallest).
+    rttVariation:value(groups,'Network','rttRangeMs'),
     lossPercent:value(groups,'Network','lossPercent'),
-    clientRejects:null,browserDrops:value(groups,'Video','droppedFrames'),
-    hostProcessing:null,hostProcessingMax:null,assembly:null,append:null,
-    audioQueue:value(groups,'Audio','bufferMs'),audioTarget:null,audioUnderruns:null,audioOverruns:null,
+    // Frames the engine dropped before showing them, the closest counter to the player's rejections.
+    clientRejects:value(groups,'Video','engineDroppedFrames'),browserDrops:value(groups,'Video','droppedFrames'),
+    hostProcessing:null,hostProcessingMax:null,
+    assembly:value(groups,'Video','assemblyMsPerFrame'),append:null,
+    // Audio concealment events are the engine's report of a buffer that ran dry.
+    audioQueue:value(groups,'Audio','bufferMs'),audioTarget:value(groups,'Audio','targetMs'),
+    audioUnderruns:value(groups,'Audio','concealmentEvents'),audioOverruns:null,
     recoveries:value(groups,'Network','pliCount'),waits:value(groups,'Video','freezes'),
     warnings:notes.warnings??0,errors:notes.errors??0,
     coalesced:value(groups,'Composition','missedCallbacks'),
@@ -37,34 +45,43 @@ export function metricsFromGroups(groups,{notes={}}={}){
 }
 
 export function summaryRows(config,m,events={}){
-  const f=fmt;
-  return [
-    ['Transmission',`${config.stream||'Waiting for stream'} · ${f(config.bitrate)}/${f(m.bitrate)} Mbps cfg/rx`],
-    ['FPS','PC/Rx/Player/Browser '+[m.fpsHost,m.fpsReceived,m.fpsSubmitted,m.fpsPresented].map(v=>f(v)).join('/')],
-    ['Smoothness',`Browser interval p95/max (recorded) ${f(m.presentP95)}/${f(m.presentMax)} ms`],
-    ['Network',`RTT ${f(m.rtt)} ms · variation ${f(m.rttVariation)} ms`],
-    ['Frames',`gaps ${f(m.lossPercent,2)}% · reject ${f(m.clientRejects,0)} · browser drop ${f(m.browserDrops,0)}`],
-    ['PC',`processing mean/max ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`],
-    ['TV work',`assembly ${f(m.assembly,2)} ms · submit ${f(m.append,2)} ms`],
-    ['Audio',`buffer/target ${f(m.audioQueue)}/${f(m.audioTarget)} ms · U/O ${f(m.audioUnderruns,0)}/${f(m.audioOverruns,0)}`],
-    ['Events',`recover ${f(m.recoveries,0)} · waits ${events.waits??f(m.waits,0)} · warnings ${events.warnings??m.warnings??0} · errors ${events.errors??m.errors??0}`],
-  ];
+  const f=fmt,has=number;
+  const rows=[];
+  rows.push(['Transmission',`${config.stream||'Waiting for stream'} · ${f(config.bitrate)}/${f(m.bitrate)} Mbps cfg/rx`]);
+  rows.push(['FPS',(has(m.fpsHost)?'PC/Rx/Player/Browser ':'Rx/Player/Browser ')+
+    [...(has(m.fpsHost)?[m.fpsHost]:[]),m.fpsReceived,m.fpsSubmitted,m.fpsPresented].map(v=>f(v)).join('/')]);
+  rows.push(['Smoothness',`Browser interval p95/max (recorded) ${f(m.presentP95)}/${f(m.presentMax)} ms`]);
+  rows.push(['Network',`RTT ${f(m.rtt)} ms`+(has(m.rttVariation)?` · variation ${f(m.rttVariation)} ms`:'')]);
+  rows.push(['Frames',`gaps ${f(m.lossPercent,2)}%`+(has(m.clientRejects)?` · reject ${f(m.clientRejects,0)}`:'')+` · browser drop ${f(m.browserDrops,0)}`]);
+  if(has(m.hostProcessing))rows.push(['PC',`processing mean/max ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`]);
+  if(has(m.assembly)||has(m.append)){
+    rows.push(['TV work',(has(m.assembly)?`assembly ${f(m.assembly,2)} ms`:'')+(has(m.assembly)&&has(m.append)?' · ':'')+(has(m.append)?`submit ${f(m.append,2)} ms`:'')]);
+  }
+  if(has(m.audioQueue)||has(m.audioTarget)||has(m.audioUnderruns)){
+    rows.push(['Audio',`buffer${has(m.audioTarget)?'/target':''} ${f(m.audioQueue)}${has(m.audioTarget)?'/'+f(m.audioTarget):''} ms`+
+      (has(m.audioUnderruns)?` · underruns ${f(m.audioUnderruns,0)}`:'')]);
+  }
+  rows.push(['Events',`recover ${f(m.recoveries,0)} · waits ${events.waits??f(m.waits,0)} · warnings ${events.warnings??m.warnings??0} · errors ${events.errors??m.errors??0}`]);
+  return rows;
 }
 
 const trend=(groups,first,last,digits=1)=>fmt(value(groups,'Trend',first),digits)+'→'+fmt(value(groups,'Trend',last),digits);
 export function detailRows(groups,m){
   const g=(group,name)=>value(groups,group,name);
   const mem=groups?.Resources;
-  return [
-    ['Clock*','lead start→end --→-- ms · |max| -- · target -- · age max -- ms · step --'],
-    ['Host cadence',`mean ${fmt(g('HostRtp','mean'))} · worst window p95 ${fmt(g('HostRtp','worstWindowP95'))} ms · window deviation mean ${fmt(g('HostRtp','windowDeviation'))} ms · late ${fmt(g('HostRtp','latePercent'))}%`],
-    ['Player cadence',`p95 start→end ${fmt(g('Composition','firstWindowP95'))}→${fmt(g('Composition','lastWindowP95'))} ms · worst p95/max ${fmt(g('Composition','worstWindowP95'))}/${fmt(g('Composition','max'))} ms · window deviation mean ${fmt(g('Composition','windowDeviation'))} ms · late ${fmt(g('Composition','latePercent'))}%`],
-    ['Frame load',`mean/worst p95/max ${fmt(g('EncodedFrames','mean'))}/${fmt(g('EncodedFrames','worstWindowP95'))}/${fmt(g('EncodedFrames','max'))} KiB · packets --/--/--`],
-    ['TV work','assembly worst p95/max --/-- ms · submit --/-- ms · zero-copy --%'],
-    ['TV / JS',`TV CPU mean/max ${fmt(mem?.cpuMean?.value,0)}/${fmt(mem?.cpuMax?.value,0)}% · free ${fmt(mem?.freeFirstMb?.value,0)}→${fmt(mem?.freeLastMb?.value,0)} MB · JS delay max ${fmt(g('JavaScript','timerDelayMaxMs'))} ms`],
-    ['Observations',`audio WebRTC · coalesced ${m.coalesced??0} · counter resets 0 · callback max ${fmt(g('Composition','max'))} ms · native coverage ${seconds(g('Coverage','durationMs')??0)}`],
-    ['Trend',`Browser FPS start→end ${trend(groups,'firstPresentedFps','lastPresentedFps')} · bitrate ${trend(groups,'firstBitrateMbps','lastBitrateMbps')} Mbps`],
-  ];
+  const any=(group,names)=>names.some(name=>g(group,name)!==null);
+  const rows=[];
+  // Rows whose every number would be "--" are left out: the route has no source for them, or the per-frame hooks
+  // that feed them were not switched on.
+  if(any('HostRtp',['mean','worstWindowP95','windowDeviation','latePercent']))
+    rows.push(['Host cadence',`mean ${fmt(g('HostRtp','mean'))} · worst window p95 ${fmt(g('HostRtp','worstWindowP95'))} ms · window deviation mean ${fmt(g('HostRtp','windowDeviation'))} ms · late ${fmt(g('HostRtp','latePercent'))}%`]);
+  rows.push(['Player cadence',`p95 start→end ${fmt(g('Composition','firstWindowP95'))}→${fmt(g('Composition','lastWindowP95'))} ms · worst p95/max ${fmt(g('Composition','worstWindowP95'))}/${fmt(g('Composition','max'))} ms · window deviation mean ${fmt(g('Composition','windowDeviation'))} ms · late ${fmt(g('Composition','latePercent'))}%`]);
+  if(any('EncodedFrames',['mean','worstWindowP95','max']))
+    rows.push(['Frame load',`mean/worst p95/max ${fmt(g('EncodedFrames','mean'))}/${fmt(g('EncodedFrames','worstWindowP95'))}/${fmt(g('EncodedFrames','max'))} KiB`]);
+  rows.push(['TV / JS',`TV CPU mean/max ${fmt(mem?.cpuMean?.value,0)}/${fmt(mem?.cpuMax?.value,0)}% · free ${fmt(mem?.freeFirstMb?.value,0)}→${fmt(mem?.freeLastMb?.value,0)} MB · JS delay max ${fmt(g('JavaScript','timerDelayMaxMs'))} ms`]);
+  rows.push(['Observations',`audio WebRTC · coalesced ${m.coalesced??0} · counter resets 0 · callback max ${fmt(g('Composition','max'))} ms · native coverage ${seconds(g('Coverage','durationMs')??0)}`]);
+  rows.push(['Trend',`Browser FPS start→end ${trend(groups,'firstPresentedFps','lastPresentedFps')} · bitrate ${trend(groups,'firstBitrateMbps','lastBitrateMbps')} Mbps`]);
+  return rows;
 }
 
 // Maps a recorded session (DiagnosticsSession record) to a WASM history record.

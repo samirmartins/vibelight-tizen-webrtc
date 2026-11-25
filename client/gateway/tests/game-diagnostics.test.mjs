@@ -32,13 +32,12 @@ test('a session that cannot be saved says so and keeps the previous history',()=
   assert.equal(t.game.finish().saved,false);
   assert.equal(t.toasts.at(-1),'Could not save diagnosis. Previous history was preserved.');
 });
-test('the in-game panel lists the nine WASM rows and no extra hint line',()=>{
+test('the in-game panel lists the WASM rows that something measures and no extra hint line',()=>{
   const nodes=new Map();
   const document={getElementById:id=>nodes.get(id)??null,body:{appendChild:node=>nodes.set(node.id,node)},createElement:()=>({hidden:false,textContent:'',remove(){}})};
   const view=new StatisticsView({document,scope:{}});
   view.show({groups,live:{decodedFps:60,presentedFps:55,receivedFps:60,bitrateMbps:26,rttMs:4,lossPercent:0}},{width:1920,height:1080,fps:60,codec:'h264',bitrateKbps:30000});
   const lines=nodes.get('performance-stats').textContent.split('\n');
-  assert.equal(lines.length,9);
-  assert.deepEqual(lines.map(line=>line.split(':')[0]),['Transmission','FPS','Smoothness','Network','Frames','PC','TV work','Audio','Events']);
-  assert.equal(lines[1],'FPS: PC/Rx/Player/Browser --/60.0/60.0/55.0');
+  assert.deepEqual(lines.map(line=>line.split(':')[0]),['Transmission','FPS','Smoothness','Network','Frames','Events']);
+  assert.equal(lines[1],'FPS: Rx/Player/Browser 60.0/60.0/55.0');
 });

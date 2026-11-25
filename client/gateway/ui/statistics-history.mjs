@@ -206,7 +206,11 @@ export class StatisticsHistory {
     const header=this.node('tr');
     for(const label of ['Metric','Session A','Session B','Difference B − A'])header.appendChild(this.node('th',this.tr(label)));
     this.el('diagnosisRows').appendChild(header);
-    DiagnosticHistory.compare(a,b).slice(this.page*8,this.page*8+8).forEach(field=>{
+    // A metric neither session measured is not listed; one that only one session has shows "--" for the other.
+    const fields=DiagnosticHistory.compare(a,b).filter(field=>field.a!==null||field.b!==null);
+    const pages=Math.max(1,Math.ceil(fields.length/8));
+    this.page=Math.min(this.page,pages-1);
+    fields.slice(this.page*8,this.page*8+8).forEach(field=>{
       const row=this.node('tr');row.appendChild(this.node('th',this.tr(field.label)));
       [field.a,field.b,field.delta].forEach((value,i)=>{
         let label=this.fmt(value)+(value===null?'':' '+(i===2&&field.unit==='%'?'p.p.':field.unit));
@@ -218,9 +222,9 @@ export class StatisticsHistory {
       });
       this.el('diagnosisRows').appendChild(row);
     });
-    this.el('diagnosisFoot').textContent=(this.page+1)+' / 3 · '+this.tr('No automatic winner. Missing values are not zero.');
+    this.el('diagnosisFoot').textContent=(this.page+1)+' / '+pages+' · '+this.tr('No automatic winner. Missing values are not zero.');
     this.el('diagnosisActions').appendChild(this.button('diagnosisPrev','Previous',()=>{this.page--;this.compare();},this.page===0));
-    this.el('diagnosisActions').appendChild(this.button('diagnosisNext','Next',()=>{this.page++;this.compare();},this.page===2));
+    this.el('diagnosisActions').appendChild(this.button('diagnosisNext','Next',()=>{this.page++;this.compare();},this.page>=pages-1));
     this.backButton(()=>this.history());this.open();
   }
   destroy(){this.close();this.listeners.splice(0).forEach(remove=>remove());this.mounted=false;}

@@ -873,5 +873,15 @@ var MenuTranslations = [
   ["○ Start the game", "○ Iniciar o jogo", "○ Iniciar el juego"],
   ["The PC did not respond in 2 minutes. Check that it is on the network by cable and that Wake-on-LAN is enabled.", "O PC não respondeu em 2 minutos. Confira se ele está na rede por cabo e se o Wake-on-LAN está ativado.", "El PC no respondió en 2 minutos. Comprueba que esté en la red por cable y que Wake-on-LAN esté activado."],
   ["PC online", "PC online", "PC conectado"],
-  ["Press buttons to see them light up.", "Pressione os botões para vê-los acender.", "Pulsa los botones para verlos iluminarse."]
+  ["Press buttons to see them light up.", "Pressione os botões para vê-los acender.", "Pulsa los botones para verlos iluminarse."],
+  ["RTT {0} ms", "RTT {0} ms", "RTT {0} ms"],
+  ["Rx/Player/Browser {0}", "Recebidos/Player/Navegador {0}", "Recibidos/Reproductor/Navegador {0}"],
+  ["gaps {0}% · browser drop {1}", "lacunas {0}% · descartes no navegador {1}", "huecos {0}% · descartes del navegador {1}"],
+  ["assembly {0} ms", "montagem {0} ms", "ensamblado {0} ms"],
+  ["buffer {0} ms", "buffer {0} ms", "búfer {0} ms"],
+  ["buffer/target {0}/{1} ms", "buffer/alvo {0}/{1} ms", "búfer/objetivo {0}/{1} ms"],
+  ["buffer {0} ms · underruns {1}", "buffer {0} ms · faltas {1}", "búfer {0} ms · faltas {1}"],
+  ["buffer/target {0}/{1} ms · underruns {2}", "buffer/alvo {0}/{1} ms · faltas {2}", "búfer/objetivo {0}/{1} ms · faltas {2}"],
+  ["mean/worst p95/max {0}/{1}/{2} KiB", "média/pior p95/máx {0}/{1}/{2} KiB", "media/peor p95/máx {0}/{1}/{2} KiB"],
+  ["submit {0} ms", "entrega {0} ms", "entrega {0} ms"]
 ];

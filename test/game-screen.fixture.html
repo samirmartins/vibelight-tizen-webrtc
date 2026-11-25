@@ -89,10 +89,10 @@ function check(name,value){checks.push({name,value});}
     shell.game.overlay.select(2);shell.game.overlay.accept();await wait(30);
     assert(shell.game.diagnostics.isVisible()===true,'Statistics panel shows');
     const panel=byId('performance-stats');
-    assert(panel&&panel.textContent.includes('FPS: PC/Rx/Player/Browser --/--/60.0/--'),'localized rows render source-backed values');
+    assert(panel&&panel.textContent.includes('FPS: Rx/Player/Browser --/60.0/--'),'localized rows render source-backed values');
     assert(panel.textContent.split('\n').map(row=>row.split(':')[0]).slice(0,9).join('|')===
-      'Transmission|FPS|Smoothness|Network|Frames|PC|TV work|Audio|Events','reference row order');
-    assert(panel.textContent.split('\n').length===9&&!panel.textContent.includes('Last diagnosis'),'exactly the nine reference rows, no extra line');
+      'Transmission|FPS|Smoothness|Network|Frames|Events','reference row order, without the rows nothing measures');
+    assert(panel.textContent.split('\n').length===6&&!panel.textContent.includes('Last diagnosis'),'only the measured reference rows, no extra line');
     const style=w.getComputedStyle(panel);
     assert(style.top==='10px'&&style.left==='10px'&&style.backgroundColor==='rgba(0, 0, 0, 0.5)'&&
       style.pointerEvents==='none','reference panel appearance');
