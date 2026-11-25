@@ -69,6 +69,11 @@ published, and a build never changes the version.
 4. `python3 tools/finish_candidate.py` audits the EXE (64-bit Windows GUI program) and both widgets (variant, Game Mode
    request, one common build, no private key or personal path, nothing stale against the product and gateway sources), then
    replaces the root files and `SHA256SUMS` by renaming staged copies. A refusal changes nothing.
+   Private names or folders to refuse are not kept in the source: list them in `VIBELIGHT_PRIVATE_TERMS` (comma separated).
+
+Before publishing run `python3 tools/security_scan.py --history` (same variable): it reads tracked files, every added line and
+every commit message for secrets, tokens, home paths, e-mail addresses, private terms, agent or key files and non-noreply
+identities, and prints findings without the secret. Mark a fixture line with `security-scan: allow`.
 
 Traps: a compile error in the Windows code only appears in step 3, so fix it in the sources, never in the build folder. The
 `-Wl,--wrap=udp_sendto` hook (`gateway/src/platform/WindowsUdpSendHook.cpp`) must stay in the executable's own sources, not
