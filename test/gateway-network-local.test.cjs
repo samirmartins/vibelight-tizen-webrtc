@@ -1,7 +1,8 @@
 'use strict';
 // Local synthetic peer, real WebSockets. Never contacts a host or a TV.
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http');
-const {WebSocketServer}=require(process.env.VIBELIGHT_WS_FIXTURE_MODULE||'ws');
+// The ws fixture server comes from the pinned local tools (tools/setup-js.mjs), never from the source checkout.
+const {WebSocketServer}=process.env.VIBELIGHT_WS_FIXTURE_MODULE?require(process.env.VIBELIGHT_WS_FIXTURE_MODULE):require('../tools/local-tools.cjs').requireTool('ws');
 
 test('the actual library consumes catalog envelopes through authenticated native WebSocket and GatewayClient',
   {timeout:15000},async()=>{

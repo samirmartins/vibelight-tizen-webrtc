@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "acorn": "8.15.0",
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "ws": "8.18.3"
   }
 }

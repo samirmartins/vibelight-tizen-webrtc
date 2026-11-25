@@ -1927,7 +1927,7 @@
     },
     {
       "destination": "test/gateway-network-local.test.cjs",
-      "sha256": "da61b2f2caddd02758dacab8f140074771cfb8f56c578543e5f055a2292fd93a",
+      "sha256": "3603f6aeae0e7d897f4b6dbe9299a71cfa518b9135c97ffd6ca62c12b2960a84",
       "note": "Four real localhost WebSocket integrations: library envelopes, IPv4/IPv6/hostname auth, bounded recovery and host-stop terminal confirmation/failure/media-idle ownership."
     },
     {
@@ -2182,12 +2182,12 @@
     {
       "destination": "package.json",
       "note": "Private local Node 18+ development tooling with exact esbuild 0.25.12 and Acorn 8.15.0; not a TV runtime dependency or publication package.",
-      "sha256": "38938bb0c2b6258c6a4062d3f9d49c8f613dd12b812011d4ba477536a8d4eb9c"
+      "sha256": "0609e2562e0633ba3334d9ed2aed561e5e7930798de7453c86056698e12debde"
     },
     {
       "destination": "package-lock.json",
       "note": "npm integrity/platform lock for exact MIT tooling dependencies; installed locally with scripts disabled, no system installation.",
-      "sha256": "e5f60fbb02785b940a089b706728c0caa0dc63d9ac5db2d32472949062f39ffe"
+      "sha256": "a245570d5a390b98c2568fdeb2a9ec9f8e45e493e1df1182494f4ae711465bd5"
     },
     {
       "destination": "licenses/build-tools/esbuild-LICENSE.txt",
