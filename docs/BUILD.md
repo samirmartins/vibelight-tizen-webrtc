@@ -81,6 +81,10 @@ a static library. Rebuild the bundle with the esbuild package of the running mac
 
 ## Regression coverage
 
+The parity tests read pinned commits of [VibeLight WASM](https://github.com/samirmartins/vibelight-tizen) from
+`VIBELIGHT_WASM_REPOSITORY` (default: a `vibelight-tizen` checkout beside the workspace); without it they report skipped.
+`test/tizen-compatibility.fixture.html` needs `VIBELIGHT_LEGACY_RUNTIME=1`.
+
 ```sh
 cmake -S . -B ../local-data/build/native-tests -DBUILD_TESTING=ON
 cmake --build ../local-data/build/native-tests --parallel
