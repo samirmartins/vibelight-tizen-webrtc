@@ -7,6 +7,7 @@ import {install} from './settings-navigation.mjs';
 import {PictureSettings} from './settings-picture.mjs';
 import {SoundSettings} from './settings-sound.mjs';
 import {registerSettingsMenus} from './settings-menus.mjs';
+import {createSettingsNotices} from '../src/settings-notices.mjs';
 import {ControlsSettings} from './settings-controls.mjs';
 import {HostsSettings} from './settings-hosts.mjs';
 import {WakePlaySetting} from './settings-wake-play.mjs';
@@ -48,9 +49,10 @@ const tvKeys={38:'up',40:'down',37:'left',39:'right',13:'accept',10009:'back'};
 export function createShell({document=globalThis.document,storage=globalThis.localStorage,scope=globalThis}={}){
   let updates=null;
   const preferences=new Preferences(storage);
+  const notices=createSettingsNotices({say:(message,long)=>toast(message,long?5000:2500)});
   const panes=[
-    new PictureSettings({document,preferences,onChange:()=>scope.dispatchEvent?.(new Event('vibelight-preferences'))}).mount(),
-    new SoundSettings({document,preferences}).mount(),
+    new PictureSettings({document,preferences,notices,onChange:()=>scope.dispatchEvent?.(new Event('vibelight-preferences'))}).mount(),
+    new SoundSettings({document,preferences,notices}).mount(),
     new ControlsSettings({document,preferences}).mount(),
     new HostsSettings({document,preferences}).mount(),
   ];
@@ -89,7 +91,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
       const saved=trust.load(entry.fingerprint);return saved?()=>gateway.connect(saved):null;
     }});
   let quit=null;
-  const toast=message=>{try{document.querySelector?.('#snackbar')?.MaterialSnackbar?.showSnackbar({message:typeof scope.MenuI18n?.text==='function'?scope.MenuI18n.text(message):message,timeout:5000});}catch(_){/* No toast container. */}};
+  const toast=(message,timeout=5000)=>{try{document.querySelector?.('#snackbar')?.MaterialSnackbar?.showSnackbar({message:typeof scope.MenuI18n?.text==='function'?scope.MenuI18n.text(message):message,timeout});}catch(_){/* No toast container. */}};
   const profileMenu=new StreamProfileMenu({document,scope,profiles:streamProfiles,toast,
     onChange:()=>library.updateSelection()});
   const library=new LibraryScreen({document,storage,trust,preferences,profiles:streamProfiles,

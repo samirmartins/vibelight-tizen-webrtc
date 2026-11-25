@@ -6,8 +6,8 @@ const channels={Stereo:2,'51Surround':6,'71Surround':8};
 const labels={Stereo:'Stereo','51Surround':'5.1 Surround Sound','71Surround':'7.1 Surround Sound'};
 
 export class SoundSettings {
-  constructor({document,preferences,onChange=()=>{}}={}){
-    this.document=document;this.preferences=preferences;this.onChange=onChange;
+  constructor({document,preferences,onChange=()=>{},notices=null}={}){
+    this.document=document;this.preferences=preferences;this.onChange=onChange;this.notices=notices;
     this.value=preferences.load();this.listeners=[];
   }
   bind(target,type,handler){
@@ -27,7 +27,9 @@ export class SoundSettings {
   }
   select(kind,value){
     if(kind!=='audio'||!hasOwn(channels,value))return false;
-    return this.save({audioChannels:channels[value]});
+    const saved=this.save({audioChannels:channels[value]});
+    this.notices?.audio(value);
+    return saved;
   }
   save(partial){
     let next;

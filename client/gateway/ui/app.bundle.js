@@ -69,6 +69,7 @@
       const { PictureSettings } = __require2("client/gateway/ui/settings-picture.mjs");
       const { SoundSettings } = __require2("client/gateway/ui/settings-sound.mjs");
       const { registerSettingsMenus } = __require2("client/gateway/ui/settings-menus.mjs");
+      const { createSettingsNotices } = __require2("client/gateway/src/settings-notices.mjs");
       const { ControlsSettings } = __require2("client/gateway/ui/settings-controls.mjs");
       const { HostsSettings } = __require2("client/gateway/ui/settings-hosts.mjs");
       const { WakePlaySetting } = __require2("client/gateway/ui/settings-wake-play.mjs");
@@ -116,12 +117,13 @@
         var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
         let updates = null;
         const preferences = new Preferences(storage);
+        const notices = createSettingsNotices({ say: (message, long) => toast(message, long ? 5e3 : 2500) });
         const panes = [
-          new PictureSettings({ document: document2, preferences, onChange: () => {
+          new PictureSettings({ document: document2, preferences, notices, onChange: () => {
             var _a2;
             return (_a2 = scope.dispatchEvent) == null ? void 0 : _a2.call(scope, new Event("vibelight-preferences"));
           } }).mount(),
-          new SoundSettings({ document: document2, preferences }).mount(),
+          new SoundSettings({ document: document2, preferences, notices }).mount(),
           new ControlsSettings({ document: document2, preferences }).mount(),
           new HostsSettings({ document: document2, preferences }).mount()
         ];
@@ -198,10 +200,10 @@
           }
         });
         let quit = null;
-        const toast = (message) => {
+        const toast = (message, timeout = 5e3) => {
           var _a2, _b2, _c2, _d2;
           try {
-            (_d2 = (_b2 = (_a2 = document2.querySelector) == null ? void 0 : _a2.call(document2, "#snackbar")) == null ? void 0 : _b2.MaterialSnackbar) == null ? void 0 : _d2.showSnackbar({ message: typeof ((_c2 = scope.MenuI18n) == null ? void 0 : _c2.text) === "function" ? scope.MenuI18n.text(message) : message, timeout: 5e3 });
+            (_d2 = (_b2 = (_a2 = document2.querySelector) == null ? void 0 : _a2.call(document2, "#snackbar")) == null ? void 0 : _b2.MaterialSnackbar) == null ? void 0 : _d2.showSnackbar({ message: typeof ((_c2 = scope.MenuI18n) == null ? void 0 : _c2.text) === "function" ? scope.MenuI18n.text(message) : message, timeout });
           } catch (_) {
           }
         };
@@ -796,16 +798,18 @@
     });
     __defs.set("client/gateway/ui/settings-picture.mjs", function(__exports, __require2) {
       const { presetBitrate } = __require2("client/gateway/src/bitrate-presets.mjs");
+      const { NOTICES } = __require2("client/gateway/src/settings-notices.mjs");
       const codecLabels = { H264: "H.264", HEVC: "HEVC", AV1: "AV1" };
       const resolutions = /* @__PURE__ */ new Set(["854:480", "1280:720", "1920:1080", "2560:1440", "3840:2160"]);
       const rates = /* @__PURE__ */ new Set(["30", "60"]);
       const codecs = /* @__PURE__ */ new Set(["H264", "HEVC", "AV1"]);
       class PictureSettings {
         constructor({ document: document2, preferences, onChange = () => {
-        } } = {}) {
+        }, notices = null } = {}) {
           this.document = document2;
           this.preferences = preferences;
           this.onChange = onChange;
+          this.notices = notices;
           this.value = preferences.load();
           this.listeners = [];
         }
@@ -829,11 +833,13 @@
           bindMenu(".videoFramerateMenu", "framerate");
           bindMenu(".videoCodecMenu", "codec");
           this.bind(this.document.getElementById("bitrateSlider"), "input", (event) => {
+            var _a;
             const mbps = Number(event.target.value);
             if (!Number.isFinite(mbps)) return;
             this.save({ bitrateKbps: Math.round(Math.max(0.5, Math.min(150, mbps)) * 1e3) });
+            (_a = this.notices) == null ? void 0 : _a.bitrate(Number(this.document.getElementById("bitrateSlider").value));
           });
-          this.bind(this.document.getElementById("hdrModeSwitch"), "change", (event) => this.save({ hdr: event.target.checked === true }));
+          this.bind(this.document.getElementById("hdrModeSwitch"), "change", (event) => this.chooseHdr(event.target.checked === true));
           this.bind(this.document.getElementById("fullRangeSwitch"), "change", (event) => this.save({ fullRange: event.target.checked === true }));
           this.apply(this.value);
           return this;
@@ -842,18 +848,47 @@
           if (kind === "resolution") {
             if (!resolutions.has(value)) return false;
             const [width, height] = value.split(":").map(Number);
-            return this.save({ width, height, ...this.presetFor(value, this.preferences.load().fps) });
+            const saved = this.save({ width, height, ...this.presetFor(value, this.preferences.load().fps) });
+            this.warnResolution();
+            return saved;
           }
           if (kind === "framerate") {
             if (!rates.has(value)) return false;
             const { width, height } = this.preferences.load();
-            return this.save({ fps: Number(value), ...this.presetFor(`${width}:${height}`, Number(value)) });
+            const saved = this.save({ fps: Number(value), ...this.presetFor(`${width}:${height}`, Number(value)) });
+            this.warnResolution();
+            return saved;
           }
           if (kind === "codec") {
             if (!codecs.has(value)) return false;
-            return this.save({ codec: value.toLowerCase() });
+            return this.chooseCodec(value);
           }
           return false;
+        }
+        warnResolution() {
+          var _a;
+          const { width, height, fps } = this.preferences.load();
+          (_a = this.notices) == null ? void 0 : _a.resolutionFramerate({ width, height, fps });
+        }
+        // As the release: H.264 cannot carry HDR, so choosing it with HDR on switches HDR off, and HDR cannot be switched on
+        // while H.264 (or an unknown codec) is selected.
+        chooseCodec(value) {
+          var _a, _b;
+          const codec = value.toLowerCase(), hdrOn = this.preferences.load().hdr === true;
+          if (hdrOn && codec === "h264") {
+            this.save({ codec, hdr: false });
+            (_a = this.notices) == null ? void 0 : _a.refuse(NOTICES.hdrOffForH264);
+          } else this.save({ codec });
+          (_b = this.notices) == null ? void 0 : _b.codec(value);
+          return true;
+        }
+        chooseHdr(on) {
+          var _a;
+          if (!on) return this.save({ hdr: false });
+          const codec = String(this.preferences.load().codec || "h264").toLowerCase();
+          if (codec === "hevc" || codec === "av1") return this.save({ hdr: true });
+          (_a = this.notices) == null ? void 0 : _a.refuse(codec === "h264" ? NOTICES.hdrOnH264 : NOTICES.hdrNoCodec);
+          return this.save({ hdr: false });
         }
         // Choosing a resolution or a frame rate also sets the default bitrate for that pair, as in WASM 4.0.7.
         presetFor(resolution, fps) {
@@ -874,7 +909,7 @@
           return true;
         }
         apply(value) {
-          var _a;
+          var _a, _b, _c;
           this.value = { ...value };
           const d = this.document;
           const resolution = `${value.width}:${value.height}`;
@@ -891,8 +926,11 @@
           const codec = String(value.codec || "h264").toUpperCase();
           d.getElementById("selectCodec").textContent = (_a = codecLabels[codec]) != null ? _a : codecLabels.H264;
           d.getElementById("selectCodec").dataset.value = codec;
-          d.getElementById("hdrModeSwitch").checked = value.hdr === true;
-          d.getElementById("fullRangeSwitch").checked = value.fullRange === true;
+          for (const [id, on] of [["hdrModeSwitch", value.hdr === true], ["fullRangeSwitch", value.fullRange === true]]) {
+            const input = d.getElementById(id);
+            input.checked = on;
+            (_c = (_b = input.parentElement) == null ? void 0 : _b.classList) == null ? void 0 : _c.toggle("is-checked", on);
+          }
           return this;
         }
         destroy() {
@@ -918,16 +956,66 @@
       }
       __exports.presetBitrate = presetBitrate;
     });
+    __defs.set("client/gateway/src/settings-notices.mjs", function(__exports, __require2) {
+      const NOTICES = {
+        resolutionFramerate: "Warning: This resolution and frame rate may not perform well on lower-end devices or slower connections!",
+        bitrate: "Warning: Higher bitrate may cause playback interruptions and performance issues, please try with caution!",
+        audio: "Warning: 5.1 or 7.1 Surround sound may not be supported by your host PC and may increase audio latency!",
+        codec: "Warning: Selected codec may not be supported by your host PC and may significantly slow down performance!",
+        hdrOnH264: "H.264 codec does not support the HDR profile.",
+        hdrOffForH264: "HDR has been disabled due to unsupported H.264 codec.",
+        hdrNoCodec: "Selected codec does not support the HDR profile."
+      };
+      function createSettingsNotices({ say = () => {
+      } } = {}) {
+        const shown = { resolutionFramerate: false, bitrate: false, audio: false, codec: false };
+        return {
+          resolutionFramerate({ width, height, fps }) {
+            if (!shown.resolutionFramerate && width > 1920 && height > 1080 && fps > 60) {
+              say(NOTICES.resolutionFramerate, true);
+              shown.resolutionFramerate = true;
+            } else if (shown.resolutionFramerate && (width <= 1920 || height <= 1080 || fps <= 60)) shown.resolutionFramerate = false;
+          },
+          bitrate(mbps) {
+            if (!shown.bitrate && mbps > 100) {
+              say(NOTICES.bitrate, true);
+              shown.bitrate = true;
+            } else if (shown.bitrate && mbps <= 100) shown.bitrate = false;
+          },
+          // channel: 'Stereo', '51Surround' or '71Surround'
+          audio(channel) {
+            if (!shown.audio && (channel === "71Surround" || channel === "51Surround")) {
+              say(NOTICES.audio, true);
+              shown.audio = true;
+            } else if (shown.audio && channel === "Stereo") shown.audio = false;
+          },
+          // codec: 'AV1', 'HEVC' or 'H264'
+          codec(codec) {
+            if (!shown.codec && codec === "AV1") {
+              say(NOTICES.codec, true);
+              shown.codec = true;
+            } else if (shown.codec && (codec === "HEVC" || codec === "H264")) shown.codec = false;
+          },
+          // Short messages about HDR and the H.264 codec, which cannot be chosen together.
+          refuse(message) {
+            say(message, false);
+          }
+        };
+      }
+      __exports.NOTICES = NOTICES;
+      __exports.createSettingsNotices = createSettingsNotices;
+    });
     __defs.set("client/gateway/ui/settings-sound.mjs", function(__exports, __require2) {
       const { hasOwn } = __require2("client/gateway/src/compatibility.mjs");
       const channels = { Stereo: 2, "51Surround": 6, "71Surround": 8 };
       const labels = { Stereo: "Stereo", "51Surround": "5.1 Surround Sound", "71Surround": "7.1 Surround Sound" };
       class SoundSettings {
         constructor({ document: document2, preferences, onChange = () => {
-        } } = {}) {
+        }, notices = null } = {}) {
           this.document = document2;
           this.preferences = preferences;
           this.onChange = onChange;
+          this.notices = notices;
           this.value = preferences.load();
           this.listeners = [];
         }
@@ -951,8 +1039,11 @@
           return this;
         }
         select(kind, value) {
+          var _a;
           if (kind !== "audio" || !hasOwn(channels, value)) return false;
-          return this.save({ audioChannels: channels[value] });
+          const saved = this.save({ audioChannels: channels[value] });
+          (_a = this.notices) == null ? void 0 : _a.audio(value);
+          return saved;
         }
         save(partial) {
           let next;

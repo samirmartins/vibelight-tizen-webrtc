@@ -129,6 +129,13 @@
       "source_sha256": "d0a374edc66a31ec5368a9a9f7abf44586114011c6f8433665fcc83dec066bfb",
       "destination": "client/gateway/src/controller-identity.mjs",
       "adaptation": "IIFE converted to an ES module factory over an injected document and scope; the native publisher's type function is replaced by the same vendor/name rules (detect); labels, player line and guide localization unchanged, checked against the release by client/gateway/tests/controller-identity.test.mjs"
+    },
+    {
+      "item": "settings.warnings",
+      "source": "wasm/platform/index.js",
+      "source_sha256": "199f9d60eb5fbfe3465bc1847580f47ade9cb5c1d254684a27fc5777fa2792d5",
+      "destination": "client/gateway/src/settings-notices.mjs",
+      "adaptation": "warn* functions and the HDR/H.264 rules as a small state machine over an injected say(); string comparisons of width, height and frame rate became numbers; texts compared with the release by client/gateway/tests/settings-notices.test.mjs"
     }
   ]
 }

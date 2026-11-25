@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Settings warnings and HDR rules</title></head>
+<body style="margin:0"><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+// WASM 4.0.7 warns when a setting is likely to hurt (a bitrate above 100 Mbps, surround audio, AV1) once until the
+// value comes back to normal, and keeps HDR and the H.264 codec from being chosen together. The real shell is driven here.
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function assert(ok,message){if(!ok)throw Error(message);}
+(async()=>{const result={status:'FAIL',checks};try{
+  const frame=document.getElementById('ui');
+  await new Promise(resolve=>{frame.onload=resolve;});
+  const w=frame.contentWindow,d=frame.contentDocument;
+  for(let i=0;i<60&&!w.__vibelightShell;i++)await wait(50);
+  const shell=w.__vibelightShell;assert(shell,'actual product bundle did not boot');
+  const errors=[];w.addEventListener('error',event=>{if(event.message)errors.push(event.message);});
+  const shown=[],snackbar=d.querySelector('#snackbar');
+  const material=Object.keys(snackbar).find(key=>/^Material/.test(key));
+  assert(material&&snackbar[material],'the snackbar is upgraded');
+  snackbar[material].showSnackbar=data=>shown.push([data.message,data.timeout]);
+  const picture=shell.panes[0],sound=shell.panes[1],prefs=()=>shell.preferences.load();
+  const take=()=>shown.splice(0);
+  const slider=d.getElementById('bitrateSlider'),setBitrate=mbps=>{slider.value=String(mbps);slider.dispatchEvent(new w.Event('input',{bubbles:true}));};
+  const hdr=d.getElementById('hdrModeSwitch'),toggleHdr=on=>{hdr.checked=on;hdr.dispatchEvent(new w.Event('change',{bubbles:true}));};
+
+  // Bitrate above 100 Mbps warns once until it comes back to 100 or less.
+  setBitrate(120);let t=take();
+  assert(t.length===1&&t[0][0]==='Warning: Higher bitrate may cause playback interruptions and performance issues, please try with caution!','bitrate warning');
+  assert(t[0][1]===5000,'the long warning shows for 5 s');
+  setBitrate(130);assert(take().length===0,'no repeat while it stays high');
+  setBitrate(100);assert(take().length===0,'back to normal is silent');
+  setBitrate(110);assert(take().length===1,'it warns again after coming back');
+  setBitrate(30);take();
+  checks.push('bitrate above 100 Mbps');
+
+  // Surround audio warns once until stereo is chosen again.
+  sound.select('audio','51Surround');t=take();
+  assert(t.length===1&&t[0][0]==='Warning: 5.1 or 7.1 Surround sound may not be supported by your host PC and may increase audio latency!','audio warning');
+  sound.select('audio','71Surround');assert(take().length===0,'no repeat for 7.1');
+  sound.select('audio','Stereo');assert(take().length===0,'stereo is silent');
+  sound.select('audio','71Surround');assert(take().length===1,'surround warns again after stereo');
+  sound.select('audio','Stereo');take();
+  checks.push('surround audio');
+
+  // AV1 warns once until HEVC or H.264 is chosen again.
+  picture.select('codec','AV1');t=take();
+  assert(t.length===1&&t[0][0]==='Warning: Selected codec may not be supported by your host PC and may significantly slow down performance!','codec warning');
+  picture.select('codec','AV1');assert(take().length===0,'no repeat for AV1');
+  picture.select('codec','HEVC');assert(take().length===0&&prefs().codec==='hevc','HEVC is silent');
+  picture.select('codec','AV1');assert(take().length===1,'AV1 warns again');
+  checks.push('AV1 codec');
+
+  // HDR needs HEVC or AV1: H.264 refuses it with a short message and the switch returns to off.
+  picture.select('codec','H264');take();
+  toggleHdr(true);t=take();
+  assert(t.length===1&&t[0][0]==='H.264 codec does not support the HDR profile.'&&t[0][1]===2500,'HDR on H.264 is refused');
+  assert(prefs().hdr===false&&hdr.checked===false&&!hdr.parentElement.classList.contains('is-checked'),'the HDR switch is off and saved off');
+  picture.select('codec','HEVC');take();
+  toggleHdr(true);assert(take().length===0&&prefs().hdr===true,'HDR is allowed on HEVC');
+  picture.select('codec','AV1');take();assert(prefs().hdr===true,'and stays on for AV1');
+  picture.select('codec','H264');t=take();
+  assert(t.some(item=>item[0]==='HDR has been disabled due to unsupported H.264 codec.'&&item[1]===2500),'choosing H.264 with HDR on explains the HDR switch-off');
+  assert(prefs().codec==='h264'&&prefs().hdr===false&&hdr.checked===false,'the codec is H.264 and HDR is off');
+  checks.push('HDR and codec');
+
+  // A common resolution and rate are silent.
+  picture.select('resolution','2560:1440');picture.select('framerate','60');assert(take().length===0,'1440p at 60 FPS is silent');
+  checks.push('resolution and frame rate');
+
+  assert(errors.length===0,'browser errors: '+errors.join(' | '));
+  result.status='PASS';result.code='SETTINGS_NOTICES_OK';
+}catch(error){result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);}
+fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});})();
+</script></body></html>

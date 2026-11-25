@@ -3,6 +3,7 @@
 // in the UI but are not invented here (their equivalence gate is still open).
 
 import {presetBitrate} from '../src/bitrate-presets.mjs';
+import {NOTICES} from '../src/settings-notices.mjs';
 
 const codecLabels={H264:'H.264',HEVC:'HEVC',AV1:'AV1'};
 const resolutions=new Set(['854:480','1280:720','1920:1080','2560:1440','3840:2160']);
@@ -10,8 +11,8 @@ const rates=new Set(['30','60']);
 const codecs=new Set(['H264','HEVC','AV1']);
 
 export class PictureSettings {
-  constructor({document,preferences,onChange=()=>{}}={}){
-    this.document=document;this.preferences=preferences;this.onChange=onChange;
+  constructor({document,preferences,onChange=()=>{},notices=null}={}){
+    this.document=document;this.preferences=preferences;this.onChange=onChange;this.notices=notices;
     this.value=preferences.load();this.listeners=[];
   }
   bind(target,type,handler){
@@ -34,8 +35,9 @@ export class PictureSettings {
       const mbps=Number(event.target.value);
       if(!Number.isFinite(mbps))return;
       this.save({bitrateKbps:Math.round(Math.max(0.5,Math.min(150,mbps))*1000)});
+      this.notices?.bitrate(Number(this.document.getElementById('bitrateSlider').value));
     });
-    this.bind(this.document.getElementById('hdrModeSwitch'),'change',event=>this.save({hdr:event.target.checked===true}));
+    this.bind(this.document.getElementById('hdrModeSwitch'),'change',event=>this.chooseHdr(event.target.checked===true));
     this.bind(this.document.getElementById('fullRangeSwitch'),'change',event=>this.save({fullRange:event.target.checked===true}));
     this.apply(this.value);
     return this;
@@ -44,18 +46,39 @@ export class PictureSettings {
     if(kind==='resolution'){
       if(!resolutions.has(value))return false;
       const [width,height]=value.split(':').map(Number);
-      return this.save({width,height,...this.presetFor(value,this.preferences.load().fps)});
+      const saved=this.save({width,height,...this.presetFor(value,this.preferences.load().fps)});
+      this.warnResolution();return saved;
     }
     if(kind==='framerate'){
       if(!rates.has(value))return false;
       const {width,height}=this.preferences.load();
-      return this.save({fps:Number(value),...this.presetFor(`${width}:${height}`,Number(value))});
+      const saved=this.save({fps:Number(value),...this.presetFor(`${width}:${height}`,Number(value))});
+      this.warnResolution();return saved;
     }
     if(kind==='codec'){
       if(!codecs.has(value))return false;
-      return this.save({codec:value.toLowerCase()});
+      return this.chooseCodec(value);
     }
     return false;
+  }
+  warnResolution(){const {width,height,fps}=this.preferences.load();this.notices?.resolutionFramerate({width,height,fps});}
+  // As the release: H.264 cannot carry HDR, so choosing it with HDR on switches HDR off, and HDR cannot be switched on
+  // while H.264 (or an unknown codec) is selected.
+  chooseCodec(value){
+    const codec=value.toLowerCase(),hdrOn=this.preferences.load().hdr===true;
+    if(hdrOn&&codec==='h264'){
+      this.save({codec,hdr:false});
+      this.notices?.refuse(NOTICES.hdrOffForH264);
+    }else this.save({codec});
+    this.notices?.codec(value);
+    return true;
+  }
+  chooseHdr(on){
+    if(!on)return this.save({hdr:false});
+    const codec=String(this.preferences.load().codec||'h264').toLowerCase();
+    if(codec==='hevc'||codec==='av1')return this.save({hdr:true});
+    this.notices?.refuse(codec==='h264'?NOTICES.hdrOnH264:NOTICES.hdrNoCodec);
+    return this.save({hdr:false});
   }
   // Choosing a resolution or a frame rate also sets the default bitrate for that pair, as in WASM 4.0.7.
   presetFor(resolution,fps){
@@ -84,8 +107,9 @@ export class PictureSettings {
     const codec=String(value.codec||'h264').toUpperCase();
     d.getElementById('selectCodec').textContent=codecLabels[codec]??codecLabels.H264;
     d.getElementById('selectCodec').dataset.value=codec;
-    d.getElementById('hdrModeSwitch').checked=value.hdr===true;
-    d.getElementById('fullRangeSwitch').checked=value.fullRange===true;
+    for(const [id,on] of [['hdrModeSwitch',value.hdr===true],['fullRangeSwitch',value.fullRange===true]]){
+      const input=d.getElementById(id);input.checked=on;input.parentElement?.classList?.toggle('is-checked',on);
+    }
     return this;
   }
   destroy(){
