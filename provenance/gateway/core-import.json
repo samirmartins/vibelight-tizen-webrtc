@@ -2029,7 +2029,7 @@
     },
     {
       "destination": "test/diagnostic-sources.fixture.html",
-      "sha256": "e13037e60e47f0f4c5732068a9c845acd62da7731dc647af4abdfc94f40a7ffd",
+      "sha256": "9ca58e5400640e89949e49f2d7a323f771c86e20eb45f6d2c10809f53a96c00c",
       "note": "Native synthetic Chromium media proves OFF, composition/RTP/trend, hidden recording/recovery/finish and current summary visible in a pre-existing history store; optional encoded source limits remain explicit."
     },
     {
@@ -2161,7 +2161,7 @@
     },
     {
       "destination": "test/batch-two.fixture.html",
-      "sha256": "c00af45e8c97076c5bd8be8435a8eedf87c2461dfb6697f5d0a61652f1613051",
+      "sha256": "51fa2d03511464e371171dc2fcf53db6504e8ae7e2875a2944e54766ecb0db6b",
       "note": "Production bundle integration: eleven sessions starting OFF, newest ten, Last diagnosis, A/B choices, hidden-recording labels and failed delete in EN/PT-BR/ES, Cancel/retry, fresh external writers and 720p/1080p/4K layout."
     },
     {

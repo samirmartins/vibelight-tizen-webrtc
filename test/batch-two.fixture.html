@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Diagnostic history integration</title></head>
 <body><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
 <script type="module">
-import {DiagnosticsStore} from '/client/gateway/src/diagnostics-store.mjs';
+import {DiagnosticHistory} from '/client/gateway/src/diagnostic-history.mjs';
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
 function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
 (async()=>{let result,restore;try{
@@ -10,7 +10,7 @@ function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
   await new Promise(resolve=>{frame.onload=resolve;});
  const w=frame.contentWindow,d=frame.contentDocument;
  for(let i=0;i<80&&!w.__vibelightShell;i++)await wait(40);
- const shell=w.__vibelightShell,el=id=>d.getElementById(id),key='vibelight.webrtc.diagnostics.v1';
+ const shell=w.__vibelightShell,el=id=>d.getElementById(id),key=DiagnosticHistory.key;
  verify(Boolean(shell),'production shell booted');
  const history=shell.diagnosticsHistory,game=shell.game;
  el('diagnosticsHistoryBtn').click();verify(!el('diagnosisList').children.length,'history opened before the first session');el('diagnosisClose').click();
@@ -39,13 +39,18 @@ function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
  el('diagnosticsHistoryBtn').click();await wait(20);
  verify(el('diagnosisList').children.length===10,'long-lived history sees the newest ten sessions');
  verify(el('diagnosis-record-0').textContent.includes('Session 10')&&!el('diagnosisList').textContent.includes('Session 0 ·'),'retention evicts only the oldest session');
+ const store=DiagnosticHistory.create(w.localStorage),saved=()=>store.list().records,ids=()=>saved().map(r=>r.id);
+ const selected=()=>[...el('diagnosisList').children].filter(node=>node.getAttribute('aria-pressed')==='true').length;
  el('diagnosisClose').click();el('diagnosticsReportBtn').click();
- verify(history.selected[0]===history.storeRef().list()[0].id,'Last diagnosis selects the new summary');
+ verify(history.current?.id===saved()[0].id&&el('diagnosisConfig').textContent.includes('Session 10'),'Last diagnosis opens the newest summary');
  el('diagnosisClose').click();el('diagnosticsHistoryBtn').click();
- el('diagnosis-record-0').click();el('diagnosis-record-2').click();
- verify(el('diagnosisDevice').textContent.includes('A/B')&&el('diagnosisRows').textContent.includes('-2'),'any two fresh sessions compare');
- el('diagnosisClear').click();el('diagnosis-record-0').click();el('diagnosisDelete').click();
- const target=history.pendingDelete,before=w.localStorage.getItem(key),proto=w.Storage.prototype,original=proto.setItem;
+ el('diagnosis-record-0').click();el('diagnosis-record-2').click();el('diagnosisCompare').click();
+ const compared=[...el('diagnosisRows').children].find(row=>row.firstChild.textContent==='Player FPS');
+ verify(el('diagnosisConfig').textContent.startsWith('A · ')&&el('diagnosisConfig').textContent.includes('Session 10')&&
+  el('diagnosisDevice').textContent.startsWith('B · ')&&el('diagnosisDevice').textContent.includes('Session 8')&&
+  [...compared.children].slice(1).map(cell=>cell.textContent).join(',')==='60.00 FPS,58.00 FPS,-2.00 FPS','any two fresh sessions compare');
+ el('diagnosisClose').click();el('diagnosisClear').click();el('diagnosis-record-0').click();el('diagnosisViewSelected').click();el('diagnosisDelete').click();
+ const target=saved()[0].id,before=w.localStorage.getItem(key),proto=w.Storage.prototype,original=proto.setItem;
  let deny=true,writes=0;
  proto.setItem=function(k,v){if(k===key){writes++;if(deny)throw new w.DOMException('Synthetic quota','QuotaExceededError');}return original.call(this,k,v);};
  restore=()=>{proto.setItem=original;};
@@ -53,25 +58,28 @@ function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
   ['pt-BR','Não foi possível excluir o diagnóstico. O histórico anterior foi preservado.'],
   ['es','No se pudo eliminar el diagnóstico. Se conservó el historial anterior.']];
  for(const [locale,message] of errors){
-  w.MenuI18n.choose(locale);el('diagnosisConfirmDelete').click();
+  w.MenuI18n.choose(locale);el('diagnosisDeleteConfirm').click();
   verify(el('diagnosisFoot').textContent===message,'deletion failure is visible in '+locale);
-  verify(history.pendingDelete===target&&history.selected[0]===target,'failure keeps target and selection');
-  verify(!el('diagnosisConfirmDelete').hidden&&el('diagnosisList').children.length===10,'confirmation remains retryable');
+  verify(history.mode==='delete'&&history.current?.id===target,'failure keeps the target in the confirmation');
+  verify(!el('diagnosisDeleteConfirm').disabled&&saved().length===10,'confirmation remains retryable');
   verify(w.localStorage.getItem(key)===before,'failed write preserves persisted history');
  }
- const count=writes;el('diagnosisCancelDelete').click();verify(writes===count&&!history.pendingDelete,'Cancel never persists a deletion');
- w.MenuI18n.choose('en');el('diagnosisDelete').click();el('diagnosisConfirmDelete').click();deny=false;
- const writer=new DiagnosticsStore(w.localStorage),sample=writer.list()[0];
- const added={...sample,id:'f'.repeat(32),savedAt:Date.now(),context:{...sample.context,title:'New external session'}};
- writer.add(added);const other=writer.list().find(r=>r.id!==target&&r.id!==added.id);writer.remove(other.id);
- const expected=writer.list().filter(r=>r.id!==target).map(r=>r.id);
- el('diagnosisConfirmDelete').click();
- verify(!history.pendingDelete&&!history.selected.length&&!history.deleteError,'successful retry clears only the completed confirmation');
- verify(new DiagnosticsStore(w.localStorage).list().map(r=>r.id).join(',')===expected.join(','),'stale deletion preserves new sessions and respects another deletion');
+ const count=writes;el('diagnosisClose').click();
+ verify(writes===count&&history.mode==='report'&&ids().includes(target),'Cancel never persists a deletion');
+ w.MenuI18n.choose('en');el('diagnosisDelete').click();el('diagnosisDeleteConfirm').click();deny=false;
+ const added={...saved()[0],id:'external-session',createdAt:Date.now(),game:'New external session'};
+ verify(store.save(added).ok,'another writer adds a session');
+ const other=ids().find(id=>id!==target&&id!==added.id);verify(store.remove(other).ok,'another writer removes a session');
+ const expected=ids().filter(id=>id!==target);
+ el('diagnosisDeleteConfirm').click();
+ verify(history.mode==='history'&&history.current===null&&!selected(),'successful retry clears only the completed confirmation');
+ verify(ids().join(',')===expected.join(','),'stale deletion preserves new sessions and respects another deletion');
  verify(el('diagnosisList').textContent.includes('New external session'),'newly persisted session appears in the same dialog');
  verify(!el('diagnosisFoot').textContent.includes('Could not'),'success clears the failure message');
- el('diagnosis-record-0').click();el('diagnosis-record-1').click();writer.remove(history.selected[0]);history.render();
- verify(history.selected.length===1&&el('diagnosisCompare').disabled,'a record removed elsewhere cannot remain in A/B selection');
+ el('diagnosis-record-0').click();el('diagnosis-record-1').click();verify(selected()===2,'two records selected for A/B');
+ const gone=ids()[0];store.remove(gone);el('diagnosisClose').click();el('diagnosticsHistoryBtn').click();
+ verify(!selected()&&el('diagnosisCompare').disabled&&el('diagnosisList').children.length===saved().length&&!ids().includes(gone),
+  'reopening history drops the selection and a record removed elsewhere');
  for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
   frame.style.width=width+'px';frame.style.height=height+'px';await wait(100);
   const box=el('diagnosisDialog').getBoundingClientRect();

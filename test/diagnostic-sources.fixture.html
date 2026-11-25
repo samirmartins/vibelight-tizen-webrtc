@@ -5,7 +5,7 @@
 import {WebRtcMedia} from '/client/gateway/src/webrtc-media.mjs';
 import {WebRtcDiagnosticsSampler} from '/client/gateway/src/diagnostics-sampler.mjs';
 import {GameDiagnostics} from '/client/gateway/ui/statistics-view.mjs';
-import {DiagnosticsStore,DiagnosticsSession,validDiagnostic} from '/client/gateway/src/diagnostics-store.mjs';
+import {DiagnosticHistory} from '/client/gateway/src/diagnostic-history.mjs';
 
 const checks=[];const limits=[
   'Synthetic Chromium peer only: no Windows service, VibeShine, TV panel or physical audio.',
@@ -73,11 +73,14 @@ function samsungOffer(sdp){
     const rvfc=video.requestVideoFrameCallback.bind(video);
     video.requestVideoFrameCallback=fn=>{callbackCalls++;return rvfc(fn);};
     const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
-    const history=new DiagnosticsStore(storage); // Created before the opted-in session, as in the shell.
+    const history=DiagnosticHistory.create(storage); // Created before the opted-in session, as in the shell.
     const diagnostics=new GameDiagnostics({document,scope:window,clock:window,storage});
     diagnostics.bind({title:'Synthetic H.264',appId:'bench',settings,video,getPeer:()=>media.peer,getStats:()=>media.peer.getStats()});
     session={finish:()=>diagnostics.finish()};
     const sampler=diagnostics.sampler;
+    // Keep what the sampler hands to the finished session: the saved report holds only part of these observations.
+    let observed=null;const stopSampler=sampler.stop.bind(sampler);
+    sampler.stop=(...args)=>{const summary=stopSampler(...args);observed??=summary;return summary;};
     await delay(1100);
     verify(statsCalls===0&&callbackCalls===0,'off_no_stats_or_callbacks');
     verify(!document.getElementById('performance-stats'),'off_no_diagnostic_dom');
@@ -109,41 +112,42 @@ function samsungOffer(sdp){
       host:sampler.encoded.host.n,load:sampler.encoded.load.n,attached:!!sampler.encoded.receiver?.transform};
     const finished=session.finish();
     verify(finished&&finished.saved===true,'diagnostic_record_saved');
-    verify(history.list()[0]?.id===finished.record.id,'existing_history_reads_finished_native_session');
-    verify(validDiagnostic(finished.record)===true,'diagnostic_record_valid');
-    verify(finished.record.context.recordedMs>=2000,'diagnostic_recorded_ms');
-    verify(finished.record.groups.Video.decodedFps.value>10,'record_decoded_fps');
-    verify(finished.record.notes.some(note=>/not input-to-photon latency/.test(note)),'record_latency_note');
-    verify(finished.record.groups.Composition.intervals.value>20,'composition_observed');
-    verify(finished.record.groups.Composition.max.value<1000,'composition_excludes_recovery_gap');
-    verify(finished.record.groups.Trend.firstDecodedFps.value>10,'trend_measured');
-    verify(finished.record.groups.CompositionRtp.intervals.value>20,'composition_rtp_observed');
-    if(finished.record.groups.HostRtp.intervals.value>0){
-      verify(finished.record.groups.EncodedFrames.mean.value>0,'encoded_frame_load');
+    verify(history.list().records[0]?.id===finished.record.id,'existing_history_reads_finished_native_session');
+    verify(DiagnosticHistory.valid(finished.record)===true,'diagnostic_record_valid');
+    const record=finished.record,metrics=record.metrics,groups=observed.groups;
+    verify(record.recordedMs>=2000,'diagnostic_recorded_ms');
+    verify(metrics.fpsSubmitted>10&&metrics.fpsSubmitted===groups.Video.decodedFps.value,'record_decoded_fps');
+    verify(/Clock ≠ input latency/.test(record.foot),'record_latency_note');
+    verify(groups.Composition.intervals.value>20&&metrics.presentP95===groups.Composition.worstWindowP95.value,'composition_observed');
+    verify(metrics.presentMax>0&&metrics.presentMax<1000,'composition_excludes_recovery_gap');
+    verify(groups.Trend.firstDecodedFps.value>10&&record.details.some(row=>row[0]==='Trend'),'trend_measured');
+    verify(groups.CompositionRtp.intervals.value>20,'composition_rtp_observed');
+    if(groups.HostRtp.intervals.value>0){
+      verify(groups.EncodedFrames.mean.value>0,'encoded_frame_load');
     }else{
-      verify(finished.record.groups.EncodedFrames.mean.value===null,'no_fake_frame_load');
-      verify(finished.record.notes.some(note=>/Encoded frame source unavailable/.test(note)),'encoded_unavailable_explicit');
+      verify(groups.EncodedFrames.mean.value===null&&metrics.fpsHost===null,'no_fake_frame_load');
+      verify(observed.notes.some(note=>/Encoded frame source unavailable/.test(note)),'encoded_unavailable_explicit');
       limits.push('This Chromium exposes Encoded Transform but delivered no frames after opt-in; optional encoded metrics unavailable.');
     }
     verify(media.peer.getReceivers().every(r=>!r.transform),'finish_removes_transform');
     const stoppedStats=statsCalls,stoppedCallbacks=callbackCalls;
     await delay(1100);
     verify(statsCalls===stoppedStats&&callbackCalls===stoppedCallbacks,'finish_cleans_observers');
-    verify(new DiagnosticsStore(storage).list().length===1,'one_local_record');
-    const presentation={supported:true,intervals:finished.record.groups.Composition.intervals.value,
-      p95:finished.record.groups.Composition.worstWindowP95.value,
-      encodedIntervals:finished.record.groups.HostRtp.intervals.value,compositionRtpIntervals:finished.record.groups.CompositionRtp.intervals.value};
+    verify(history.list().records.length===1,'one_local_record');
+    const presentation={supported:true,intervals:groups.Composition.intervals.value,
+      p95:groups.Composition.worstWindowP95.value,
+      encodedIntervals:groups.HostRtp.intervals.value,compositionRtpIntervals:groups.CompositionRtp.intervals.value};
     result={status:'PASS',checks,presentation,metrics:{
-      decodedFps:finished.record.groups.Video.decodedFps.value,
-      presentedFps:finished.record.groups.Video.presentedFps.value,
-      droppedFrames:finished.record.groups.Video.droppedFrames.value,
-      bufferMs:finished.record.groups.Video.bufferMs.value,
-      bitrateMbps:finished.record.groups.Network.bitrateMbps.value,
-      lossPercent:finished.record.groups.Network.lossPercent.value,
-      rttMs:finished.record.groups.Network.rttMs.value,
-      audioSamples:finished.record.groups.Audio.samplesReceived.value,
-      concealedSamples:finished.record.groups.Audio.concealedSamples.value,
-      inputMessages:finished.record.groups.Input.messagesSent.value,
+      decodedFps:groups.Video.decodedFps.value,
+      presentedFps:groups.Video.presentedFps.value,
+      droppedFrames:groups.Video.droppedFrames.value,
+      bufferMs:groups.Video.bufferMs.value,
+      bitrateMbps:groups.Network.bitrateMbps.value,
+      lossPercent:groups.Network.lossPercent.value,
+      rttMs:groups.Network.rttMs.value,
+      audioSamples:groups.Audio.samplesReceived.value,
+      concealedSamples:groups.Audio.concealedSamples.value,
+      inputMessages:groups.Input.messagesSent.value,
     },limits};
   }catch(error){
     result={status:'FAIL',sourceState:window.sourceState,code:/^[A-Z0-9_]+$/.test(error.message)?error.message:'ACCEPTANCE_BENCH_FAILED',
