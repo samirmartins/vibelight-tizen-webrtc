@@ -2080,8 +2080,8 @@
     },
     {
       "destination": "packaging/windows/README.md",
-      "sha256": "7ba2a02e6b446f1b19bedcd33ce2994da2754a198749a2dabc5c6d38b00643a8",
-      "note": "Windows build prerequisites, source/manifest/runtime paths, configure-only semantics, MSVC DLL deployment and exact configure-test limitations.",
+      "sha256": "c03b9ecde20f9193490cb41f8851b83fb547dca41433155590b9e7ed44a71a30",
+      "note": "Windows build routes (x86-64 and arm64 Docker), port wiring, expected runtime checks and configure-only test limits.",
       "layout_note": "English developer documentation or external workspace build/test paths only"
     },
     {
