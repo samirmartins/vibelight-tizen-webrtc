@@ -49,7 +49,7 @@ test('limits, sanitizing and blocks of every sample match the release',{skip},()
 });
 
 test('blocks never split a character and decode back to the sanitized text',()=>{
-  const {mine}=pair();
+  const mine=createStreamText({isInGame:()=>true,sendBlock:native().sendBlock});
   for(const sample of ['ação ñ ü','日本語のテキスト','emoji 😀 and 𠜎','😀'.repeat(9),'é'.repeat(17)]){
     const decoded=mine.blocks(sample).map(block=>new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(block))).join('');
     assert.equal(decoded,mine.sanitize(sample));
