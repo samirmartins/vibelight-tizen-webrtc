@@ -51,6 +51,21 @@ is an API reference, not copied code.
 - **Wake-on-LAN helper:** the canonical 4.0.4 `moonlight-wasm.js`, memory, WASM and pthread worker from the reference WGT
   (GPL-3.0; Emscripten MIT/UIUC notices kept in the worker) in `resources/wake/` with a content manifest and no signatures.
   `wol-module.js` encloses that exact glue in `packaging/wol-module.template.js`; its SHA-256 is pinned in `tools/package_wgt.py`.
+- The helper binary is the whole 4.0.4 module, although only its Wake-on-LAN export is called. It statically includes, among
+  the reference sources, OpenSSL 1.1.1d ([OpenSSL and SSLeay licenses](licenses/wake-helper/OpenSSL-1.1.1-LICENSE.txt)) and
+  libcurl 7.68.0 ([curl license](licenses/wake-helper/curl-LICENSE.txt)); both are old releases. Corresponding source: the
+  [4.0.4 release](https://github.com/samirmartins/vibelight-tizen/releases/tag/v4.0.4). This product includes software
+  developed by the OpenSSL Project for use in the OpenSSL Toolkit (http://www.openssl.org/). This product includes
+  cryptographic software written by Eric Young.
+
+## Bundled fonts and scripts
+
+| Files under `ui/static/` | Component | License |
+|---|---|---|
+| `fonts/Roboto-*.woff2` | [Roboto](https://github.com/googlefonts/roboto) 2.137, Google | [Apache-2.0](licenses/ui/Apache-2.0.txt) |
+| `fonts/MaterialIcons-Regular.woff2` | [Material Icons](https://github.com/google/material-design-icons) 1.017, © 2018 Google, Inc. | [Apache-2.0](licenses/ui/Apache-2.0.txt) |
+| `js/material.min.js`, `css/material.min.css` | [Material Design Lite](https://github.com/google/material-design-lite) 1.3.0, © 2015 Google, Inc. | [Apache-2.0](licenses/ui/Apache-2.0.txt) |
+| `js/jquery-2.2.0.min.js` | [jQuery](https://github.com/jquery/jquery) 2.2.0, © jQuery Foundation and other contributors | [MIT](licenses/ui/jQuery-MIT.txt) |
 
 ## Codec and build dependencies
 
