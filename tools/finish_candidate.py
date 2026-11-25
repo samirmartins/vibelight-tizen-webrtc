@@ -10,6 +10,7 @@ rewritten, so a refused candidate never leaves the root half changed. Nothing is
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -26,10 +27,12 @@ from candidate_name import candidate_name
 PRODUCT_PATHS=['client','ui','gateway','shared','packaging','resources','tools/package_wgt.py','tools/candidate_name.py','tools/windows']
 GATEWAY_PATHS=['gateway','shared','packaging/windows','tools/windows','CMakeLists.txt']
 PEM_KEY=re.compile(rb'-----BEGIN [A-Z ]*PRIVATE KEY-----\s*[A-Za-z0-9+/=\s]{100,}-----END [A-Z ]*PRIVATE KEY-----')
-# The public repository and label (samirmartins, SamirMartins) are part of the product identity; a home path, the
-# account name or the workspace owner are not.
+# The public repository and label are part of the product identity. A home path is not; further private terms (names,
+# account or folder names) are never kept in this source: list them, comma separated, in VIBELIGHT_PRIVATE_TERMS.
 # /home/web_user/ and /home/moonlight/ are build-time paths of the reviewed upstream wake helper, not this machine.
-PERSONAL=re.compile(rb'/home/(?!web_user/|moonlight/)[a-z0-9_.-]+/|jdoe|/sync-folder/',re.I)
+def personal_pattern():
+    terms=[term.strip() for term in os.environ.get('VIBELIGHT_PRIVATE_TERMS','').split(',') if term.strip()]
+    return re.compile('|'.join([r'/home/(?!web_user/|moonlight/)[a-z0-9_.-]+/']+[re.escape(term) for term in terms]).encode(),re.I)
 
 class CandidateError(Exception):pass
 
@@ -38,7 +41,7 @@ def names():
 
 def audit_text(label,data):
     if PEM_KEY.search(data):raise CandidateError(f'{label}: a private key is embedded')
-    if PERSONAL.search(data):raise CandidateError(f'{label}: private or personal text is embedded')
+    if personal_pattern().search(data):raise CandidateError(f'{label}: private or personal text is embedded')
 
 def audit_exe(path):
     data=Path(path).read_bytes()

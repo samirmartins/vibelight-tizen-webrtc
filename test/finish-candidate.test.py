@@ -2,10 +2,12 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -100,7 +102,11 @@ class Finish(unittest.TestCase):
         key=b'-----BEGIN PRIVATE KEY-----\n'+b'A'*200+b'\n-----END PRIVATE KEY-----'  # security-scan: allow
         self.ws.candidates(exe=exe_bytes(extra=key));self.refused('private')
         self.ws.candidates(exe=exe_bytes(extra=b'/home/jdoe/x'));self.refused('private')  # security-scan: allow
-        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],'Normal',extra=b'x jdoe@x');self.refused('private')
+    def test_private_terms_come_from_the_environment_and_are_not_part_of_the_source(self):
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],'Normal',extra=b'x someone@x')
+        self.run_finish()
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],'Normal',extra=b'x someone@x')
+        with mock.patch.dict(os.environ,{'VIBELIGHT_PRIVATE_TERMS':'other, someone'}):self.refused('private')
     def test_the_upstream_helper_build_paths_are_not_personal_paths(self):
         self.ws.candidates(exe=exe_bytes(extra=b'/home/web_user/ /home/moonlight/.emscripten_ports/ssl/openssl-1.1.1d'));self.run_finish()
     def test_openssl_label_constants_are_not_mistaken_for_a_key(self):
