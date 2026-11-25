@@ -26,6 +26,18 @@ uses native WebRTC; a small WASM helper is kept only for Wake-on-LAN.
 - The package has its own identity (`VibeLightR.WebRTC`) so it installs beside the WASM app without touching its pairing,
   preferences or signing material.
 
+## Security
+
+Use it only on a network you trust.
+
+- The TV and the gateway negotiate over plain `ws://`. Signaling is not encrypted, so another device on the same network
+  could read or alter it. The gateway accepts only local-network addresses and each TV must be approved once on the PC, but
+  the identity fingerprint sent over `ws://` is not TLS and does not protect against an attacker already on that network.
+- The signaling server does not check the WebSocket `Origin` header.
+- The gateway reaches VibeShine over HTTPS pinned to the host certificate.
+- The widget and the gateway EXE are unsigned.
+- Do not forward the gateway port to the internet.
+
 ## Build
 
 See [docs/BUILD.md](docs/BUILD.md). Sign the WGT with your own Tizen profile; the gateway EXE is a standalone executable,
