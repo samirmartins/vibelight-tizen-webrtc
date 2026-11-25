@@ -34,10 +34,10 @@ import {NativeWebSocketNetwork} from '../src/native-websocket.mjs';
 import {NativeGatewayDiscovery} from '../src/lan-discovery.mjs';
 import {tvNetworkInfo} from '../src/tv-platform.mjs';
 import {MappingMenu} from './controller-mapping-menu.mjs';
-import {QuickHelp,labelsForFamily} from './quick-help.mjs';
+import {QuickHelp} from './quick-help.mjs';
+import {createControllerIdentity} from '../src/controller-identity.mjs';
 import {MenuGamepad} from './menu-gamepad.mjs';
 import {dispatchMenuKey,dialogKey,focusIsEditable} from './menu-keys.mjs';
-import {controllerFamily} from '../src/controller-mapping.mjs';
 import {ReleaseUpdate} from '../src/release-update.mjs';
 import {ReleaseNotice} from './release-notice.mjs';
 
@@ -72,7 +72,9 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const sounds=new InterfaceSounds({document,scope,storage}).mount();
   scope.addEventListener?.('vibelight-game-state',event=>{if(event?.detail?.inGame)sounds.stop();else sounds.start();});
   const appActions=new AppActions({document,scope}).mount();
-  const guide=new GuideHelp({document,scope}).mount();
+  // The menu-side controller identity of WASM 4.0.7; the canonical menu modules also look for it as a global.
+  const identity=createControllerIdentity({document,scope});scope.ControllerIdentity=identity;identity.start();
+  const guide=new GuideHelp({document,scope,identity}).mount();
   const wakeStore=new WakeStore(storage);
   const wake=new WakeDialog({document,store:wakeStore,
     transport:typeof scope.vibelightWake==='function'?{wake:scope.vibelightWake}:null,
@@ -131,7 +133,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   });
   document.getElementById('libraryPCsBtn')?.addEventListener('click',()=>{library.back();syncHeader();});
   const quickHelp=new QuickHelp({document,scope,i18n:scope.MenuI18n,
-    labels:index=>labelsForFamily(controllerFamily(scope.navigator?.getGamepads?.()[index])??'xbox'),
+    labels:index=>identity.labels(typeof index==='number'?identity.familyAt(index):identity.primaryFamily()),
     libraryVisible:()=>library.isOpen()});
   let headerFocus=null;
   const modalOpen=()=>!!document.querySelector('dialog[open]')||scope.isDialogOpen||game.startup.activeState;
@@ -140,7 +142,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     context:()=>quickHelp.isOpen()?'quick-help':game.startup.activeState?'startup':document.querySelector('dialog[open]')?.id??
       (nav.navigation.isRunning()?nav.navigation.current():headerFocus?'header':library.isOpen()?'library:'+library.zone:hosts.menu()?.id??'hosts'),
     onStart:index=>{if(quickHelp.isOpen())quickHelp.close();else if(!modalOpen())quickHelp.open(index);},
-    onGuide:()=>{if(!modalOpen()&&!quickHelp.isOpen())guide.openGuide();},
+    onGuide:index=>{if(!modalOpen()&&!quickHelp.isOpen())guide.openNavigation(index);},
     onInput:detail=>scope.dispatchEvent?.(new CustomEvent('gamepadinputchanged',{detail})),
     onBack:()=>dispatchMenuKey(document,scope,'back'),onAccept:()=>dispatchMenuKey(document,scope,'accept'),
     onDirection:(direction,index,repeat)=>dispatchMenuKey(document,scope,direction,repeat),
@@ -230,7 +232,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   syncHeader();
   scope.addEventListener?.('vibelight-game-state',event=>{
     if(event?.detail?.inGame){updates.cancel();quickHelp.close();menuGamepad.stop();scope.MenuI18n?.pause?.();}
-    else if(!document.hidden){scope.MenuI18n?.start?.();menuGamepad.start();}
+    else{identity.refreshPlayers();if(!document.hidden){scope.MenuI18n?.start?.();menuGamepad.start();}}
   });
   scope.addEventListener?.('vibelight-recovery-state',event=>{
     if(event?.detail?.active&&!document.hidden)menuGamepad.start();

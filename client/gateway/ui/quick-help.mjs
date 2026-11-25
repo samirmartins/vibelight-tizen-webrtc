@@ -1,15 +1,8 @@
 // Compact controller-aware control reference, ported from the canonical
 // quick-help.js. Built lazily, no timers, no network, no extra CSS.
-const FAMILY_LABELS={
-  xbox:{accept:'A',back:'B',face2:'X',face3:'Y',lb:'LB',rb:'RB',lt:'LT',rt:'RT',start:'Start',guide:'Guide'},
-  playstation:{accept:'Cross',back:'Circle',face2:'Square',face3:'Triangle',lb:'L1',rb:'R1',lt:'L2',rt:'R2',start:'Options',guide:'PS'},
-  nintendo:{accept:'A',back:'B',face2:'X',face3:'Y',lb:'L',rb:'R',lt:'ZL',rt:'ZR',start:'+',guide:'Home'}
-};
-export function labelsForFamily(family){
-  return FAMILY_LABELS[family]??FAMILY_LABELS.xbox;
-}
+import {labels as familyLabels} from '../src/controller-identity.mjs';
 export class QuickHelp {
-  constructor({document=globalThis.document,scope=globalThis,i18n=null,labels=()=>labelsForFamily('xbox'),
+  constructor({document=globalThis.document,scope=globalThis,i18n=null,labels=()=>familyLabels('xbox'),
     libraryVisible=()=>false}={}){
     Object.assign(this,{document,scope,i18n,labels,libraryVisible});
     this.built=false;this.openState=false;this.previousFocus=null;
@@ -47,11 +40,11 @@ export class QuickHelp {
     row.append(actionNode,keyNode);this.list.appendChild(row);
   }
   populate(index){
-    const labels=this.labels(index)??labelsForFamily('xbox');
+    const labels=this.labels(index)??familyLabels('xbox');
     if(this.title)this.title.textContent=this.text('Quick help');
     if(this.closeButton)this.closeButton.textContent=this.text('Close');
     this.list.textContent='';
-    this.row('Navigate','D-pad / Left stick');
+    this.row('Navigate',this.text('D-pad / Left stick'));
     this.row('Accept',labels.accept);
     this.row('Back',labels.back);
     if(this.libraryVisible()){

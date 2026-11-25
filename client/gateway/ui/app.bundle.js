@@ -96,10 +96,10 @@
       const { NativeGatewayDiscovery } = __require2("client/gateway/src/lan-discovery.mjs");
       const { tvNetworkInfo } = __require2("client/gateway/src/tv-platform.mjs");
       const { MappingMenu } = __require2("client/gateway/ui/controller-mapping-menu.mjs");
-      const { QuickHelp, labelsForFamily } = __require2("client/gateway/ui/quick-help.mjs");
+      const { QuickHelp } = __require2("client/gateway/ui/quick-help.mjs");
+      const { createControllerIdentity } = __require2("client/gateway/src/controller-identity.mjs");
       const { MenuGamepad } = __require2("client/gateway/ui/menu-gamepad.mjs");
       const { dispatchMenuKey, dialogKey, focusIsEditable } = __require2("client/gateway/ui/menu-keys.mjs");
-      const { controllerFamily } = __require2("client/gateway/src/controller-mapping.mjs");
       const { ReleaseUpdate } = __require2("client/gateway/src/release-update.mjs");
       const { ReleaseNotice } = __require2("client/gateway/ui/release-notice.mjs");
       const keys = {
@@ -150,7 +150,10 @@
           else sounds.start();
         });
         const appActions = new AppActions({ document: document2, scope }).mount();
-        const guide = new GuideHelp({ document: document2, scope }).mount();
+        const identity = createControllerIdentity({ document: document2, scope });
+        scope.ControllerIdentity = identity;
+        identity.start();
+        const guide = new GuideHelp({ document: document2, scope, identity }).mount();
         const wakeStore = new WakeStore(storage);
         const wake = new WakeDialog({
           document: document2,
@@ -309,10 +312,7 @@
           document: document2,
           scope,
           i18n: scope.MenuI18n,
-          labels: (index) => {
-            var _a2, _b2, _c2;
-            return labelsForFamily((_c2 = controllerFamily((_b2 = (_a2 = scope.navigator) == null ? void 0 : _a2.getGamepads) == null ? void 0 : _b2.call(_a2)[index])) != null ? _c2 : "xbox");
-          },
+          labels: (index) => identity.labels(typeof index === "number" ? identity.familyAt(index) : identity.primaryFamily()),
           libraryVisible: () => library.isOpen()
         });
         let headerFocus = null;
@@ -332,8 +332,8 @@
             if (quickHelp.isOpen()) quickHelp.close();
             else if (!modalOpen()) quickHelp.open(index);
           },
-          onGuide: () => {
-            if (!modalOpen() && !quickHelp.isOpen()) guide.openGuide();
+          onGuide: (index) => {
+            if (!modalOpen() && !quickHelp.isOpen()) guide.openNavigation(index);
           },
           onInput: (detail) => {
             var _a2;
@@ -533,9 +533,12 @@
             quickHelp.close();
             menuGamepad.stop();
             (_c2 = (_b2 = scope.MenuI18n) == null ? void 0 : _b2.pause) == null ? void 0 : _c2.call(_b2);
-          } else if (!document2.hidden) {
-            (_e2 = (_d2 = scope.MenuI18n) == null ? void 0 : _d2.start) == null ? void 0 : _e2.call(_d2);
-            menuGamepad.start();
+          } else {
+            identity.refreshPlayers();
+            if (!document2.hidden) {
+              (_e2 = (_d2 = scope.MenuI18n) == null ? void 0 : _d2.start) == null ? void 0 : _e2.call(_d2);
+              menuGamepad.start();
+            }
           }
         });
         (_i = scope.addEventListener) == null ? void 0 : _i.call(scope, "vibelight-recovery-state", (event) => {
@@ -2619,8 +2622,8 @@
     __defs.set("client/gateway/ui/guide-help.mjs", function(__exports, __require2) {
       class GuideHelp {
         constructor({ document: document2 = globalThis.document, scope = globalThis, onClose = () => {
-        } } = {}) {
-          Object.assign(this, { document: document2, scope, onClose });
+        }, identity = null } = {}) {
+          Object.assign(this, { document: document2, scope, onClose, identity });
           this.listeners = [];
           this.active = null;
           this.focus = 0;
@@ -2666,12 +2669,29 @@
           return true;
         }
         openControls() {
+          var _a;
           if (this.active !== "guide") return false;
           this.el("guideHelpDialog").close();
           this.el("guideHelpDialogOverlay").style.display = "none";
           this.active = "controls";
           this.el("navGuideDialogOverlay").style.display = "flex";
           this.el("navGuideDialog").showModal();
+          (_a = this.identity) == null ? void 0 : _a.localizeGuide();
+          this.el("closeNavGuide").focus();
+          return true;
+        }
+        // The controller's Guide button opens the controls list directly, for that controller (WASM 4.0.7 showGuide).
+        openNavigation(index) {
+          var _a, _b;
+          if (this.active || this.scope.isInGame || this.scope.isDialogOpen || this.document.hidden) return false;
+          this.previousFocus = this.document.activeElement;
+          this.active = "controls";
+          this.focus = 0;
+          (_a = this.identity) == null ? void 0 : _a.setGuideIndex(index);
+          this.el("navGuideDialogOverlay").style.display = "flex";
+          this.el("navGuideDialog").showModal();
+          this.scope.isDialogOpen = true;
+          (_b = this.identity) == null ? void 0 : _b.localizeGuide();
           this.el("closeNavGuide").focus();
           return true;
         }
@@ -11874,21 +11894,13 @@ Fingerprint: ${entry.fingerprint}`;
       __exports.MappingTestSession = MappingTestSession;
     });
     __defs.set("client/gateway/ui/quick-help.mjs", function(__exports, __require2) {
-      const FAMILY_LABELS = {
-        xbox: { accept: "A", back: "B", face2: "X", face3: "Y", lb: "LB", rb: "RB", lt: "LT", rt: "RT", start: "Start", guide: "Guide" },
-        playstation: { accept: "Cross", back: "Circle", face2: "Square", face3: "Triangle", lb: "L1", rb: "R1", lt: "L2", rt: "R2", start: "Options", guide: "PS" },
-        nintendo: { accept: "A", back: "B", face2: "X", face3: "Y", lb: "L", rb: "R", lt: "ZL", rt: "ZR", start: "+", guide: "Home" }
-      };
-      function labelsForFamily(family) {
-        var _a;
-        return (_a = FAMILY_LABELS[family]) != null ? _a : FAMILY_LABELS.xbox;
-      }
+      const { labels: familyLabels } = __require2("client/gateway/src/controller-identity.mjs");
       class QuickHelp {
         constructor({
           document: document2 = globalThis.document,
           scope = globalThis,
           i18n = null,
-          labels = () => labelsForFamily("xbox"),
+          labels = () => familyLabels("xbox"),
           libraryVisible = () => false
         } = {}) {
           Object.assign(this, { document: document2, scope, i18n, labels, libraryVisible });
@@ -11938,11 +11950,11 @@ Fingerprint: ${entry.fingerprint}`;
         }
         populate(index) {
           var _a;
-          const labels = (_a = this.labels(index)) != null ? _a : labelsForFamily("xbox");
+          const labels = (_a = this.labels(index)) != null ? _a : familyLabels("xbox");
           if (this.title) this.title.textContent = this.text("Quick help");
           if (this.closeButton) this.closeButton.textContent = this.text("Close");
           this.list.textContent = "";
-          this.row("Navigate", "D-pad / Left stick");
+          this.row("Navigate", this.text("D-pad / Left stick"));
           this.row("Accept", labels.accept);
           this.row("Back", labels.back);
           if (this.libraryVisible()) {
@@ -12011,8 +12023,178 @@ Fingerprint: ${entry.fingerprint}`;
           this.built = false;
         }
       }
-      __exports.labelsForFamily = labelsForFamily;
       __exports.QuickHelp = QuickHelp;
+    });
+    __defs.set("client/gateway/src/controller-identity.mjs", function(__exports, __require2) {
+      const FAMILIES = ["xbox", "playstation", "nintendo"];
+      function detect(value) {
+        const id = String(value || "").toLowerCase();
+        const vendor = id.match(/\bvendor\s*:\s*(?:0x)?([0-9a-f]{4})\b/) || id.match(/^([0-9a-f]{4})[-:]([0-9a-f]{4})(?:[-:\s]|$)/) || id.match(/\bvid_([0-9a-f]{4})(?:&|\b)/);
+        if (vendor) {
+          if (vendor[1] === "054c") return "playstation";
+          if (vendor[1] === "045e") return "xbox";
+          if (vendor[1] === "057e") return "nintendo";
+        }
+        if (/playstation|dualsense|dualshock|sony/.test(id)) return "playstation";
+        if (/xbox|xinput|x-box|microsoft|360/.test(id)) return "xbox";
+        if (/nintendo|switch|joy-con|pro controller/.test(id)) return "nintendo";
+        return "unknown";
+      }
+      function labels(family) {
+        family = FAMILIES.indexOf(family) !== -1 ? family : "xbox";
+        if (family === "playstation") {
+          return { accept: "✕", back: "○", face2: "□", face3: "△", lb: "L1", rb: "R1", lt: "L2", rt: "R2", select: "Create", start: "Options", guide: "PS" };
+        }
+        if (family === "nintendo") {
+          return { accept: "A", back: "B", face2: "X", face3: "Y", lb: "L", rb: "R", lt: "ZL", rt: "ZR", select: "-", start: "+", guide: "HOME" };
+        }
+        return { accept: "A", back: "B", face2: "X", face3: "Y", lb: "LB", rb: "RB", lt: "LT", rt: "RT", select: "View", start: "Menu", guide: "Guide" };
+      }
+      function createControllerIdentity({ document: document2 = globalThis.document, scope = globalThis } = {}) {
+        const cache = /* @__PURE__ */ Object.create(null);
+        let guideIndex = null;
+        function familyOf(gamepad) {
+          if (!gamepad) return "unknown";
+          const id = String(gamepad.id || "");
+          if (cache[id] === void 0) cache[id] = detect(id);
+          return cache[id];
+        }
+        function padsNow() {
+          var _a;
+          try {
+            return ((_a = scope.navigator) == null ? void 0 : _a.getGamepads) ? scope.navigator.getGamepads() : [];
+          } catch (e) {
+            return [];
+          }
+        }
+        function familyAt(index) {
+          const pads = padsNow();
+          for (let i = 0; i < pads.length; i++) {
+            if (pads[i] && pads[i].connected && pads[i].index === index) return familyOf(pads[i]);
+          }
+          return "unknown";
+        }
+        function players() {
+          const pads = padsNow(), list = [];
+          for (let i = 0; i < pads.length; i++) {
+            if (pads[i] && pads[i].connected) list.push({ index: pads[i].index, family: familyOf(pads[i]) });
+          }
+          list.sort((a, b) => a.index - b.index);
+          return list.slice(0, 4).map((pad, position) => ({ player: position + 1, index: pad.index, family: pad.family }));
+        }
+        function primaryFamily() {
+          const list = players();
+          return list.length ? list[0].family : "unknown";
+        }
+        function translate(value) {
+          return scope.MenuI18n && typeof scope.MenuI18n.text === "function" ? scope.MenuI18n.text(value) : value;
+        }
+        function familyName(family) {
+          if (family === "xbox") return "Xbox";
+          if (family === "playstation") return "PlayStation";
+          if (family === "nintendo") return "Switch";
+          return translate("Gamepad");
+        }
+        function acceptButton() {
+          return 0;
+        }
+        function backButton() {
+          return 1;
+        }
+        function refreshPlayers() {
+          const node = document2.getElementById("controllerPlayers");
+          if (!node) return;
+          const list = players();
+          if (!list.length || scope.isInGame === true || document2.hidden) {
+            node.hidden = true;
+            node.textContent = "";
+            return;
+          }
+          const text = list.map((pad) => translate("Controller " + pad.player) + " · " + familyName(pad.family)).join(" | ");
+          if (node.textContent !== text) node.textContent = text;
+          node.hidden = false;
+        }
+        function setGuideIndex(index) {
+          guideIndex = typeof index === "number" ? index : null;
+        }
+        function localizeGuide(index) {
+          if (typeof document2.querySelectorAll !== "function") return;
+          const selectedIndex = typeof index === "number" ? index : guideIndex;
+          const family = typeof selectedIndex === "number" ? familyAt(selectedIndex) : primaryFamily(), set = labels(family);
+          guideIndex = null;
+          const nodes = document2.querySelectorAll("#navGuideDialogText [data-gamepad]");
+          for (let i = 0; i < nodes.length; i++) {
+            const key = nodes[i].getAttribute("data-gamepad");
+            if (set[key] !== void 0) nodes[i].textContent = set[key];
+          }
+          const familyNode = document2.getElementById("navGuideFamily");
+          if (familyNode) familyNode.textContent = family === "unknown" ? "" : "(" + familyName(family) + ")";
+          if (typeof document2.getElementById === "function" && typeof document2.createElement === "function") {
+            const list = document2.getElementById("navGuideDialogText");
+            let hint = document2.getElementById("navGuideInGameHint");
+            if (list && !hint) {
+              hint = document2.createElement("li");
+              hint.id = "navGuideInGameHint";
+              hint.className = "navGuideDialogControls";
+              const key = document2.createElement("span");
+              key.id = "navGuideInGameKey";
+              key.className = "navGuideGamepadText";
+              key.setAttribute("data-gamepad", "guide");
+              const text = document2.createElement("span");
+              text.id = "navGuideInGameText";
+              hint.appendChild(key);
+              hint.appendChild(text);
+              list.appendChild(hint);
+            }
+            if (hint) {
+              const hintKey = document2.getElementById("navGuideInGameKey");
+              const hintText = document2.getElementById("navGuideInGameText");
+              if (hintKey) hintKey.textContent = set.guide;
+              if (hintText) hintText.textContent = " " + translate("— In a game, open the stream menu.");
+            }
+          }
+        }
+        const onVisible = () => {
+          if (!document2.hidden) refreshPlayers();
+        };
+        let started = false;
+        function start() {
+          var _a, _b;
+          if (started) return;
+          started = true;
+          (_a = scope.addEventListener) == null ? void 0 : _a.call(scope, "gamepadconnected", refreshPlayers);
+          (_b = scope.addEventListener) == null ? void 0 : _b.call(scope, "gamepaddisconnected", refreshPlayers);
+          document2.addEventListener("visibilitychange", onVisible);
+          refreshPlayers();
+        }
+        function stop() {
+          var _a, _b;
+          if (!started) return;
+          started = false;
+          (_a = scope.removeEventListener) == null ? void 0 : _a.call(scope, "gamepadconnected", refreshPlayers);
+          (_b = scope.removeEventListener) == null ? void 0 : _b.call(scope, "gamepaddisconnected", refreshPlayers);
+          document2.removeEventListener("visibilitychange", onVisible);
+        }
+        return {
+          detect,
+          familyOf,
+          familyAt,
+          players,
+          primaryFamily,
+          familyName,
+          labels,
+          acceptButton,
+          backButton,
+          refreshPlayers,
+          localizeGuide,
+          setGuideIndex,
+          start,
+          stop
+        };
+      }
+      __exports.detect = detect;
+      __exports.labels = labels;
+      __exports.createControllerIdentity = createControllerIdentity;
     });
     __defs.set("client/gateway/ui/menu-gamepad.mjs", function(__exports, __require2) {
       const NOOP = () => {

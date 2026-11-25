@@ -122,6 +122,13 @@
       "source_sha256": "199f9d60eb5fbfe3465bc1847580f47ade9cb5c1d254684a27fc5777fa2792d5",
       "destination": "client/gateway/ui/settings-menus.mjs",
       "adaptation": "registerMenu ported to an ES module: pane handlers keep saving the choice, so the item click is not intercepted and Material's delayed hide is ignored instead; dataset.value replaces jQuery data; registration waits for the deferred Material script"
+    },
+    {
+      "item": "controllers.identity",
+      "source": "wasm/platform/controller-identity.js",
+      "source_sha256": "d0a374edc66a31ec5368a9a9f7abf44586114011c6f8433665fcc83dec066bfb",
+      "destination": "client/gateway/src/controller-identity.mjs",
+      "adaptation": "IIFE converted to an ES module factory over an injected document and scope; the native publisher's type function is replaced by the same vendor/name rules (detect); labels, player line and guide localization unchanged, checked against the release by client/gateway/tests/controller-identity.test.mjs"
     }
   ]
 }

@@ -11,6 +11,7 @@ function assert(ok,message){if(!ok)throw Error(message);}
   const shell=w.__vibelightShell;assert(shell,'actual product bundle did not boot');
   const errors=[];w.addEventListener('error',event=>{if(event.message)errors.push(event.message);});
   const pad={index:0,id:'Fixture Xbox',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  w.navigator.getGamepads=()=>[pad];
   let time=0,poll=null;
   shell.menuGamepad.stop();shell.menuGamepad.pads=()=>[pad];shell.menuGamepad.now=()=>time;
   shell.menuGamepad.clock={setInterval(fn){poll=fn;return 1;},clearInterval(){poll=null;}};shell.menuGamepad.start();
@@ -98,15 +99,27 @@ function assert(ok,message){if(!ok)throw Error(message);}
   await press(0);await press(14);await press(0);assert(launches===before+1&&launchOptions?.switching===true,'confirmed switch reaches the shared launch path');
   checks.push('Play/Resume switch confirmation preserved');
 
-  await press(16);assert(d.getElementById('guideHelpDialog').open,'Guide opens navigation help');
-  await press(1);assert(!d.getElementById('guideHelpDialog').open,'Back closes Guide');
+  // The pad's Guide button opens the controls list directly, written for the controller that pressed it (WASM 4.0.7).
+  const guideText=()=>[...d.querySelectorAll('#navGuideDialogText [data-gamepad]')].map(node=>node.textContent);
+  await press(16);assert(d.getElementById('navGuideDialog').open&&!d.getElementById('guideHelpDialog').open,'Guide opens the navigation guide');
+  assert(d.getElementById('navGuideFamily').textContent==='(Xbox)'&&guideText().includes('A')&&guideText().includes('Guide'),'Xbox labels for an Xbox pad');
+  await press(1);assert(!d.getElementById('navGuideDialog').open,'Back closes the guide');
+  pad.id='Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
+  const players=d.getElementById('controllerPlayers');w.dispatchEvent(new w.Event('gamepadconnected'));
+  assert(!players.hidden&&players.textContent.includes('Controller 1')&&players.textContent.includes('PlayStation'),'the header names the connected controller: '+players.textContent);
+  await press(16);assert(d.getElementById('navGuideFamily').textContent==='(PlayStation)','a PS5 pad is announced as PlayStation');
+  assert(guideText().includes('✕')&&guideText().includes('PS')&&!guideText().includes('Guide'),'PlayStation labels for a PS5 pad');
+  assert(d.getElementById('navGuideInGameText').textContent.includes('stream menu'),'the in-game hint is present');
+  await press(1);assert(!d.getElementById('navGuideDialog').open,'Back closes the guide again');
+  await press(9);assert(d.querySelector('#quickHelpRows').textContent.includes('Options'),'quick help is written for the PS5 pad');await press(1);
+  pad.id='Fixture Xbox';
   await press(9);assert(shell.quickHelp.isOpen(),'Start opens quick help');await press(9);assert(!shell.quickHelp.isOpen(),'Start closes quick help');
   await press(9);assert(shell.quickHelp.isOpen(),'Start reopens quick help after release');await press(1);assert(!shell.quickHelp.isOpen(),'Back closes quick help');
   shell.mappingMenu.open();shell.mappingMenu.navigator={getGamepads:()=>[pad]};await wait(30);
   const chosen=shell.mappingMenu.selected;await press(15);assert(shell.mappingMenu.selected!==chosen,'mapping dialog receives D-pad');
   shell.mappingMenu.startTest();await press(1);assert(shell.mappingMenu.testing,'physical B does not exit Guide-only test');
   pad.buttons[16].pressed=true;tick();await wait(3200);tick();
-  assert(!shell.mappingMenu.testing&&!d.getElementById('guideHelpDialog').open,'Guide hold exits test without opening global Guide');
+  assert(!shell.mappingMenu.testing&&!d.getElementById('navGuideDialog').open&&!d.getElementById('guideHelpDialog').open,'Guide hold exits test without opening global Guide');
   pad.buttons[16].pressed=false;tick(80);shell.mappingMenu.close(false);
   checks.push('Guide, quick help, mapping and Guide-only test');
 

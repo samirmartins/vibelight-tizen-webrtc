@@ -1895,7 +1895,7 @@
     },
     {
       "destination": "client/gateway/ui/quick-help.mjs",
-      "sha256": "e479efc4c0d2d66e133a1540424107daa0cb3f37c53b7be208b0814d917a9c8d",
+      "sha256": "2db859c73a4140519578072db51152c1bf8e69312fb74d766b4ecc084c53d9cc",
       "note": "Canonical quick-help overlay: lazily built controller-aware rows, localized labels, focus and close; no timers or network.",
       "reference_source": "wasm/platform/quick-help.js"
     },
@@ -2069,7 +2069,7 @@
     },
     {
       "destination": "test/menu-gamepad.fixture.html",
-      "sha256": "aedfa8959e91151f30d9096760f424884ae54e73fc7333fe0489c2616351617b",
+      "sha256": "a0a3e815c4d8d6db166b8883f27a09e7281d32b3bf3b05ac543388eddf7b205f",
       "note": "Physical menu input fixture with protocol-shaped catalog envelope; existing focus, paging and mapping scenarios retained."
     },
     {
@@ -2097,7 +2097,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "be84df8b8257c7c2fdddc799de91cfafd9175e4a481003d5d4a9766208c1b79a"
+      "sha256": "5f663ff557785d0486e526822fd48cafac7ddee38ce67c8beeeadeb1f4a4ff79"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",

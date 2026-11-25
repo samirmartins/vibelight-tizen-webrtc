@@ -1,8 +1,8 @@
 // Static guide/help dialogs: QR, online guide address and the controls list.
 // No network request is made by opening them; the QR is a packaged asset.
 export class GuideHelp {
-  constructor({document=globalThis.document,scope=globalThis,onClose=()=>{}}={}){
-    Object.assign(this,{document,scope,onClose});this.listeners=[];this.active=null;this.focus=0;
+  constructor({document=globalThis.document,scope=globalThis,onClose=()=>{},identity=null}={}){
+    Object.assign(this,{document,scope,onClose,identity});this.listeners=[];this.active=null;this.focus=0;
   }
   el(id){return this.document.getElementById(id);}
   bind(target,type,handler){
@@ -39,6 +39,19 @@ export class GuideHelp {
     this.active='controls';
     this.el('navGuideDialogOverlay').style.display='flex';
     this.el('navGuideDialog').showModal();
+    this.identity?.localizeGuide();
+    this.el('closeNavGuide').focus();
+    return true;
+  }
+  // The controller's Guide button opens the controls list directly, for that controller (WASM 4.0.7 showGuide).
+  openNavigation(index){
+    if(this.active||this.scope.isInGame||this.scope.isDialogOpen||this.document.hidden)return false;
+    this.previousFocus=this.document.activeElement;this.active='controls';this.focus=0;
+    this.identity?.setGuideIndex(index);
+    this.el('navGuideDialogOverlay').style.display='flex';
+    this.el('navGuideDialog').showModal();
+    this.scope.isDialogOpen=true;
+    this.identity?.localizeGuide();
     this.el('closeNavGuide').focus();
     return true;
   }
