@@ -18,7 +18,11 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     const w = frame.contentWindow, d = frame.contentDocument;
     if (!w || !d) throw new Error('iframe document unavailable');
     const ids = await (await fetch('/inventario.json')).json();
-    const missing = ids.filter(id => !d.getElementById(id));
+    // The four playback controls without a WebRTC equivalent were waived by the user (pact D1): they must stay absent.
+    const waived = ['framePacingSwitch','gameModeSwitch','selectAudioJitter','jitterSlider'];
+    const returned = waived.filter(id => d.getElementById(id));
+    if (returned.length) throw new Error('waived controls came back: ' + returned.join(','));
+    const missing = ids.filter(id => !waived.includes(id) && !d.getElementById(id));
     if (missing.length) throw new Error('missing controls: ' + missing.slice(0,8).join(','));
     result.checks.push({controls:ids.length});
     const order = Array.from(d.querySelectorAll('#language-en,#language-pt-BR,#language-es')).map(node => node.id);
