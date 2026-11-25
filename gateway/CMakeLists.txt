@@ -106,7 +106,7 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
         src/moonlight/control/MoonlightIdentity.cpp src/moonlight/control/MoonlightPairing.cpp
         src/moonlight/control/MoonlightSession.cpp src/moonlight/control/SunshineHttpClient.cpp
         src/platform/WindowsDisplayState.cpp src/platform/WindowsProcessPolicy.cpp
-        src/platform/WindowsNetworkPriority.cpp src/platform/WindowsUdpSendHook.cpp)
+        src/platform/WindowsNetworkPriority.cpp)
     target_link_libraries(vg_host_control PUBLIC vg_media vg_input CURL::libcurl
         pugixml::pugixml OpenSSL::SSL advapi32 shell32 ole32 user32 ws2_32 winmm)
     add_library(vg_windows_startup src/gateway/WindowsStartupSettings.cpp)
@@ -119,7 +119,10 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
         src/gateway/WindowsUiStyle.cpp
         src/gateway/WindowsTvApproval.cpp
         src/gateway/WindowsGatewayUi.cpp
-        src/gateway/WindowsServiceHost.cpp src/gateway/ServiceIpcServer.cpp src/gateway/ManagementIpcClient.cpp)
+        src/gateway/WindowsServiceHost.cpp src/gateway/ServiceIpcServer.cpp src/gateway/ManagementIpcClient.cpp
+        # Compiled into the executable itself: nothing references it directly (the linker's --wrap does), so it
+        # would never be pulled out of a static library.
+        src/platform/WindowsUdpSendHook.cpp)
     target_include_directories(vibelight_gateway PRIVATE resources)
     target_link_libraries(vibelight_gateway PRIVATE vg_host_control vg_webrtc vg_windows_startup vg_windows_discovery wtsapi32 gdi32 iphlpapi)
     if(MINGW)

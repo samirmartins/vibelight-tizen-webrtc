@@ -2265,7 +2265,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "3c1376b1eeb94b0516d0648a70a94f25235c46f9b8e08660bd1877789c341fe4",
+      "sha256": "908cea05b2f05efa3fee957bc6309bad189ee8d168f981820281ba324b320950",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references Register opt-in native tests using the actual pinned RTC transports."
     },
     {

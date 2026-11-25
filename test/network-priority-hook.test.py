@@ -33,7 +33,8 @@ class SendHook(unittest.TestCase):
     def test_the_gateway_links_with_the_wrap_and_builds_the_hook(self):
         cmake=(ROOT/'gateway/CMakeLists.txt').read_text()
         self.assertIn('-Wl,--wrap=udp_sendto',cmake)
-        self.assertIn('src/platform/WindowsUdpSendHook.cpp',cmake)
+        executable=cmake.split('add_executable(vibelight_gateway')[1].split('target_include_directories(vibelight_gateway')[0]
+        self.assertIn('src/platform/WindowsUdpSendHook.cpp',executable,'the hook must be part of the executable, not a static library')
         self.assertIn('src/platform/WindowsNetworkPriority.cpp',cmake)
         self.assertIn('NetworkPriority',cmake.split('foreach')[1] if 'foreach' in cmake else cmake)
 if __name__=='__main__':unittest.main()
