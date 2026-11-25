@@ -5,6 +5,7 @@ const root=path.resolve(__dirname,'..'),evidence=path.join(root,'../local-data/e
 const files={'/': ['test/media-native.fixture.html','text/html'],
   '/client/gateway/src/webrtc-media.mjs':['client/gateway/src/webrtc-media.mjs','text/javascript'],
   '/client/gateway/src/media-negotiation.mjs':['client/gateway/src/media-negotiation.mjs','text/javascript'],
+  '/client/gateway/src/media-facts.mjs':['client/gateway/src/media-facts.mjs','text/javascript'],
   '/client/gateway/src/preferences.mjs':['client/gateway/src/preferences.mjs','text/javascript']};
 (async()=>{
   fs.mkdirSync(evidence,{recursive:true});const profile=fs.mkdtempSync(path.join(evidence,'chromium-media-'));let child,timer,done;

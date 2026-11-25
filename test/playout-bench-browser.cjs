@@ -26,6 +26,7 @@ const config={
 const files={'/':['test/playout-bench.fixture.html','text/html'],
   '/client/gateway/src/webrtc-media.mjs':['client/gateway/src/webrtc-media.mjs','text/javascript'],
   '/client/gateway/src/media-negotiation.mjs':['client/gateway/src/media-negotiation.mjs','text/javascript'],
+  '/client/gateway/src/media-facts.mjs':['client/gateway/src/media-facts.mjs','text/javascript'],
   '/client/gateway/src/preferences.mjs':['client/gateway/src/preferences.mjs','text/javascript']};
 function fixtures(dir){
   const video=path.join(dir,'clip.h264'),audio=path.join(dir,'clip.opus');

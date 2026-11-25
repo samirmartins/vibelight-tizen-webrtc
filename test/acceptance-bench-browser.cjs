@@ -6,6 +6,9 @@ const root=path.resolve(__dirname,'..'),evidence=path.join(root,'../local-data/e
 const files={'/': ['test/acceptance-bench.fixture.html','text/html'],
   '/client/gateway/src/webrtc-media.mjs':['client/gateway/src/webrtc-media.mjs','text/javascript'],
   '/client/gateway/src/media-negotiation.mjs':['client/gateway/src/media-negotiation.mjs','text/javascript'],
+  '/client/gateway/src/media-facts.mjs':['client/gateway/src/media-facts.mjs','text/javascript'],
+  '/client/gateway/src/diagnostic-frames.mjs':['client/gateway/src/diagnostic-frames.mjs','text/javascript'],
+  '/client/gateway/src/diagnostic-trend.mjs':['client/gateway/src/diagnostic-trend.mjs','text/javascript'],
   '/client/gateway/src/preferences.mjs':['client/gateway/src/preferences.mjs','text/javascript'],
   '/client/gateway/src/diagnostics-sampler.mjs':['client/gateway/src/diagnostics-sampler.mjs','text/javascript'],
   '/client/gateway/src/diagnostics-store.mjs':['client/gateway/src/diagnostics-store.mjs','text/javascript']};
