@@ -17,8 +17,8 @@ import {globalValues,applyProfile,profileSuffix} from '../src/stream-profile-set
 
 export class GameScreen {
   constructor({document=globalThis.document,storage=globalThis.localStorage,preferences,gateway,scope=globalThis,
-    onExit=()=>{},onStart=()=>{},onPlayed=()=>{},factories={},warnings=null,reconnect=null,profiles=null,hostUid=()=>null,limits={}}={}){
-    Object.assign(this,{document,storage,preferences,gateway,scope,onExit,onStart,onPlayed,factories,warnings,reconnect,profiles,hostUid,limits});
+    onExit=()=>{},onStart=()=>{},onPlayed=()=>{},factories={},warnings=null,reconnect=null,profiles=null,hostUid=()=>null,limits={},toast=()=>{}}={}){
+    Object.assign(this,{document,storage,preferences,gateway,scope,onExit,onStart,onPlayed,factories,warnings,reconnect,profiles,hostUid,limits,toast});
     this.inGame=false;this.session=null;this.input=null;this.overlay=null;this.menu=null;
     this.startupFailed=false;
     this.recoveryUi=false;
@@ -56,6 +56,8 @@ export class GameScreen {
     this.menu.mount();
     this.input.attach(this.document,surface);
     this.input.onDisconnect=()=>this.overlay.disconnect();
+    // Controller mouse mode switching on or off is announced for 5 s, as in the release.
+    this.input.onStatus=text=>this.toast(text,5000);
     return true;
   }
   play(app,{switching=false}={}){

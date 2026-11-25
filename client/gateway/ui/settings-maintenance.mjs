@@ -77,7 +77,8 @@ export class MaintenanceSettings {
   restore(){
     if(this.active!=='restore')return false;
     try{this.preferences.save({...defaults});}catch(_){return false;}
-    this.close();this.onRestored(this.preferences.load());return true;
+    this.close();this.onRestored(this.preferences.load());
+    this.toast('Settings have been restored to their default values.',2500);return true;
   }
   openHostDelete(entry){
     if(!this.trust||this.active||!entry)return false;

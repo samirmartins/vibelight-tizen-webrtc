@@ -81,6 +81,16 @@ function check(name,value){checks.push({name,value});}
     assert(byId('quitAppDialog').open===false,'switch dialog closes on Yes');
     assert(ends===2,'switch confirmation does not send a separate stop request');
     check('switch','confirm without duplicate stop');
+    // Hiding the app dismisses an open confirmation without asking the PC to do anything (WASM 4.0.7 AppLifecycle).
+    byId('quitRunningAppBtn').click();await wait(20);
+    assert(byId('quitAppDialog').open===true,'the quit confirmation is open');
+    const before=ends;
+    Object.defineProperty(d,'hidden',{get:()=>true,configurable:true});
+    d.dispatchEvent(new w.Event('visibilitychange'));await wait(20);
+    assert(byId('quitAppDialog').open===false&&w.isDialogOpen!==true,'hiding dismisses the confirmation');
+    assert(ends===before,'and does not stop the game on the PC');
+    delete d.hidden;d.dispatchEvent(new w.Event('visibilitychange'));
+    check('hide','confirmation dismissed without a request');
     result.status='PASS';result.code='QUIT_RUNNING_APP_OK';
   }catch(error){
     result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);

@@ -116,7 +116,7 @@
       };
       const tvKeys = { 38: "up", 40: "down", 37: "left", 39: "right", 13: "accept", 32: "accept", 10009: "back" };
       function createShell({ document: document2 = globalThis.document, storage = globalThis.localStorage, scope = globalThis } = {}) {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
         let updates = null;
         const preferences = new Preferences(storage);
         const panel = panelLimits(scope), limits = panel.maxWidth === null ? {} : { maxWidth: panel.maxWidth };
@@ -136,7 +136,10 @@
         const trust = new TrustStore(storage);
         let maintenance = null;
         const reapplyAll = () => reapply();
-        const mappingMenu = new MappingMenu({ document: document2, storage, i18n: globalThis.MenuI18n, onClose: () => {
+        const identity = createControllerIdentity({ document: document2, scope });
+        scope.ControllerIdentity = identity;
+        identity.start();
+        const mappingMenu = new MappingMenu({ document: document2, storage, i18n: globalThis.MenuI18n, identity, toast: (message, timeout) => toast(message, timeout), onClose: () => {
           var _a2;
           return (_a2 = scope.dispatchEvent) == null ? void 0 : _a2.call(scope, new Event("vibelight-mapping-closed"));
         } });
@@ -155,9 +158,6 @@
           else sounds.start();
         });
         const appActions = new AppActions({ document: document2, scope }).mount();
-        const identity = createControllerIdentity({ document: document2, scope });
-        scope.ControllerIdentity = identity;
-        identity.start();
         const guide = new GuideHelp({ document: document2, scope, identity }).mount();
         const wakeStore = new WakeStore(storage);
         const wake = new WakeDialog({
@@ -179,6 +179,7 @@
           warnings,
           profiles: streamProfiles,
           limits,
+          toast: (message, timeout) => toast(message, timeout),
           hostUid: () => {
             var _a2, _b2;
             return (_b2 = (_a2 = library.entry) == null ? void 0 : _a2.fingerprint) != null ? _b2 : null;
@@ -527,6 +528,14 @@
           if (action === "back") appActions.open("exit");
         };
         document2.addEventListener("keydown", onKey);
+        (_g = scope.addEventListener) == null ? void 0 : _g.call(scope, "gamepadconnected", (event) => {
+          var _a2;
+          return toast("Gamepad " + ((_a2 = event.gamepad) == null ? void 0 : _a2.index) + " has been connected.", 2500);
+        });
+        (_h = scope.addEventListener) == null ? void 0 : _h.call(scope, "gamepaddisconnected", (event) => {
+          var _a2;
+          return toast("Gamepad " + ((_a2 = event.gamepad) == null ? void 0 : _a2.index) + " has been disconnected.", 2500);
+        });
         registerTvKeys(scope);
         const REMOTE_ONLY = [447, 448, 449, 427, 428, 403, 405];
         document2.addEventListener("keydown", (event) => {
@@ -557,12 +566,12 @@
           }
         });
         for (const id of ["language-en", "language-pt-BR", "language-es"])
-          (_g = document2.getElementById(id)) == null ? void 0 : _g.addEventListener("click", () => setTimeout(reapply, 0));
+          (_i = document2.getElementById(id)) == null ? void 0 : _i.addEventListener("click", () => setTimeout(reapply, 0));
         const preferred = preferredHost();
         if (preferred) library.open(preferred);
         else hosts.open();
         syncHeader();
-        (_h = scope.addEventListener) == null ? void 0 : _h.call(scope, "vibelight-game-state", (event) => {
+        (_j = scope.addEventListener) == null ? void 0 : _j.call(scope, "vibelight-game-state", (event) => {
           var _a2, _b2, _c2, _d2, _e2;
           if ((_a2 = event == null ? void 0 : event.detail) == null ? void 0 : _a2.inGame) {
             updates.cancel();
@@ -577,15 +586,16 @@
             }
           }
         });
-        (_i = scope.addEventListener) == null ? void 0 : _i.call(scope, "vibelight-recovery-state", (event) => {
+        (_k = scope.addEventListener) == null ? void 0 : _k.call(scope, "vibelight-recovery-state", (event) => {
           var _a2;
           if (((_a2 = event == null ? void 0 : event.detail) == null ? void 0 : _a2.active) && !document2.hidden) menuGamepad.start();
           else if (game.inGame) menuGamepad.stop();
         });
-        (_j = document2.addEventListener) == null ? void 0 : _j.call(document2, "visibilitychange", () => {
+        (_l = document2.addEventListener) == null ? void 0 : _l.call(document2, "visibilitychange", () => {
           var _a2, _b2, _c2, _d2;
           game.visibility(document2.hidden);
           if (document2.hidden) {
+            quit.close();
             hosts.cancelDiscovery();
             updates.cancel();
             quickHelp.close();
@@ -2528,6 +2538,7 @@
           }
           this.close();
           this.onRestored(this.preferences.load());
+          this.toast("Settings have been restored to their default values.", 2500);
           return true;
         }
         openHostDelete(entry) {
@@ -6419,10 +6430,12 @@ Fingerprint: ${entry.fingerprint}`;
           reconnect = null,
           profiles = null,
           hostUid = () => null,
-          limits = {}
+          limits = {},
+          toast = () => {
+          }
         } = {}) {
           var _a, _b;
-          Object.assign(this, { document: document2, storage, preferences, gateway, scope, onExit, onStart, onPlayed, factories, warnings, reconnect, profiles, hostUid, limits });
+          Object.assign(this, { document: document2, storage, preferences, gateway, scope, onExit, onStart, onPlayed, factories, warnings, reconnect, profiles, hostUid, limits, toast });
           this.inGame = false;
           this.session = null;
           this.input = null;
@@ -6498,6 +6511,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.menu.mount();
           this.input.attach(this.document, surface);
           this.input.onDisconnect = () => this.overlay.disconnect();
+          this.input.onStatus = (text2) => this.toast(text2, 5e3);
           return true;
         }
         play(app, { switching = false } = {}) {
@@ -7763,7 +7777,7 @@ Fingerprint: ${entry.fingerprint}`;
               this.onFailure(error.message);
             }
           } else if (message.type === "rumble") (_a = this.rumble) == null ? void 0 : _a.update(pad.id, message);
-          else if (message.type === "mouse-mode" && typeof message.active === "boolean") this.onStatus(message.active ? "Controller mouse ON" : "Controller mouse OFF");
+          else if (message.type === "mouse-mode" && typeof message.active === "boolean") this.onStatus(message.active ? "Mouse emulation is activated" : "Mouse emulation is deactivated");
         }
         add(pad, now) {
           var _a, _b, _c, _d, _e;
@@ -8404,9 +8418,17 @@ Fingerprint: ${entry.fingerprint}`;
             this.listeners.push(() => target.removeEventListener(type, fn, options));
           };
           const key = (event) => {
-            var _a;
-            if (!this.running || this.composing || event.isComposing || event.keyCode === 229 || isBackKey(event) && (event.key !== "Escape" || event.keyCode === 10009)) return;
-            const value = (_a = virtualKey(event.code)) != null ? _a : Number.isInteger(event.keyCode) && event.keyCode > 0 && event.keyCode <= 255 ? event.keyCode : null;
+            var _a, _b;
+            if (!this.running || this.composing || event.isComposing || event.keyCode === 229) return;
+            if (isBackKey(event) && (event.key !== "Escape" || event.keyCode === 10009)) {
+              if (event.type === "keydown" && !event.repeat) {
+                (_a = event.preventDefault) == null ? void 0 : _a.call(event);
+                this.transmit({ type: "keyboard", key: 27, pressed: true, modifiers: 0 });
+                this.transmit({ type: "keyboard", key: 27, pressed: false, modifiers: 0 });
+              }
+              return;
+            }
+            const value = (_b = virtualKey(event.code)) != null ? _b : Number.isInteger(event.keyCode) && event.keyCode > 0 && event.keyCode <= 255 ? event.keyCode : null;
             if (!value) return;
             event.preventDefault();
             const pressed = event.type === "keydown";
@@ -11602,12 +11624,34 @@ Fingerprint: ${entry.fingerprint}`;
       __exports.NativeGatewayDiscovery = NativeGatewayDiscovery;
     });
     __defs.set("client/gateway/ui/controller-mapping-menu.mjs", function(__exports, __require2) {
-      const { ControllerMapping, buttonNames, assignMapping } = __require2("client/gateway/src/controller-mapping.mjs");
+      const { ControllerMapping, assignMapping } = __require2("client/gateway/src/controller-mapping.mjs");
+      const { objectFromEntries } = __require2("client/gateway/src/compatibility.mjs");
+      const { labels: familyLabels } = __require2("client/gateway/src/controller-identity.mjs");
       const { ControllerTuning } = __require2("client/gateway/src/controller-tuning.mjs");
       const { MappingTestSession } = __require2("client/gateway/src/mapping-test-session.mjs");
       const families = ["xbox", "playstation", "nintendo"];
-      const familyNames = { xbox: "Xbox", playstation: "PlayStation", nintendo: "Switch" };
-      const art = { xbox: "static/res/controller-xbox.png", playstation: "static/res/controller-ps5.png", nintendo: "static/res/controller-switch.png" };
+      const PROFILES = {
+        xbox: {
+          name: "Xbox",
+          image: "static/res/controller-xbox.png",
+          source: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "LS", "RS", "↑", "↓", "←", "→", "Guide", "Share", "Mute"],
+          target: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "LS", "RS", "↑", "↓", "←", "→", "Guide"]
+        },
+        playstation: {
+          name: "PlayStation",
+          image: "static/res/controller-ps5.png",
+          source: ["Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "↑", "↓", "←", "→", "PS", "Touchpad", "Mute"],
+          target: ["Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "↑", "↓", "←", "→", "PS"]
+        },
+        nintendo: {
+          name: "Switch",
+          image: "static/res/controller-switch.png",
+          source: ["A", "B", "X", "Y", "L", "R", "ZL", "ZR", "-", "+", "L3", "R3", "↑", "↓", "←", "→", "Home", "Capture", "Mute"],
+          target: ["A", "B", "X", "Y", "L", "R", "ZL", "ZR", "-", "+", "L3", "R3", "↑", "↓", "←", "→", "Home"]
+        }
+      };
+      const familyNames = objectFromEntries(families.map((family) => [family, PROFILES[family].name]));
+      const art = objectFromEntries(families.map((family) => [family, PROFILES[family].image]));
       const DEADZONES = [0, 0.05, 0.1, 0.15, 0.2, 0.25], CURVES = [1, 0.75, 1.5, 2], THRESHOLDS = DEADZONES;
       const curveNames = { 1: "Linear", 0.75: "Soft", 1.5: "Precise", 2: "Strong" };
       const invertNames = ["OFF", "X", "Y", "X+Y"];
@@ -11619,9 +11663,15 @@ Fingerprint: ${entry.fingerprint}`;
           i18n = null,
           onClose = null,
           navigator = globalThis.navigator,
-          frame = globalThis
+          frame = globalThis,
+          identity = null,
+          toast = () => {
+          }
         } = {}) {
-          Object.assign(this, { document: document2, storage, i18n, onClose, navigator, frame });
+          Object.assign(this, { document: document2, storage, i18n, onClose, navigator, frame, identity, toast });
+          this.lastFamily = null;
+          this.lastSelected = null;
+          this.guideHoldStart = 0;
           this.mapping = new ControllerMapping(storage);
           this.tuning = new ControllerTuning(storage);
           this.family = "xbox";
@@ -11637,6 +11687,47 @@ Fingerprint: ${entry.fingerprint}`;
         text(value) {
           var _a;
           return ((_a = this.i18n) == null ? void 0 : _a.text) ? this.i18n.text(value) : value;
+        }
+        source(index) {
+          return PROFILES[this.family].source[index];
+        }
+        target(index) {
+          return PROFILES[this.family].target[index];
+        }
+        sourceText(index) {
+          return this.text(this.source(index));
+        }
+        targetText(index) {
+          return this.text(this.target(index));
+        }
+        // PlayStation face buttons show their symbols.
+        faceText(value) {
+          if (this.family === "playstation") {
+            if (value === "Cross") return "✕";
+            if (value === "Circle") return "○";
+            if (value === "Square") return "□";
+            if (value === "Triangle") return "△";
+          }
+          return value;
+        }
+        guideLabel() {
+          return familyLabels(this.family).guide;
+        }
+        formatGuide(source, count) {
+          let text = source.replace("{0}", this.guideLabel());
+          if (count !== void 0) text = text.replace("{1}", String(count));
+          return this.text(text);
+        }
+        setTestHint(text) {
+          const hint = this.el("cm-test-hint");
+          if (!hint) return;
+          hint.hidden = !this.testing;
+          if (text !== void 0 && this.el("cm-test-hint-text")) this.el("cm-test-hint-text").textContent = text;
+        }
+        pairText(index) {
+          const source = this.sourceText(index), target = this.targetText(this.profile().map[index]);
+          if (source === target) return "";
+          return this.profile().map[this.profile().map[index]] === index ? source + " ↔ " + target : source + " → " + target;
         }
         el(id) {
           return this.document.getElementById(id);
@@ -11678,7 +11769,7 @@ Fingerprint: ${entry.fingerprint}`;
           });
           for (const family of families) this.el("cm-family-" + family).addEventListener("click", () => this.selectFamily(family));
           this.el("cm-change").addEventListener("click", () => {
-            if (this.selected < 16 && !this.testing) {
+            if (!this.testing) {
               this.choosing = true;
               this.render();
               this.focus("cm-target-" + this.profile().map[this.selected]);
@@ -11740,14 +11831,18 @@ Fingerprint: ${entry.fingerprint}`;
           });
         }
         open() {
-          var _a;
+          var _a, _b, _c;
           if ((_a = this.dialog) == null ? void 0 : _a.open) return false;
           this.ensure();
           this.draft = this.mapping.load();
           this.tuningDraft = this.tuning.load();
+          this.family = this.lastFamily && PROFILES[this.lastFamily] ? this.lastFamily : "xbox";
+          if (!(this.lastFamily && PROFILES[this.lastFamily])) {
+            const primary = (_c = (_b = this.identity) == null ? void 0 : _b.primaryFamily) == null ? void 0 : _c.call(_b);
+            if (primary === "playstation" || primary === "nintendo") this.family = primary;
+          }
+          this.selected = Number.isInteger(this.lastSelected) && this.lastSelected >= 0 && this.lastSelected < 16 ? this.lastSelected : 1;
           this.choosing = false;
-          this.selected = 0;
-          this.family = "xbox";
           this.el("cm-analog-panel").hidden = true;
           this.setStatus("Select a physical button, then Change. Cancel leaves saved settings unchanged.");
           this.root.style.display = "flex";
@@ -11762,6 +11857,8 @@ Fingerprint: ${entry.fingerprint}`;
           if (!((_a = this.dialog) == null ? void 0 : _a.open)) return false;
           this.stopTest();
           this.stopPolling();
+          this.lastFamily = this.family;
+          this.lastSelected = this.selected;
           this.dialog.close();
           this.root.style.display = "none";
           this.choosing = false;
@@ -11786,15 +11883,22 @@ Fingerprint: ${entry.fingerprint}`;
         }
         selectFamily(family) {
           if (!families.includes(family)) return false;
+          const was = this.focused, wasChoosing = this.choosing;
           this.family = family;
           this.choosing = false;
-          this.selected = 0;
           this.render();
-          this.el("cm-family-" + family).focus();
+          if (wasChoosing) {
+            this.focus("cm-key-" + this.selected);
+            return true;
+          }
+          if (/^cm-key-\d+$/.test(was)) this.focus("cm-key-" + this.selected);
+          else if (was.indexOf("cm-family-") === 0) this.focus("cm-family-" + family);
+          else if (this.el(was)) this.focus(was);
+          else this.focus("cm-key-" + this.selected);
           return true;
         }
         selectKey(index) {
-          if (!Number.isInteger(index) || index < 0 || index > 16) return false;
+          if (!Number.isInteger(index) || index < 0 || index > 15) return false;
           this.selected = index;
           this.choosing = false;
           this.render();
@@ -11812,13 +11916,13 @@ Fingerprint: ${entry.fingerprint}`;
           this.el("cm-art").alt = familyNames[this.family];
           this.renderKeys();
           const source = this.selected, target = this.profile().map[source];
-          this.el("cm-selected").textContent = buttonNames[source];
+          this.el("cm-selected").textContent = this.sourceText(source);
           this.el("cm-selected-detail").textContent = familyNames[this.family] + " · " + this.text("Physical button");
-          this.el("cm-face").textContent = buttonNames[source];
+          this.el("cm-face").textContent = this.faceText(this.source(source));
           this.el("cm-face").className = "cm-face cm-face-" + this.family;
-          this.el("cm-target-value").textContent = source === target ? buttonNames[target] : buttonNames[source] + " → " + buttonNames[target];
+          this.el("cm-target-value").textContent = source === target ? this.targetText(target) : this.pairText(source);
           this.el("cm-target-note").textContent = this.text(source === target ? "Original" : "Swapped");
-          this.el("cm-change").disabled = source === 16 || this.testing;
+          this.el("cm-change").disabled = this.testing;
           this.el("cm-test").textContent = this.text(this.testing ? "Stop test" : "Test buttons");
           this.el("cm-analog-row").disabled = this.testing;
           this.el("cm-inspector-main").hidden = this.choosing;
@@ -11827,16 +11931,23 @@ Fingerprint: ${entry.fingerprint}`;
           this.renderChanges();
           this.renderTuning();
           this.el("cm-status").textContent = this.text((_a = this.status) != null ? _a : "");
+          if (this.el("cm-test-hint")) this.el("cm-test-hint").hidden = !this.testing;
+          if (this.el("cm-family-hint")) {
+            const keys = familyLabels(this.family);
+            this.el("cm-family-hint").textContent = keys.lb + "/" + keys.rb + ": " + this.text("switch family");
+          }
+          if (this.el("cm-analog-help")) this.el("cm-analog-help").textContent = this.text("A: change · B: back");
         }
         renderKeys() {
           const grid = this.el("cm-key-grid");
           grid.textContent = "";
-          for (let index = 0; index < 17; index++) {
+          for (let index = 0; index < 16; index++) {
             const button = this.document.createElement("button");
             button.type = "button";
             button.id = "cm-key-" + index;
-            button.className = "cm-key" + (this.selected === index ? " cm-selected" : "");
-            button.textContent = buttonNames[index];
+            button.className = "cm-key" + (this.selected === index ? " cm-selected" : "") + (this.testing ? " cm-testing" : "");
+            button.textContent = this.faceText(this.sourceText(index));
+            button.setAttribute("aria-label", this.sourceText(index));
             button.addEventListener("click", () => this.selectKey(index));
             grid.appendChild(button);
           }
@@ -11844,16 +11955,22 @@ Fingerprint: ${entry.fingerprint}`;
         renderChanges() {
           const box = this.el("cm-changes");
           box.textContent = "";
-          const map = this.profile().map;
-          let changed = 0;
-          for (let source = 0; source < 16; source++) if (map[source] !== source) {
+          const seen = /* @__PURE__ */ Object.create(null);
+          let found = false;
+          for (let index = 0; index < 16; index++) {
+            const source = this.sourceText(index), target = this.targetText(this.profile().map[index]);
+            if (source === target) continue;
+            const key = [source, target].sort().join("|");
+            if (seen[key]) continue;
+            seen[key] = true;
+            found = true;
             const chip = this.document.createElement("span");
             chip.className = "cm-chip";
-            chip.textContent = buttonNames[source] + " → " + buttonNames[map[source]];
+            const pair = [source, target].sort();
+            chip.textContent = this.profile().map[this.profile().map[index]] === index ? pair[0] + " ↔ " + pair[1] : source + " → " + target;
             box.appendChild(chip);
-            changed++;
           }
-          if (!changed) {
+          if (!found) {
             const chip = this.document.createElement("span");
             chip.className = "cm-chip";
             chip.textContent = this.text("No swaps");
@@ -11870,12 +11987,13 @@ Fingerprint: ${entry.fingerprint}`;
             button.type = "button";
             button.id = "cm-target-" + target;
             button.className = "cm-target" + (map[this.selected] === target ? " cm-selected" : "");
-            button.textContent = buttonNames[target];
+            button.textContent = this.targetText(target);
             button.addEventListener("click", () => {
               if (assignMapping(this.draft, this.selected, target, this.family)) {
                 this.choosing = false;
                 this.render();
-                this.el("cm-change").focus();
+                this.focus("cm-change");
+                this.setStatus("Assignment swapped. Save to keep this layout.");
               }
             });
             box.appendChild(button);
@@ -12118,7 +12236,7 @@ Fingerprint: ${entry.fingerprint}`;
           this.pollFrame = 0;
         }
         pollPads() {
-          var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+          var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
           const pads = (_c = (_b = (_a = this.navigator) == null ? void 0 : _a.getGamepads) == null ? void 0 : _b.call(_a)) != null ? _c : [];
           for (const pad of pads) {
             if (!(pad == null ? void 0 : pad.connected)) continue;
@@ -12132,9 +12250,16 @@ Fingerprint: ${entry.fingerprint}`;
             if (!this.testing) continue;
             if (!this.testSession) this.testSession = new MappingTestSession(() => this.stopTest(), this.frame);
             this.testSession.update(pad);
+            if ((_i = (_h = pad.buttons) == null ? void 0 : _h[16]) == null ? void 0 : _i.pressed) {
+              if (!this.guideHoldStart) this.guideHoldStart = Date.now();
+              this.setTestHint(this.formatGuide("Keep holding {0}: {1} s", Math.max(0, 3 - Math.floor((Date.now() - this.guideHoldStart) / 1e3))));
+            } else if (this.guideHoldStart) {
+              this.guideHoldStart = 0;
+              this.setTestHint(this.formatGuide("Hold {0} for 3 seconds to exit the test."));
+            }
             for (let index = 0; index < 16; index++) {
               const node = this.el("cm-key-" + index);
-              if (node) node.classList.toggle("cm-pressed", !!((_i = (_h = pad.buttons) == null ? void 0 : _h[index]) == null ? void 0 : _i.pressed));
+              if (node) node.classList.toggle("cm-pressed", !!((_k = (_j = pad.buttons) == null ? void 0 : _j[index]) == null ? void 0 : _k.pressed));
             }
           }
         }
@@ -12144,9 +12269,8 @@ Fingerprint: ${entry.fingerprint}`;
           this.testing = true;
           this.choosing = false;
           this.render();
-          this.status = "Press buttons to see them light up. Hold Guide for 3 seconds to exit the test.";
-          this.el("cm-test-hint-text").textContent = this.text(this.status);
-          this.el("cm-status").textContent = this.text(this.status);
+          this.setTestHint(this.formatGuide("Hold {0} for 3 seconds to exit the test."));
+          this.setStatus("Press buttons to see them light up.");
           this.focus("cm-test");
           return true;
         }
@@ -12159,8 +12283,10 @@ Fingerprint: ${entry.fingerprint}`;
           this.testing = false;
           (_a = this.testSession) == null ? void 0 : _a.stop();
           this.testSession = null;
+          this.guideHoldStart = 0;
           for (let index = 0; index < 16; index++) (_b = this.el("cm-key-" + index)) == null ? void 0 : _b.classList.remove("cm-pressed");
           this.render();
+          this.setTestHint("");
           this.setStatus("Test finished. Menu navigation stays on the original layout.");
           return true;
         }
@@ -12177,178 +12303,13 @@ Fingerprint: ${entry.fingerprint}`;
             this.setStatus("Could not save the analog response. Check storage and try again.");
             return false;
           }
+          const saved = this.tuningDraft.enabled ? "Analog tuning saved. It applies to the next stream." : "Controller settings saved.";
           this.close(true);
+          this.toast(this.text(saved), 2500);
           return true;
         }
       }
       __exports.MappingMenu = MappingMenu;
-    });
-    __defs.set("client/gateway/src/mapping-test-session.mjs", function(__exports, __require2) {
-      class MappingTestSession {
-        constructor(onExit, clock = globalThis) {
-          this.onExit = onExit;
-          this.clock = clock;
-          this.timer = null;
-          this.pad = null;
-          this.active = true;
-        }
-        update(pad) {
-          var _a, _b;
-          if (!this.active) return;
-          const identity = (pad == null ? void 0 : pad.connected) ? `${pad.index}:${pad.id}` : null;
-          const guide = !!(pad == null ? void 0 : pad.connected) && !!((_b = (_a = pad.buttons) == null ? void 0 : _a[16]) == null ? void 0 : _b.pressed);
-          if (!guide || identity !== this.pad) this.cancel();
-          this.pad = identity;
-          if (guide && this.timer === null) this.timer = this.clock.setTimeout(() => {
-            this.timer = null;
-            if (!this.active) return;
-            this.active = false;
-            this.onExit();
-          }, 3e3);
-        }
-        cancel() {
-          this.clock.clearTimeout(this.timer);
-          this.timer = null;
-        }
-        stop() {
-          this.active = false;
-          this.cancel();
-          this.pad = null;
-        }
-      }
-      __exports.MappingTestSession = MappingTestSession;
-    });
-    __defs.set("client/gateway/ui/quick-help.mjs", function(__exports, __require2) {
-      const { labels: familyLabels } = __require2("client/gateway/src/controller-identity.mjs");
-      class QuickHelp {
-        constructor({
-          document: document2 = globalThis.document,
-          scope = globalThis,
-          i18n = null,
-          labels = () => familyLabels("xbox"),
-          libraryVisible = () => false
-        } = {}) {
-          Object.assign(this, { document: document2, scope, i18n, labels, libraryVisible });
-          this.built = false;
-          this.openState = false;
-          this.previousFocus = null;
-          this.onKey = (event) => this.key(event);
-        }
-        text(value) {
-          var _a;
-          return ((_a = this.i18n) == null ? void 0 : _a.text) ? this.i18n.text(value) : value;
-        }
-        create(tag, id, className) {
-          const node = this.document.createElement(tag);
-          if (id) node.id = id;
-          if (className) node.className = className;
-          return node;
-        }
-        build() {
-          if (this.built) return;
-          const overlay = this.overlay = this.create("div", "quickHelpOverlay", "quick-help-overlay");
-          overlay.hidden = true;
-          const panel = this.create("div", "quickHelpPanel", "quick-help-panel");
-          panel.setAttribute("role", "dialog");
-          panel.setAttribute("aria-modal", "true");
-          panel.setAttribute("aria-labelledby", "quickHelpTitle");
-          const title = this.title = this.create("h2", "quickHelpTitle", "quick-help-title");
-          title.textContent = this.text("Quick help");
-          this.list = this.create("div", "quickHelpRows", "quick-help-rows");
-          this.closeButton = this.create("button", "quickHelpClose", "console-button");
-          this.closeButton.type = "button";
-          this.closeButton.textContent = this.text("Close");
-          this.closeButton.addEventListener("click", () => this.close());
-          panel.append(title, this.list, this.closeButton);
-          overlay.appendChild(panel);
-          this.document.body.appendChild(overlay);
-          this.built = true;
-        }
-        row(action, key) {
-          const row = this.create("div", null, "quick-help-row");
-          const actionNode = this.create("span", null, "quick-help-action");
-          const keyNode = this.create("span", null, "quick-help-key");
-          actionNode.textContent = this.text(action);
-          keyNode.textContent = key;
-          row.append(actionNode, keyNode);
-          this.list.appendChild(row);
-        }
-        populate(index) {
-          var _a;
-          const labels = (_a = this.labels(index)) != null ? _a : familyLabels("xbox");
-          if (this.title) this.title.textContent = this.text("Quick help");
-          if (this.closeButton) this.closeButton.textContent = this.text("Close");
-          this.list.textContent = "";
-          this.row("Navigate", this.text("D-pad / Left stick"));
-          this.row("Accept", labels.accept);
-          this.row("Back", labels.back);
-          if (this.libraryVisible()) {
-            this.row("Library filters", labels.lb + " / " + labels.rb);
-            this.row("Page the library", labels.lt + " / " + labels.rt);
-            this.row("Favorite game", labels.face2);
-          }
-          this.row("Quick help", labels.start);
-          this.row("Game menu", labels.guide);
-          this.row("Navigation guide", labels.guide);
-          this.row("Close", labels.back);
-        }
-        open(index = null) {
-          var _a, _b, _c, _d, _e;
-          if (this.openState) return false;
-          if ((_a = this.scope) == null ? void 0 : _a.isInGame) return false;
-          if (((_b = this.scope) == null ? void 0 : _b.isDialogOpen) && !this.openState) return false;
-          if (this.document.hidden) return false;
-          this.build();
-          this.populate(index);
-          this.previousFocus = (_c = this.document.activeElement) != null ? _c : null;
-          this.overlay.hidden = false;
-          this.openState = true;
-          this.scope.isDialogOpen = true;
-          this.closeButton.focus();
-          (_e = (_d = this.document).addEventListener) == null ? void 0 : _e.call(_d, "keydown", this.onKey, true);
-          return true;
-        }
-        toggle(index = null) {
-          return this.openState ? this.close() : this.open(index);
-        }
-        close() {
-          var _a, _b;
-          if (!this.openState) return false;
-          this.openState = false;
-          if (this.overlay) this.overlay.hidden = true;
-          this.scope.isDialogOpen = false;
-          (_b = (_a = this.document).removeEventListener) == null ? void 0 : _b.call(_a, "keydown", this.onKey, true);
-          if (this.previousFocus && typeof this.previousFocus.focus === "function") {
-            try {
-              this.previousFocus.focus();
-            } catch (_) {
-            }
-          }
-          this.previousFocus = null;
-          return true;
-        }
-        isOpen() {
-          return this.openState;
-        }
-        key(event) {
-          var _a, _b;
-          if (!this.openState || !event) return false;
-          const close = event.key === "Enter" || event.key === "Escape" || event.key === "Backspace" || event.keyCode === 10009;
-          if (!close) return false;
-          (_a = event.preventDefault) == null ? void 0 : _a.call(event);
-          (_b = event.stopImmediatePropagation) == null ? void 0 : _b.call(event);
-          this.close();
-          return true;
-        }
-        destroy() {
-          var _a, _b;
-          this.close();
-          (_b = (_a = this.overlay) == null ? void 0 : _a.remove) == null ? void 0 : _b.call(_a);
-          this.overlay = null;
-          this.built = false;
-        }
-      }
-      __exports.QuickHelp = QuickHelp;
     });
     __defs.set("client/gateway/src/controller-identity.mjs", function(__exports, __require2) {
       const FAMILIES = ["xbox", "playstation", "nintendo"];
@@ -12520,6 +12481,173 @@ Fingerprint: ${entry.fingerprint}`;
       __exports.detect = detect;
       __exports.labels = labels;
       __exports.createControllerIdentity = createControllerIdentity;
+    });
+    __defs.set("client/gateway/src/mapping-test-session.mjs", function(__exports, __require2) {
+      class MappingTestSession {
+        constructor(onExit, clock = globalThis) {
+          this.onExit = onExit;
+          this.clock = clock;
+          this.timer = null;
+          this.pad = null;
+          this.active = true;
+        }
+        update(pad) {
+          var _a, _b;
+          if (!this.active) return;
+          const identity = (pad == null ? void 0 : pad.connected) ? `${pad.index}:${pad.id}` : null;
+          const guide = !!(pad == null ? void 0 : pad.connected) && !!((_b = (_a = pad.buttons) == null ? void 0 : _a[16]) == null ? void 0 : _b.pressed);
+          if (!guide || identity !== this.pad) this.cancel();
+          this.pad = identity;
+          if (guide && this.timer === null) this.timer = this.clock.setTimeout(() => {
+            this.timer = null;
+            if (!this.active) return;
+            this.active = false;
+            this.onExit();
+          }, 3e3);
+        }
+        cancel() {
+          this.clock.clearTimeout(this.timer);
+          this.timer = null;
+        }
+        stop() {
+          this.active = false;
+          this.cancel();
+          this.pad = null;
+        }
+      }
+      __exports.MappingTestSession = MappingTestSession;
+    });
+    __defs.set("client/gateway/ui/quick-help.mjs", function(__exports, __require2) {
+      const { labels: familyLabels } = __require2("client/gateway/src/controller-identity.mjs");
+      class QuickHelp {
+        constructor({
+          document: document2 = globalThis.document,
+          scope = globalThis,
+          i18n = null,
+          labels = () => familyLabels("xbox"),
+          libraryVisible = () => false
+        } = {}) {
+          Object.assign(this, { document: document2, scope, i18n, labels, libraryVisible });
+          this.built = false;
+          this.openState = false;
+          this.previousFocus = null;
+          this.onKey = (event) => this.key(event);
+        }
+        text(value) {
+          var _a;
+          return ((_a = this.i18n) == null ? void 0 : _a.text) ? this.i18n.text(value) : value;
+        }
+        create(tag, id, className) {
+          const node = this.document.createElement(tag);
+          if (id) node.id = id;
+          if (className) node.className = className;
+          return node;
+        }
+        build() {
+          if (this.built) return;
+          const overlay = this.overlay = this.create("div", "quickHelpOverlay", "quick-help-overlay");
+          overlay.hidden = true;
+          const panel = this.create("div", "quickHelpPanel", "quick-help-panel");
+          panel.setAttribute("role", "dialog");
+          panel.setAttribute("aria-modal", "true");
+          panel.setAttribute("aria-labelledby", "quickHelpTitle");
+          const title = this.title = this.create("h2", "quickHelpTitle", "quick-help-title");
+          title.textContent = this.text("Quick help");
+          this.list = this.create("div", "quickHelpRows", "quick-help-rows");
+          this.closeButton = this.create("button", "quickHelpClose", "console-button");
+          this.closeButton.type = "button";
+          this.closeButton.textContent = this.text("Close");
+          this.closeButton.addEventListener("click", () => this.close());
+          panel.append(title, this.list, this.closeButton);
+          overlay.appendChild(panel);
+          this.document.body.appendChild(overlay);
+          this.built = true;
+        }
+        row(action, key) {
+          const row = this.create("div", null, "quick-help-row");
+          const actionNode = this.create("span", null, "quick-help-action");
+          const keyNode = this.create("span", null, "quick-help-key");
+          actionNode.textContent = this.text(action);
+          keyNode.textContent = key;
+          row.append(actionNode, keyNode);
+          this.list.appendChild(row);
+        }
+        populate(index) {
+          var _a;
+          const labels = (_a = this.labels(index)) != null ? _a : familyLabels("xbox");
+          if (this.title) this.title.textContent = this.text("Quick help");
+          if (this.closeButton) this.closeButton.textContent = this.text("Close");
+          this.list.textContent = "";
+          this.row("Navigate", this.text("D-pad / Left stick"));
+          this.row("Accept", labels.accept);
+          this.row("Back", labels.back);
+          if (this.libraryVisible()) {
+            this.row("Library filters", labels.lb + " / " + labels.rb);
+            this.row("Page the library", labels.lt + " / " + labels.rt);
+            this.row("Favorite game", labels.face2);
+          }
+          this.row("Quick help", labels.start);
+          this.row("Game menu", labels.guide);
+          this.row("Navigation guide", labels.guide);
+          this.row("Close", labels.back);
+        }
+        open(index = null) {
+          var _a, _b, _c, _d, _e;
+          if (this.openState) return false;
+          if ((_a = this.scope) == null ? void 0 : _a.isInGame) return false;
+          if (((_b = this.scope) == null ? void 0 : _b.isDialogOpen) && !this.openState) return false;
+          if (this.document.hidden) return false;
+          this.build();
+          this.populate(index);
+          this.previousFocus = (_c = this.document.activeElement) != null ? _c : null;
+          this.overlay.hidden = false;
+          this.openState = true;
+          this.scope.isDialogOpen = true;
+          this.closeButton.focus();
+          (_e = (_d = this.document).addEventListener) == null ? void 0 : _e.call(_d, "keydown", this.onKey, true);
+          return true;
+        }
+        toggle(index = null) {
+          return this.openState ? this.close() : this.open(index);
+        }
+        close() {
+          var _a, _b;
+          if (!this.openState) return false;
+          this.openState = false;
+          if (this.overlay) this.overlay.hidden = true;
+          this.scope.isDialogOpen = false;
+          (_b = (_a = this.document).removeEventListener) == null ? void 0 : _b.call(_a, "keydown", this.onKey, true);
+          if (this.previousFocus && typeof this.previousFocus.focus === "function") {
+            try {
+              this.previousFocus.focus();
+            } catch (_) {
+            }
+          }
+          this.previousFocus = null;
+          return true;
+        }
+        isOpen() {
+          return this.openState;
+        }
+        key(event) {
+          var _a, _b;
+          if (!this.openState || !event) return false;
+          const close = event.key === "Enter" || event.key === "Escape" || event.key === "Backspace" || event.keyCode === 10009;
+          if (!close) return false;
+          (_a = event.preventDefault) == null ? void 0 : _a.call(event);
+          (_b = event.stopImmediatePropagation) == null ? void 0 : _b.call(event);
+          this.close();
+          return true;
+        }
+        destroy() {
+          var _a, _b;
+          this.close();
+          (_b = (_a = this.overlay) == null ? void 0 : _a.remove) == null ? void 0 : _b.call(_a);
+          this.overlay = null;
+          this.built = false;
+        }
+      }
+      __exports.QuickHelp = QuickHelp;
     });
     __defs.set("client/gateway/ui/menu-gamepad.mjs", function(__exports, __require2) {
       const NOOP = () => {

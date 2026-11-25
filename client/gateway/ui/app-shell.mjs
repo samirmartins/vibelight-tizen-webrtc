@@ -66,7 +66,9 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const trust=new TrustStore(storage);
   let maintenance=null;
   const reapplyAll=()=>reapply();
-  const mappingMenu=new MappingMenu({document,storage,i18n:globalThis.MenuI18n,onClose:()=>scope.dispatchEvent?.(new Event('vibelight-mapping-closed'))});
+  // The menu-side controller identity of WASM 4.0.7; the canonical menu modules also look for it as a global.
+  const identity=createControllerIdentity({document,scope});scope.ControllerIdentity=identity;identity.start();
+  const mappingMenu=new MappingMenu({document,storage,i18n:globalThis.MenuI18n,identity,toast:(message,timeout)=>toast(message,timeout),onClose:()=>scope.dispatchEvent?.(new Event('vibelight-mapping-closed'))});
   document.getElementById('controllerMappingBtn')?.addEventListener('click',()=>mappingMenu.open());
   if(typeof scope.isInGame==='undefined')scope.isInGame=false;
   if(typeof scope.isDialogOpen==='undefined')scope.isDialogOpen=false;
@@ -78,8 +80,6 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const sounds=new InterfaceSounds({document,scope,storage}).mount();
   scope.addEventListener?.('vibelight-game-state',event=>{if(event?.detail?.inGame)sounds.stop();else sounds.start();});
   const appActions=new AppActions({document,scope}).mount();
-  // The menu-side controller identity of WASM 4.0.7; the canonical menu modules also look for it as a global.
-  const identity=createControllerIdentity({document,scope});scope.ControllerIdentity=identity;identity.start();
   const guide=new GuideHelp({document,scope,identity}).mount();
   const wakeStore=new WakeStore(storage);
   const wake=new WakeDialog({document,store:wakeStore,
@@ -87,7 +87,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     currentEntry:()=>library.isOpen()?library.entry:null,
     detected:entry=>(entry?.fingerprint===library.entry?.fingerprint?library.client?.gatewayStatus?.hostMac??null:null)??(entry?wakeStore.reportedMac(entry.fingerprint):null),
     inGame:()=>game?.inGame===true}).mount();
-  const game=new GameScreen({document,storage,preferences,scope,warnings,profiles:streamProfiles,limits,hostUid:()=>library.entry?.fingerprint??null,
+  const game=new GameScreen({document,storage,preferences,scope,warnings,profiles:streamProfiles,limits,toast:(message,timeout)=>toast(message,timeout),hostUid:()=>library.entry?.fingerprint??null,
     gateway:null,onStart:()=>{updates?.cancel();library.pauseCovers();},
     onExit:()=>{if(library.isOpen())library.show();library.resumeCovers();return library.refresh();},
     onPlayed:(id,gateway)=>{if(library.client===gateway&&library.record)library.store.played(library.record,id);},reconnect:gateway=>{
@@ -231,6 +231,9 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     if(action==='back')appActions.open('exit');
   };
   document.addEventListener('keydown',onKey);
+  // A controller that connects or leaves is announced for 2.5 s, as in the release.
+  scope.addEventListener?.('gamepadconnected',event=>toast('Gamepad '+event.gamepad?.index+' has been connected.',2500));
+  scope.addEventListener?.('gamepaddisconnected',event=>toast('Gamepad '+event.gamepad?.index+' has been disconnected.',2500));
   // The remote's other keys, as the release's remote controller does: volume, Channel Up/Down (the PC menu action and
   // the switch action), and in a game Red ends the connection and Yellow toggles the statistics. The TV delivers the
   // coloured and channel keys only to an app that registers them.
@@ -261,7 +264,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   });
   document.addEventListener?.('visibilitychange',()=>{
     game.visibility(document.hidden);
-    if(document.hidden){hosts.cancelDiscovery();updates.cancel();quickHelp.close();menuGamepad.stop();scope.MenuI18n?.pause?.();}
+    if(document.hidden){quit.close();hosts.cancelDiscovery();updates.cancel();quickHelp.close();menuGamepad.stop();scope.MenuI18n?.pause?.();}
     else if(!game.inGame||game.recoveryUi){
       scope.MenuI18n?.start?.();
       menuGamepad.start();

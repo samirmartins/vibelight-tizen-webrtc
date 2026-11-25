@@ -38,8 +38,11 @@ function check(name,value){checks.push({name,value});}
     assert(p().width===854,'cancel keeps preferences');
     check('restore-cancel','unchanged');
 
+    const shown=[],snackbar=d.querySelector('#snackbar'),material=Object.keys(snackbar).find(key=>/^Material/.test(key));
+    snackbar[material].showSnackbar=data=>shown.push([data.message,data.timeout]);
     byId('restoreDefaultsBtn').click();await wait(40);
     byId('continueRestoreDefaults').click();await wait(60);
+    assert(JSON.stringify(shown)===JSON.stringify([['Settings have been restored to their default values.',2500]]),'a toast confirms the restore: '+JSON.stringify(shown));
     assert(byId('restoreDefaultsDialog').open===false,'confirm closes');
     assert(p().width===1920&&p().height===1080&&p().fps===60&&p().codec==='h264'&&p().rumble===true&&p().optimizeGames===true,'defaults restored');
     assert(shell.panes[0].value.codec==='h264'&&shell.panes[3].value.optimizeGames===true,'panes reflect the reset');

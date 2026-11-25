@@ -118,7 +118,7 @@ test('a busy overlay cannot unmask dead input; Back disconnects and late replies
   assert.equal(overlay.isOpen(),true);assert.equal(overlay.error(),'');assert.equal(clock.tasks.size,0);
 });
 
-test('physical Escape reaches the host while TV Back stays local and diagnostic shortcut has no orphan key-up',()=>{
+test('physical Escape and TV Back each send one Escape to the host and the diagnostic shortcut has no orphan key-up',()=>{
   const document=new EventTarget(),surface=new EventTarget(),sent=[],shortcuts=[];
   const keyboard=new PointerKeyboard(document,surface,m=>sent.push(m),assert.fail,kind=>shortcuts.push(kind));
   const emit=(type,props)=>{const e=new Event(type,{cancelable:true});Object.assign(e,props);document.dispatchEvent(e);};
@@ -126,7 +126,7 @@ test('physical Escape reaches the host while TV Back stays local and diagnostic 
   for(const type of ['keydown','keyup'])emit(type,{key:'Escape',code:'Escape',keyCode:27});
   assert.deepEqual(sent.map(m=>[m.key,m.pressed]),[[27,true],[27,false]]);sent.length=0;
   for(const type of ['keydown','keyup'])emit(type,{key:'Escape',code:'Escape',keyCode:10009});
-  assert.equal(sent.length,0);
+  assert.deepEqual(sent.map(m=>[m.key,m.pressed]),[[27,true],[27,false]],'TV Back is one Escape press, as the release sends');sent.length=0;
   for(const code of ['ControlLeft','AltLeft','ShiftLeft'])emit('keydown',{code,ctrlKey:true,altKey:true,shiftKey:code==='ShiftLeft'});
   emit('keydown',{code:'KeyS',ctrlKey:true,altKey:true,shiftKey:true});
   emit('keydown',{code:'KeyS',ctrlKey:true,altKey:true,shiftKey:true,repeat:true});

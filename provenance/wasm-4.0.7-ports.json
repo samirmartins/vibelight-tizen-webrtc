@@ -157,6 +157,13 @@
       "source_sha256": "7df2c68e1a3d2f2962e9355b81f54d99a958e7406c744ea3ba41e56b13c63a1a",
       "destination": "client/gateway/src/remote-keys.mjs",
       "adaptation": "key table of res/platform.js, the keys initSamsungKeys registers and the remote controller handler as an ES module with injected collaborators; checked key by key against the release by client/gateway/tests/remote-keys.test.mjs"
+    },
+    {
+      "item": "controllers.mapping-menu",
+      "source": "wasm/platform/controller-mapping-menu.js",
+      "source_sha256": "6c964f258be9a924d41ee47e465623e1375b573b420532985b50d2adcc4789f1",
+      "destination": "client/gateway/ui/controller-mapping-menu.mjs",
+      "adaptation": "per-family button names and symbols, the 16 editable keys, the opening family and button, swap pairs, status texts, family and test hints with the Guide hold countdown, and the save toast, copied from the release into the existing editor; the editor's own mapping and tuning services and test session stay"
     }
   ]
 }

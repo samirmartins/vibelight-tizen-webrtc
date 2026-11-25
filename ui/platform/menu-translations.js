@@ -872,5 +872,6 @@ var MenuTranslations = [
   ["… Waiting for the PC to answer: {0} s of a maximum of {1} s", "… Esperando o PC responder: {0} s de no máximo {1} s", "… Esperando respuesta del PC: {0} s de un máximo de {1} s"],
   ["○ Start the game", "○ Iniciar o jogo", "○ Iniciar el juego"],
   ["The PC did not respond in 2 minutes. Check that it is on the network by cable and that Wake-on-LAN is enabled.", "O PC não respondeu em 2 minutos. Confira se ele está na rede por cabo e se o Wake-on-LAN está ativado.", "El PC no respondió en 2 minutos. Comprueba que esté en la red por cable y que Wake-on-LAN esté activado."],
-  ["PC online", "PC online", "PC conectado"]
+  ["PC online", "PC online", "PC conectado"],
+  ["Press buttons to see them light up.", "Pressione os botões para vê-los acender.", "Pulsa los botones para verlos iluminarse."]
 ];

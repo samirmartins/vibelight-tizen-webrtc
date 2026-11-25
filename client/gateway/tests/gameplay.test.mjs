@@ -186,14 +186,19 @@ test('keyboard codes are bounded and gameplay-only listeners release held keys a
   keyboard.stop();assert.ok(sent.some(m=>m.type==='keyboard'&&m.pressed===false));assert.equal(sent.at(-1).buttons,0);
   const count=sent.length;emit(document,'keydown',{code:'KeyW'});assert.equal(sent.length,count);
 });
-test('TV Return aliases stay local and never send a host keyboard command',()=>{
+test('TV Return sends one Escape to the host and the Return aliases never reach it as their own key (WASM 4.0.7 initSpecialKeys)',()=>{
   const document=new EventTarget(),surface=new EventTarget(),sent=[],keyboard=new PointerKeyboard(document,surface,m=>sent.push(m),assert.fail);
   keyboard.start();
   for(const properties of [{key:'Escape',code:'Escape',keyCode:10009},{key:'GoBack',code:'BrowserBack'},
-      {key:'BrowserBack',code:'BrowserBack'},{key:'Unidentified',keyCode:10009,code:'Enter'}]){
+      {key:'BrowserBack',code:'BrowserBack'},{key:'XF86Back',keyCode:10009,code:'Enter'}]){
+    sent.length=0;
     for(const type of ['keydown','keyup']){const event=new Event(type,{cancelable:true});Object.assign(event,properties);document.dispatchEvent(event);}
+    assert.deepEqual(sent.map(message=>[message.type,message.key,message.pressed]),[['keyboard',27,true],['keyboard',27,false]],JSON.stringify(properties));
+    sent.length=0;
+    const repeat=new Event('keydown',{cancelable:true});Object.assign(repeat,properties,{repeat:true});document.dispatchEvent(repeat);
+    assert.equal(sent.length,0,'a held Return does not repeat Escape');
   }
-  assert.equal(sent.length,0);keyboard.stop();
+  keyboard.stop();
 });
 test('Guide opens the stream menu, masks host input and closing waits for every gesture to be released',()=>{
   const {clock,input,control,analog,pads,overlay,ack,failures}=setup({rumble:false,mouseByStart:false},[pad()],true);

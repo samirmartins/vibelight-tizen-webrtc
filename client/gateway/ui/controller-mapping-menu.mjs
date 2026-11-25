@@ -1,13 +1,28 @@
 // Controller mapping and analog tuning editor. Uses the canonical dialog markup
 // and ids, driven by the local mapping/tuning services. Test mode and gamepad
 // family switching are the next increment; the Test button stays disabled.
-import {ControllerMapping,buttonNames,assignMapping} from '../src/controller-mapping.mjs';
+import {ControllerMapping,assignMapping} from '../src/controller-mapping.mjs';
+import {objectFromEntries} from '../src/compatibility.mjs';
+import {labels as familyLabels} from '../src/controller-identity.mjs';
 import {ControllerTuning} from '../src/controller-tuning.mjs';
 import {MappingTestSession} from '../src/mapping-test-session.mjs';
 
 const families=['xbox','playstation','nintendo'];
-const familyNames={xbox:'Xbox',playstation:'PlayStation',nintendo:'Switch'};
-const art={xbox:'static/res/controller-xbox.png',playstation:'static/res/controller-ps5.png',nintendo:'static/res/controller-switch.png'};
+// Names of the physical buttons and of the game inputs for each family, as the release's editor lists them (WASM 4.0.7
+// platform/controller-mapping-menu.js, GPL-3.0). The first 16 are the editable ones.
+const PROFILES={
+  xbox:{name:'Xbox',image:'static/res/controller-xbox.png',
+    source:['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','↑','↓','←','→','Guide','Share','Mute'],
+    target:['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','↑','↓','←','→','Guide']},
+  playstation:{name:'PlayStation',image:'static/res/controller-ps5.png',
+    source:['Cross','Circle','Square','Triangle','L1','R1','L2','R2','Create','Options','L3','R3','↑','↓','←','→','PS','Touchpad','Mute'],
+    target:['Cross','Circle','Square','Triangle','L1','R1','L2','R2','Create','Options','L3','R3','↑','↓','←','→','PS']},
+  nintendo:{name:'Switch',image:'static/res/controller-switch.png',
+    source:['A','B','X','Y','L','R','ZL','ZR','-','+','L3','R3','↑','↓','←','→','Home','Capture','Mute'],
+    target:['A','B','X','Y','L','R','ZL','ZR','-','+','L3','R3','↑','↓','←','→','Home']},
+};
+const familyNames=objectFromEntries(families.map(family=>[family,PROFILES[family].name]));
+const art=objectFromEntries(families.map(family=>[family,PROFILES[family].image]));
 const DEADZONES=[0,0.05,0.1,0.15,0.2,0.25],CURVES=[1,0.75,1.5,2],THRESHOLDS=DEADZONES;
 const curveNames={1:'Linear',0.75:'Soft',1.5:'Precise',2:'Strong'};
 const invertNames=['OFF','X','Y','X+Y'];
@@ -15,14 +30,42 @@ const trigger=index=>index===6||index===7;
 
 export class MappingMenu {
   constructor({document=globalThis.document,storage=globalThis.localStorage,i18n=null,onClose=null,
-    navigator=globalThis.navigator,frame=globalThis}={}){
-    Object.assign(this,{document,storage,i18n,onClose,navigator,frame});
+    navigator=globalThis.navigator,frame=globalThis,identity=null,toast=()=>{}}={}){
+    Object.assign(this,{document,storage,i18n,onClose,navigator,frame,identity,toast});
+    this.lastFamily=null;this.lastSelected=null;this.guideHoldStart=0;
     this.mapping=new ControllerMapping(storage);
     this.tuning=new ControllerTuning(storage);
     this.family='xbox';this.selected=0;this.choosing=false;this.testing=false;
     this.focused='cm-key-0';this.testFrame=0;this.testSession=null;this.previousL1=false;this.previousR1=false;
   }
   text(value){return this.i18n?.text?this.i18n.text(value):value;}
+  source(index){return PROFILES[this.family].source[index];}
+  target(index){return PROFILES[this.family].target[index];}
+  sourceText(index){return this.text(this.source(index));}
+  targetText(index){return this.text(this.target(index));}
+  // PlayStation face buttons show their symbols.
+  faceText(value){
+    if(this.family==='playstation'){
+      if(value==='Cross')return '✕';if(value==='Circle')return '○';if(value==='Square')return '□';if(value==='Triangle')return '△';
+    }
+    return value;
+  }
+  guideLabel(){return familyLabels(this.family).guide;}
+  formatGuide(source,count){
+    let text=source.replace('{0}',this.guideLabel());
+    if(count!==undefined)text=text.replace('{1}',String(count));
+    return this.text(text);
+  }
+  setTestHint(text){
+    const hint=this.el('cm-test-hint');if(!hint)return;
+    hint.hidden=!this.testing;
+    if(text!==undefined&&this.el('cm-test-hint-text'))this.el('cm-test-hint-text').textContent=text;
+  }
+  pairText(index){
+    const source=this.sourceText(index),target=this.targetText(this.profile().map[index]);
+    if(source===target)return '';
+    return this.profile().map[this.profile().map[index]]===index?source+' ↔ '+target:source+' → '+target;
+  }
   el(id){return this.document.getElementById(id);}
   ensure(){
     if(this.root)return;
@@ -77,7 +120,7 @@ export class MappingMenu {
       if(event.key==='Enter'){event.preventDefault();event.stopPropagation();event.target?.click?.();}
     });
     for(const family of families)this.el('cm-family-'+family).addEventListener('click',()=>this.selectFamily(family));
-    this.el('cm-change').addEventListener('click',()=>{if(this.selected<16&&!this.testing){this.choosing=true;this.render();this.focus('cm-target-'+this.profile().map[this.selected]);}});
+    this.el('cm-change').addEventListener('click',()=>{if(!this.testing){this.choosing=true;this.render();this.focus('cm-target-'+this.profile().map[this.selected]);}});
     this.el('cm-test').addEventListener('click',()=>{if(this.testing)this.stopTest();else this.startTest();});
     this.el('cm-choice-cancel').addEventListener('click',()=>{this.choosing=false;this.render();this.el('cm-change').focus();});
     this.el('cm-reset').addEventListener('click',()=>{this.mapping.reset(this.draft,this.family);this.tuning.reset(this.tuningDraft,this.family);this.render();this.setStatus('Original button assignments and analog defaults restored. Save to keep them.');});
@@ -97,7 +140,14 @@ export class MappingMenu {
     if(this.dialog?.open)return false;
     this.ensure();
     this.draft=this.mapping.load();this.tuningDraft=this.tuning.load();
-    this.choosing=false;this.selected=0;this.family='xbox';
+    // The last family used, else the family of the connected controller (a PS5 pad opens on PlayStation).
+    this.family=this.lastFamily&&PROFILES[this.lastFamily]?this.lastFamily:'xbox';
+    if(!(this.lastFamily&&PROFILES[this.lastFamily])){
+      const primary=this.identity?.primaryFamily?.();
+      if(primary==='playstation'||primary==='nintendo')this.family=primary;
+    }
+    this.selected=Number.isInteger(this.lastSelected)&&this.lastSelected>=0&&this.lastSelected<16?this.lastSelected:1;
+    this.choosing=false;
     this.el('cm-analog-panel').hidden=true;
     this.setStatus('Select a physical button, then Change. Cancel leaves saved settings unchanged.');
     this.root.style.display='flex';this.dialog.showModal();
@@ -108,6 +158,7 @@ export class MappingMenu {
   close(saved=false){
     if(!this.dialog?.open)return false;
     this.stopTest();this.stopPolling();
+    this.lastFamily=this.family;this.lastSelected=this.selected;
     this.dialog.close();this.root.style.display='none';
     this.choosing=false;this.draft=null;this.tuningDraft=null;
     this.onClose?.(saved);
@@ -119,11 +170,17 @@ export class MappingMenu {
   setStatus(text){this.status=text;if(this.el('cm-status'))this.el('cm-status').textContent=this.text(text);}
   selectFamily(family){
     if(!families.includes(family))return false;
-    this.family=family;this.choosing=false;this.selected=0;this.render();
-    this.el('cm-family-'+family).focus();return true;
+    const was=this.focused,wasChoosing=this.choosing;
+    this.family=family;this.choosing=false;this.render();
+    if(wasChoosing){this.focus('cm-key-'+this.selected);return true;}
+    if(/^cm-key-\d+$/.test(was))this.focus('cm-key-'+this.selected);
+    else if(was.indexOf('cm-family-')===0)this.focus('cm-family-'+family);
+    else if(this.el(was))this.focus(was);
+    else this.focus('cm-key-'+this.selected);
+    return true;
   }
   selectKey(index){
-    if(!Number.isInteger(index)||index<0||index>16)return false;
+    if(!Number.isInteger(index)||index<0||index>15)return false;
     this.selected=index;this.choosing=false;this.render();this.el('cm-key-'+index).focus();return true;
   }
   render(){
@@ -133,13 +190,13 @@ export class MappingMenu {
     this.el('cm-art').src=art[this.family];this.el('cm-art').alt=familyNames[this.family];
     this.renderKeys();
     const source=this.selected,target=this.profile().map[source];
-    this.el('cm-selected').textContent=buttonNames[source];
+    this.el('cm-selected').textContent=this.sourceText(source);
     this.el('cm-selected-detail').textContent=familyNames[this.family]+' · '+this.text('Physical button');
-    this.el('cm-face').textContent=buttonNames[source];
+    this.el('cm-face').textContent=this.faceText(this.source(source));
     this.el('cm-face').className='cm-face cm-face-'+this.family;
-    this.el('cm-target-value').textContent=source===target?buttonNames[target]:buttonNames[source]+' → '+buttonNames[target];
+    this.el('cm-target-value').textContent=source===target?this.targetText(target):this.pairText(source);
     this.el('cm-target-note').textContent=this.text(source===target?'Original':'Swapped');
-    this.el('cm-change').disabled=source===16||this.testing;
+    this.el('cm-change').disabled=this.testing;
     this.el('cm-test').textContent=this.text(this.testing?'Stop test':'Test buttons');
     this.el('cm-analog-row').disabled=this.testing;
     this.el('cm-inspector-main').hidden=this.choosing;
@@ -147,27 +204,40 @@ export class MappingMenu {
     if(this.choosing)this.renderTargets();
     this.renderChanges();this.renderTuning();
     this.el('cm-status').textContent=this.text(this.status??'');
+    if(this.el('cm-test-hint'))this.el('cm-test-hint').hidden=!this.testing;
+    if(this.el('cm-family-hint')){
+      const keys=familyLabels(this.family);
+      this.el('cm-family-hint').textContent=keys.lb+'/'+keys.rb+': '+this.text('switch family');
+    }
+    if(this.el('cm-analog-help'))this.el('cm-analog-help').textContent=this.text('A: change · B: back');
   }
   renderKeys(){
     const grid=this.el('cm-key-grid');grid.textContent='';
-    for(let index=0;index<17;index++){
+    for(let index=0;index<16;index++){
       const button=this.document.createElement('button');
       button.type='button';button.id='cm-key-'+index;
-      button.className='cm-key'+(this.selected===index?' cm-selected':'');
-      button.textContent=buttonNames[index];
+      button.className='cm-key'+(this.selected===index?' cm-selected':'')+(this.testing?' cm-testing':'');
+      button.textContent=this.faceText(this.sourceText(index));
+      button.setAttribute('aria-label',this.sourceText(index));
       button.addEventListener('click',()=>this.selectKey(index));
       grid.appendChild(button);
     }
   }
   renderChanges(){
     const box=this.el('cm-changes');box.textContent='';
-    const map=this.profile().map;let changed=0;
-    for(let source=0;source<16;source++)if(map[source]!==source){
+    const seen=Object.create(null);let found=false;
+    for(let index=0;index<16;index++){
+      const source=this.sourceText(index),target=this.targetText(this.profile().map[index]);
+      if(source===target)continue;
+      const key=[source,target].sort().join('|');
+      if(seen[key])continue;
+      seen[key]=true;found=true;
       const chip=this.document.createElement('span');chip.className='cm-chip';
-      chip.textContent=buttonNames[source]+' → '+buttonNames[map[source]];
-      box.appendChild(chip);changed++;
+      const pair=[source,target].sort();
+      chip.textContent=this.profile().map[this.profile().map[index]]===index?pair[0]+' ↔ '+pair[1]:source+' → '+target;
+      box.appendChild(chip);
     }
-    if(!changed){const chip=this.document.createElement('span');chip.className='cm-chip';chip.textContent=this.text('No swaps');box.appendChild(chip);}
+    if(!found){const chip=this.document.createElement('span');chip.className='cm-chip';chip.textContent=this.text('No swaps');box.appendChild(chip);}
   }
   renderTargets(){
     const box=this.el('cm-targets');box.textContent='';
@@ -176,9 +246,12 @@ export class MappingMenu {
       if(trigger(this.selected)!==trigger(target))continue;
       const button=this.document.createElement('button');
       button.type='button';button.id='cm-target-'+target;button.className='cm-target'+(map[this.selected]===target?' cm-selected':'');
-      button.textContent=buttonNames[target];
+      button.textContent=this.targetText(target);
       button.addEventListener('click',()=>{
-        if(assignMapping(this.draft,this.selected,target,this.family)){this.choosing=false;this.render();this.el('cm-change').focus();}
+        if(assignMapping(this.draft,this.selected,target,this.family)){
+          this.choosing=false;this.render();this.focus('cm-change');
+          this.setStatus('Assignment swapped. Save to keep this layout.');
+        }
       });
       box.appendChild(button);
     }
@@ -331,6 +404,13 @@ export class MappingMenu {
       if(!this.testing)continue;
       if(!this.testSession)this.testSession=new MappingTestSession(()=>this.stopTest(),this.frame);
       this.testSession.update(pad);
+      // Holding Guide counts down the three seconds, as the release's test does.
+      if(pad.buttons?.[16]?.pressed){
+        if(!this.guideHoldStart)this.guideHoldStart=Date.now();
+        this.setTestHint(this.formatGuide('Keep holding {0}: {1} s',Math.max(0,3-Math.floor((Date.now()-this.guideHoldStart)/1000))));
+      }else if(this.guideHoldStart){
+        this.guideHoldStart=0;this.setTestHint(this.formatGuide('Hold {0} for 3 seconds to exit the test.'));
+      }
       for(let index=0;index<16;index++){
         const node=this.el('cm-key-'+index);
         if(node)node.classList.toggle('cm-pressed',!!pad.buttons?.[index]?.pressed);
@@ -341,22 +421,22 @@ export class MappingMenu {
     if(this.testing)return false;
     this.toggleAnalog(false);
     this.testing=true;this.choosing=false;this.render();
-    this.status='Press buttons to see them light up. Hold Guide for 3 seconds to exit the test.';
-    this.el('cm-test-hint-text').textContent=this.text(this.status);
-    this.el('cm-status').textContent=this.text(this.status);
+    this.setTestHint(this.formatGuide('Hold {0} for 3 seconds to exit the test.'));
+    this.setStatus('Press buttons to see them light up.');
     this.focus('cm-test');
     return true;
   }
   stopTest(){
     if(!this.testing){this.testSession=null;return false;}
-    this.testing=false;this.testSession?.stop();this.testSession=null;
+    this.testing=false;this.testSession?.stop();this.testSession=null;this.guideHoldStart=0;
     for(let index=0;index<16;index++)this.el('cm-key-'+index)?.classList.remove('cm-pressed');
-    this.render();this.setStatus('Test finished. Menu navigation stays on the original layout.');
+    this.render();this.setTestHint('');this.setStatus('Test finished. Menu navigation stays on the original layout.');
     return true;
   }
   save(){
     try{this.mapping.save(this.draft);}catch(_){this.setStatus('Could not save. Check storage and try again; your previous layout is unchanged.');return false;}
     try{this.tuning.save(this.tuningDraft);}catch(_){this.setStatus('Could not save the analog response. Check storage and try again.');return false;}
-    this.close(true);return true;
+    const saved=this.tuningDraft.enabled?'Analog tuning saved. It applies to the next stream.':'Controller settings saved.';
+    this.close(true);this.toast(this.text(saved),2500);return true;
   }
 }

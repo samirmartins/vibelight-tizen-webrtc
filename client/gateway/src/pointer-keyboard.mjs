@@ -26,8 +26,16 @@ export class PointerKeyboard {
   start(){if(this.running)return;this.running=true;const epoch=++this.epoch;
     const listen=(target,type,fn,options)=>{if(!target?.addEventListener)return;target.addEventListener(type,fn,options);this.listeners.push(()=>target.removeEventListener(type,fn,options));};
     const key=event=>{
-      if(!this.running||this.composing||event.isComposing||event.keyCode===229||
-        isBackKey(event)&&(event.key!=='Escape'||event.keyCode===10009))return;
+      if(!this.running||this.composing||event.isComposing||event.keyCode===229)return;
+      if(isBackKey(event)&&(event.key!=='Escape'||event.keyCode===10009)){
+        // The TV's Return key sends one Escape to the host per press, as the release does while streaming.
+        if(event.type==='keydown'&&!event.repeat){
+          event.preventDefault?.();
+          this.transmit({type:'keyboard',key:27,pressed:true,modifiers:0});
+          this.transmit({type:'keyboard',key:27,pressed:false,modifiers:0});
+        }
+        return;
+      }
       const value=virtualKey(event.code)??(Number.isInteger(event.keyCode)&&event.keyCode>0&&event.keyCode<=255?event.keyCode:null);
       if(!value)return;event.preventDefault();const pressed=event.type==='keydown';
       const identity=event.code||String(value),wasHeld=this.keys.has(identity);

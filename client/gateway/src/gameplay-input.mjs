@@ -88,7 +88,7 @@ export class GameplayInput {
       if(pad.ready)return;pad.ready=true;
       try{for(const event of pad.edges)this.sendButtons(event);pad.edges.length=0;}catch(error){this.onFailure(error.message);}
     }else if(message.type==='rumble')this.rumble?.update(pad.id,message);
-    else if(message.type==='mouse-mode'&&typeof message.active==='boolean')this.onStatus(message.active?'Controller mouse ON':'Controller mouse OFF');
+    else if(message.type==='mouse-mode'&&typeof message.active==='boolean')this.onStatus(message.active?'Mouse emulation is activated':'Mouse emulation is deactivated');
   }
   add(pad,now){
     if(this.pads.size>=16)throw new Error('Too many controllers');

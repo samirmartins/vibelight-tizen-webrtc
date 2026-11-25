@@ -1430,7 +1430,7 @@
     {
       "destination": "client/gateway/src/gameplay-input.mjs",
       "reason": "Mirror reliable button edges on the unordered gamepad channel; send neutral analog state on the low-latency channel while keeping the control fallback.",
-      "sha256": "2b34ad873e400f586032ca89ce1f5190cd56e1b087f0d0c6d702db35da226845"
+      "sha256": "937aa1fe4e5e27beb8bbb108c8f5ade6ccd6202367cc9368e5e64cccf1045244"
     },
     {
       "destination": "client/gateway/src/gateway-client.mjs",
@@ -1455,7 +1455,7 @@
     {
       "destination": "client/gateway/src/pointer-keyboard.mjs",
       "reason": "Forward physical Escape while keeping TV Back local; consume shortcut key-up/repeats and preserve normal repeat/IME/first-click capture.",
-      "sha256": "58d9751bfd649aca906890f422282813594ccb8985d2d2ea7cd7ef8fc0e1ba87"
+      "sha256": "582ef368a20599424bb521a56121c7317c2fae22c44474351352c0476a68d26e"
     },
     {
       "destination": "client/gateway/src/preferences.mjs",
@@ -1485,7 +1485,7 @@
     {
       "destination": "client/gateway/tests/gameplay.test.mjs",
       "reason": "Cover mirrored button edges, congested-control fallback and neutral analog state.",
-      "sha256": "ff4acc7438a204d27479496704fae522cff28d33d2eea091d4fcb7ccde32ba07"
+      "sha256": "a2c3428c0b28a751ebcd93fd6ea80ec0c15e706b9718ac113c5846c1db7cee15"
     },
     {
       "destination": "client/gateway/tests/native-websocket.test.mjs",
@@ -2019,7 +2019,7 @@
     },
     {
       "destination": "client/gateway/ui/game-screen.mjs",
-      "sha256": "a9efb965733aecd00bb6bdf06d3c333dbe774adf2573d3af778bc6918989daf0",
+      "sha256": "f31df20217378138c07e7e021c937810001487fcbefa3dd59418ec3c2d50958c",
       "note": "Record successful play once per logical session, preserve PC client identity, and reuse the localized cancellable panel after a failed host stop with media lost."
     },
     {
@@ -2059,7 +2059,7 @@
     },
     {
       "destination": "test/quit-running-app.fixture.html",
-      "sha256": "eb95f96d63d8497bdc1ba3a1f8f8c506b5689e9a48d168bfca0b68314b4ba2ae",
+      "sha256": "0068f55896cbf5f3a0fbf3d766b763b419b3252f6139572542d885bba04a0609",
       "note": "Canonical Quit/switch UI consumer with actual host-session-status failed/message contract."
     },
     {
@@ -2097,7 +2097,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "9c8e9130d5b8a2693f240e56900c499ad03b8aaeeca5bf0576f809acc4b81f81"
+      "sha256": "f09c316164df1dd4dfcbb412ca825748f631c3145b4e7f3a656442f59ad5c704"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",
@@ -2132,7 +2132,7 @@
     {
       "destination": "client/gateway/tests/batch-one.test.mjs",
       "note": "Thirteen behavioral regressions with production preferences/panes, GatewayClient/SessionController/overlay, keyboard, Wake and Quit; synthetic clocks/transports only. Includes failed-before-channel-close teardown ownership.",
-      "sha256": "313fc476cca0f854e8780fa386b837e72b79ce70cb8b506dde5b3e9695196d50"
+      "sha256": "6604b1402f07b5d3aadfcbfe1ac2a8b04849c1ae39a55ba4a34d057c14dd9f02"
     },
     {
       "destination": "test/app-shell.fixture.html",
@@ -2255,7 +2255,7 @@
     },
     {
       "destination": "test/controller-mapping.fixture.html",
-      "sha256": "c19c719e411d7992d4dbe93cafb2fb070f34693f6f4d9127cf9141ec4bd9edda",
+      "sha256": "8ef743c754a3aed9e23e4eceb8708d09b48660f631ce13c6e44ea369ed7327d3",
       "note": "Canonical mapping/tuning, family/test mode and 720p/1080p/4K consumer; dispatch a real KeyboardEvent through the focused element instead of an incomplete event-shaped object. Also validated with newer Object/Array/global APIs removed."
     },
     {

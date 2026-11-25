@@ -21,12 +21,15 @@ function check(name,value){checks.push({name,value});}
     const shell=w.__vibelightShell,menu=shell.mappingMenu,byId=id=>d.getElementById(id);
     assert(menu.open()===true,'editor opens');
     assert(byId('controllerMappingDialog').open===true,'dialog is modal');
-    assert(byId('cm-key-grid').querySelectorAll('.cm-key').length===17,'17 physical buttons');
+    assert(byId('cm-key-grid').querySelectorAll('.cm-key').length===16,'16 physical buttons, as the release lists them');
+    assert(menu.selected===1,'the editor opens on the second button');
+    assert(byId('cm-key-0').textContent==='A'&&byId('cm-key-4').textContent==='LB','Xbox names');
+    assert(byId('cm-family-hint').textContent==='LB/RB: switch family','the family hint names the family keys');
     assert(byId('cm-family-xbox').classList.contains('cm-active'),'Xbox profile active');
     byId('cm-key-0').focus();
     byId('cm-key-0').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',keyCode:40,bubbles:true,cancelable:true}));await wait(20);
     assert(byId('controllerMappingDialog').contains(d.activeElement),'D-pad does not navigate the settings behind the dialog');
-    check('open','17 keys; modal input contained');
+    check('open','16 keys; modal input contained');
 
     menu.selectKey(0);menu.el('cm-change').click();await wait(20);
     assert(byId('cm-choice').hidden===false,'target chooser shown');
@@ -34,20 +37,28 @@ function check(name,value){checks.push({name,value});}
     assert(!targets.includes(6)&&!targets.includes(7),'triggers are not valid targets for a face button');
     byId('cm-target-1').click();await wait(20);
     assert(menu.draft.profiles.xbox.map[0]===1&&menu.draft.profiles.xbox.map[1]===0,'assignment swaps in the draft');
-    assert(menu.el('cm-changes').textContent.includes('→'),'changes summary updated');
+    assert(menu.el('cm-changes').textContent.includes('A ↔ B'),'changes summary updated with a swap pair');
+    assert(byId('cm-status').textContent==='Assignment swapped. Save to keep this layout.','the status says to save');
     check('swap','A<->B');
 
     byId('cm-family-playstation').click();await wait(10);
     assert(menu.family==='playstation'&&byId('cm-profile-title').textContent==='PlayStation','family switched');
+    assert(byId('cm-key-0').textContent==='✕'&&byId('cm-key-1').textContent==='○'&&byId('cm-key-2').textContent==='□'&&byId('cm-key-3').textContent==='△','PlayStation symbols');
+    assert(byId('cm-key-0').getAttribute('aria-label')==='Cross'&&byId('cm-art').src.includes('controller-ps5'),'PlayStation names and art');
+    assert(byId('cm-family-hint').textContent==='L1/R1: switch family','PlayStation family hint');
     menu.selectKey(2);menu.el('cm-change').click();await wait(10);
     byId('cm-target-3').click();await wait(10);
+    const shown=[],snackbar=d.querySelector('#snackbar'),material=Object.keys(snackbar).find(key=>/^Material/.test(key));
+    snackbar[material].showSnackbar=data=>shown.push(data.message);
     menu.el('cm-save').click();await wait(30);
     assert(byId('controllerMappingDialog').open===false,'save closes');
+    assert(shown.join()==='Controller settings saved.','a toast confirms the save: '+shown);
     const saved=JSON.parse(w.localStorage.getItem('vibelight.webrtc.controller-mapping.v2'));
     assert(saved.profiles.xbox.map[0]===1&&saved.profiles.playstation.map[2]===3,'profiles persisted independently');
     check('save','both families');
 
     assert(menu.open()===true,'editor reopens');
+    assert(menu.family==='playstation'&&menu.selected===2,'it reopens on the last family and button');
     menu.selectKey(4);menu.el('cm-change').click();await wait(10);
     byId('cm-target-5').click();await wait(10);
     menu.el('cm-cancel').click();await wait(20);
@@ -57,11 +68,13 @@ function check(name,value){checks.push({name,value});}
 
     assert(menu.open()===true,'editor reopens for reset');
     byId('cm-reset').click();await wait(20);
-    assert(menu.draft.profiles.xbox.map.every((value,index)=>value===index),'reset restores the family layout');
+    assert(menu.draft.profiles[menu.family].map.every((value,index)=>value===index),'reset restores the layout of the family in view');
+    assert(byId('cm-status').textContent==='Original button assignments and analog defaults restored. Save to keep them.','reset says to save');
     menu.el('cm-cancel').click();
     check('reset','layout');
 
     assert(menu.open()===true,'editor reopens for tuning');
+    byId('cm-family-xbox').click();await wait(10);
     byId('cm-analog-row').click();await wait(20);
     assert(byId('cm-analog-panel').hidden===false,'tuning panel opens');
     byId('cm-tuning-enabled').click();
@@ -78,6 +91,7 @@ function check(name,value){checks.push({name,value});}
 
     const pads=[{connected:true,index:0,id:'Synthetic pad',buttons:Array.from({length:17},()=>({pressed:false})),axes:[0,0,0,0]}];
     menu.navigator={getGamepads:()=>pads};
+    menu.lastFamily='xbox';menu.lastSelected=null;
     assert(menu.open()===true,'editor reopens for pad tests');
     const dialog=byId('controllerMappingDialog');
     const key=name=>(d.activeElement??dialog).dispatchEvent(new w.KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true}));
@@ -122,6 +136,23 @@ function check(name,value){checks.push({name,value});}
     pads[0].buttons[16].pressed=false;pads[0].buttons[0].pressed=false;
     menu.close();
     check('test','guide exit');
+
+    // A connected PS5 pad opens the editor on PlayStation, and the test hint names that pad's Guide button.
+    menu.lastFamily=null;menu.lastSelected=null;
+    pads[0].id='Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';w.navigator.getGamepads=()=>pads;
+    assert(menu.open()===true,'editor reopens for the PS5 pad');
+    assert(menu.family==='playstation'&&byId('cm-family-playstation').classList.contains('cm-active'),'a connected PS5 pad opens on PlayStation');
+    assert(byId('cm-key-0').textContent==='✕','and shows the PlayStation symbols');
+    byId('cm-test').click();await wait(160);
+    assert(byId('cm-test-hint').hidden===false&&byId('cm-test-hint-text').textContent==='Hold PS for 3 seconds to exit the test.','the test hint names the PS button: '+byId('cm-test-hint-text').textContent);
+    pads[0].buttons[16].pressed=true;await wait(300);
+    assert(byId('cm-test-hint-text').textContent==='Keep holding PS: 3 s','holding it counts down: '+byId('cm-test-hint-text').textContent);
+    pads[0].buttons[16].pressed=false;await wait(120);
+    assert(byId('cm-test-hint-text').textContent==='Hold PS for 3 seconds to exit the test.','releasing it restores the hint');
+    pads[0].buttons[16].pressed=true;await wait(3300);pads[0].buttons[16].pressed=false;
+    assert(menu.testing===false&&byId('cm-test-hint').hidden===true,'holding for three seconds stops the test and hides the hint');
+    menu.close();
+    check('ps5','opens on PlayStation; hints name PS');
 
     for(const [width,height] of [[1280,720],[1920,1080],[3840,2160]]){
       frame.style.width=width+'px';frame.style.height=height+'px';
