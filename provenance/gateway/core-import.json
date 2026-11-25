@@ -1413,6 +1413,11 @@
   ],
   "adaptations": [
     {
+      "destination": "gateway/THIRD_PARTY_NOTICES.md",
+      "reason": "Upstream installer inventory (dynamic DLL versions, VC++ redistributable, beta release steps) removed because it does not describe the static EXE built here; GPL, BrightCraft attribution and the intact-notices rule are kept.",
+      "sha256": "3f6095d7d2697a2551611498da1b2bee4d5c5a57a4df0e86c3842a769702bed5"
+    },
+    {
       "destination": "client/gateway/src/connection-errors.mjs",
       "reason": "Existing bounded public connection errors and LAN address guidance; use a Chromium-69-safe own-property helper without changing public messages.",
       "sha256": "06e48c8ca642e895dc72b1b7294bff5924ab7da2644d87d4e0fcc5e6258acea2"
@@ -1835,7 +1840,7 @@
     },
     {
       "destination": "gateway/tests/fixtures/README.md",
-      "sha256": "f50593d077cf99cdd9e830fb22ba1a317445ce27539c29f6ce0c78aead70b645",
+      "sha256": "08e905e72e88c492b7afcf6d91a378e63066fdf04142fd3a8b2c4688e9ca968c",
       "note": "Regeneration command and provenance for the AV1 fixtures."
     },
     {

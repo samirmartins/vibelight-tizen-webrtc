@@ -1,15 +1,9 @@
 # Selected public source provenance
 
-These records retain the integrity data needed by the source verifier and UI tests.
-They are not private plans or a claim of hardware parity.
+Integrity records used by the source verifier and UI tests; they are not private plans or a hardware-parity claim.
 
-- `wasm-baseline.json`: public WASM 4.0.4 file hashes; no private checkout path.
-- `ui/control-ids.json`: all 75 reference control identifiers, without private TDD notes.
-- `ui/import-manifest.json`: original presentation files and explicit adaptations.
-- `gateway/source-snapshot.json`: only the frozen source entries needed by the import.
-- `gateway/core-import.json`: imported files, exact adaptations and local additions.
+- `wasm-baseline.json` (WASM 4.0.4), `wasm-4.0.7-delta.json` and `wasm-4.0.7-ports.json`: reference file hashes and recorded ports.
+- `ui/`: reference control ids and the import manifest (original files and explicit adaptations).
+- `gateway/`: the frozen source entries and the import manifest (imported files, adaptations, local additions).
 
-The historical full-review digest identifies the original review snapshot; it is
-not presented as the digest of this reduced public selection. Imported vendor files
-remain unmodified. The source verifier checks selected hashes and original identities.
-Original license and attribution notices remain in the source tree.
+Vendor files stay unmodified except one reviewed audio change. Original license and attribution notices stay in the source tree.

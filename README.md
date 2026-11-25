@@ -16,19 +16,20 @@ uses native WebRTC; a small WASM helper is kept only for Wake-on-LAN.
 
 ## Status
 
-- Builds an unsigned Tizen WGT and a static Windows x64 gateway EXE.
+- Builds an unsigned Tizen WGT (Normal, and ForceGM which requests the panel's Game Mode) and a static Windows x64 gateway EXE.
 - Automated tests cover protocol, input, lifecycle, translations and UI. End-to-end
   testing on a real Windows PC and TV is still pending, so device compatibility,
   latency and smoothness are not proven.
-- WASM-only controls with no WebRTC equivalent (frame pacer, EMSS game mode, adaptive
-  audio-jitter ceiling, native-only diagnostics) are intentionally absent; see
-  [compatibility limits](docs/COMPATIBILITY.md).
+- Target is Tizen 5.5 / Chromium 69. Codecs, HDR, surround and rumble must be validated on the actual TV and host.
+- WASM-only controls with no WebRTC equivalent are intentionally absent and never faked: the native frame pacer, EMSS game
+  mode, the adaptive audio-jitter ceiling and native-only diagnostic sources. Missing diagnostic values show as unavailable.
+- The package has its own identity (`VibeLightR.WebRTC`) so it installs beside the WASM app without touching its pairing,
+  preferences or signing material.
 
 ## Build
 
-See [docs/BUILD.md](docs/BUILD.md). The TV package uses its own identity
-(`VibeLightR.WebRTC`) so it installs beside the WASM app; sign it with your own Tizen
-profile. The gateway EXE is a standalone executable, not an installer.
+See [docs/BUILD.md](docs/BUILD.md). Sign the WGT with your own Tizen profile; the gateway EXE is a standalone executable,
+not an installer.
 
 ## License
 
