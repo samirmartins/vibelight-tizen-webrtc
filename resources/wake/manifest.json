@@ -1,15 +1,29 @@
 {
-  "version": "4.0.7",
-  "source_url": "https://github.com/samirmartins/vibelight-tizen/releases/tag/v4.0.7",
-  "source_widget_sha256": "a180eaccd4bb8557747912fb7ced0b81f7c8ee3916f6c9b7063a7b55bb0b4a3e",
+  "version": "wake-only-1",
+  "reference": {
+    "repository": "https://github.com/samirmartins/vibelight-tizen",
+    "tag": "v4.0.7",
+    "commit": "b59b80e17f72c41468deade14416e6f556942593"
+  },
+  "toolchain": "Samsung Emscripten 1.39.4.7, tools/wake/build.sh",
   "license": "GPL-3.0",
-  "purpose": "Canonical Wake-on-LAN assets; no package signature or private identity imported",
+  "purpose": "Wake-on-LAN only: no streaming, TLS or HTTP code; no package signature or private identity",
+  "sources": {
+    "wake_helper.cpp": "0513edf5da660c12bf27bf6d1d86a24a008beb93c83b1e534dfb2b9f620b4708",
+    "wakeonlan.hpp": "b1fe7aa9c84dbf3b56bae53dd0fa4b8943189bd2eab2ac5b02f6cb3bc086cb6d",
+    "dispatcher.hpp": "04fba2b7bf60e48107d321745fa60aff54edc213721d5344dbca7bd615e64422"
+  },
   "files": {
-    "moonlight-wasm.worker.js": "13e1cfdfe912007c6c4ee43d0c11fe348db6830d4fa4c73f8c6b1b7d9324e902",
-    "moonlight-wasm.js": "d1c9c6eb272ed464e90d27916c135cc63a494c7f9e5db4bf1e5451dab37b2dee",
+    "wake-helper.js": "e8dcd3b93353dd41d79f4225a05c25ed5e4aee9b043e4c60b2378817c85f6e24",
+    "wake-helper.js.mem": "6b3590572f8cd0d34d33428b88938abd05fef49768059c87aa695a7732f64ee7",
+    "wake-helper.wasm": "45c90ff7edcc3a50a97f8e633b0b06a0d20c3b219709cc256eceddcd72e28e77",
+    "wake-helper.worker.js": "13e1cfdfe912007c6c4ee43d0c11fe348db6830d4fa4c73f8c6b1b7d9324e902",
     "icon.png": "bd24ceeab8b87f7f9e738d1eabd8fa34778981323474e45311fbd54079179e8f",
-    "moonlight-wasm.js.mem": "1a54c1e0593cd1d2a237e5f32813cc17bb3b078a646601aa93b9e7c09078c3eb",
-    "moonlight-wasm.wasm": "60d89a1b5535078d6e9e7d525fd9a19f89ceed5305c6f126894c8140e426ebe4",
     "source-config.xml": "b4b0d2f9fdf27829428f3f3c0060b449e0fbd1d009c80cbd46982b58fa255d28"
+  },
+  "origin": {
+    "wakeonlan.hpp": "wasm/wakeonlan.hpp",
+    "dispatcher.hpp": "wasm/dispatcher/lib.hpp",
+    "tools/wake/patch-embind-string.cjs": "build-tools/patch-embind-string.cjs"
   }
 }

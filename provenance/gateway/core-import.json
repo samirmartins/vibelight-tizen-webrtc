@@ -2232,7 +2232,7 @@
     {
       "destination": "tools/package_wgt.py",
       "note": "Hash-verified canonical wake glue wrapped in a private factory; preserve canonical WASM and worker files, validate lazy helper assets without generating a product during checks. Package the distinct WebRTC launcher icon.",
-      "sha256": "f1edd8121f5fe98bb92aecdcff55bb860ea1424007cc96e98e6921a3b74c6ac9",
+      "sha256": "666e52151fcc19895de87d1400c14938048ae76952709ba647dbbac3e38b2f3f",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
@@ -2244,7 +2244,7 @@
     {
       "destination": "test/ui-file-browser.cjs",
       "note": "Isolated packaged file:// boot with metadata/lazy-WoL checks, optional removed-API mode and configurable evidence directory; never generates a WGT. Check splash visibility before the real bundle and dismissal after boot.",
-      "sha256": "d80a0a6cd1a15abf1b75628ee59bfab720a04f3599ce883db6723a83a1e86647",
+      "sha256": "edca98bd153861c152e634b1744ea630cd81675e87e29df700549041a29e8add",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
@@ -2255,7 +2255,7 @@
     {
       "destination": "test/tizen-compatibility.test.cjs",
       "note": "Five independent delivery regressions: ES2018 parsing of bundle/staged assets/lazy helper, removed runtime APIs, profile/error behavior, unchanged surround SDP and isolated Blob worker/frame identity.",
-      "sha256": "3420a3ac43374ddcd748afac789749e95660dc5082adb397ba9311b959c5abe5"
+      "sha256": "01f518b7e6fa8d7aee1d9ad2d696ed30243b4eb9f6a0541adca9f417ed72928c"
     },
     {
       "destination": "test/tizen-compatibility.fixture.html",
@@ -2271,7 +2271,7 @@
     {
       "destination": "test/package-assets.test.py",
       "note": "Existing package assets, independent release channel, classic-app rejection and lazy wake bridge order tests updated for VibeLightR.WebRTC. Verify app icon separation from the frozen Wake helper.",
-      "sha256": "f44c37a037efb7049ce22e5fda762ee07eaf88edd9ec117c6b191ba101cd454e"
+      "sha256": "245a1cbe3264b40d01542e95df5956ff0230c973ceb82fa7afd2ffd50eae46da"
     },
     {
       "destination": "test/controller-mapping.fixture.html",
@@ -2285,8 +2285,8 @@
     },
     {
       "destination": "packaging/wol-module.template.js",
-      "note": "GPL-3.0-only local wrapper for the pinned 4.0.4 glue; lexical globals, pre-main JSEvents suppression, post-main readiness, original pthread URL and deterministic disposal.",
-      "sha256": "56761cd2f5ba946b89b804da995bf7a4e5b99f31a23b2aa3a593430e08b274f0"
+      "note": "GPL-3.0-only local wrapper for the pinned Wake-only glue; lexical globals, pre-main JSEvents suppression, post-main readiness, original pthread URL and deterministic disposal.",
+      "sha256": "a042787eb7bf3688d14a7aa189fa07518dace625a6be0280d8b7737cc49c293d"
     },
     {
       "destination": "gateway/CMakeLists.txt",

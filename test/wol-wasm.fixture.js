@@ -17,7 +17,7 @@ else{
  }
  Module.wakeOnLan=function(id,mac,broadcast){
   if(!mainReady)throw Error('main was not initialized');
-  window.__wolInvocations.push({mac:mac,broadcast:broadcast,mainReady:mainReady,script:Module.mainScriptUrlOrBlob,wasm:Module.locateFile('moonlight-wasm.wasm'),native:window.tizentvwasm});
+  window.__wolInvocations.push({mac:mac,broadcast:broadcast,mainReady:mainReady,script:Module.mainScriptUrlOrBlob,wasm:Module.locateFile('wake-helper.wasm'),native:window.tizentvwasm});
   if(mode==='throw')throw Error('Synthetic binding failure');
   handlePromiseMessage(id,'resolve','Wake packet sent');
  };

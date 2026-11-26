@@ -48,15 +48,15 @@ is an API reference, not copied code.
   `ControllerTuning.h` and the client helper; the cadence estimator (`display.js`) in `display-refresh.mjs`; and the stream menu
   (`stream-overlay.js`, `stream-session.js`, focus helper) in `stream-overlay.mjs`, `stream-menu.mjs` and `focus-manager.mjs`.
   DOM, i18n bindings, TV-volume calls and telemetry were not imported; services take injected dependencies.
-- **Wake-on-LAN helper:** the canonical 4.0.7 `moonlight-wasm.js`, memory, WASM and pthread worker from the reference WGT
-  (GPL-3.0; Emscripten MIT/UIUC notices kept in the worker) in `resources/wake/` with a content manifest and no signatures.
-  `wol-module.js` encloses that exact glue in `packaging/wol-module.template.js`; its SHA-256 is pinned in `tools/package_wgt.py`.
-- The helper binary is the whole 4.0.7 module, although only its Wake-on-LAN export is called. It statically includes, among
-  the reference sources, OpenSSL 1.1.1d ([OpenSSL and SSLeay licenses](licenses/wake-helper/OpenSSL-1.1.1-LICENSE.txt)) and
-  libcurl 7.68.0 ([curl license](licenses/wake-helper/curl-LICENSE.txt)); both are old releases. Corresponding source: the
-  [4.0.7 release](https://github.com/samirmartins/vibelight-tizen/releases/tag/v4.0.7). This product includes software
-  developed by the OpenSSL Project for use in the OpenSSL Toolkit (http://www.openssl.org/). This product includes
-  cryptographic software written by Eric Young.
+- **Wake-on-LAN helper:** a Wake-only module in `resources/wake/` (GPL-3.0), built from `resources/wake/source/` with
+  Samsung's Emscripten SDK 1.39.4.7 ([build script](tools/wake/build.sh)). The sender (`wakeonlan.hpp`), its worker queue
+  (`dispatcher.hpp`, from `wasm/dispatcher/lib.hpp`) and the glue protection (`tools/wake/patch-embind-string.cjs`, which
+  adapts mmadej20 / BrightCraft pull request 185) are unchanged files of VibeLight 4.0.7
+  (`b59b80e17f72c41468deade14416e6f556942593`). No streaming, TLS or HTTP library is linked. The module statically includes
+  the SDK runtime: [Emscripten](licenses/wake-helper/Emscripten-LICENSE.txt), [musl](licenses/wake-helper/musl-COPYRIGHT.txt),
+  [libc++](licenses/wake-helper/libcxx-LICENSE.txt), [libc++abi](licenses/wake-helper/libcxxabi-LICENSE.txt) and
+  [compiler-rt](licenses/wake-helper/compiler-rt-LICENSE.txt). `wol-module.js` encloses that exact glue in
+  `packaging/wol-module.template.js`; its SHA-256 is pinned in `tools/package_wgt.py`.
 
 ## Bundled fonts and scripts
 

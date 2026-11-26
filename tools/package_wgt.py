@@ -15,8 +15,8 @@ OUT_DIR = Path(os.environ.get('VIBELIGHT_ARTIFACT_DIR', WORKSPACE)).resolve()
 if OUT_DIR == ROOT or ROOT in OUT_DIR.parents:
     raise ValueError('Installer output must stay outside the source checkout')
 RESOURCE_DIR = ROOT / 'resources/wake'
-WOL = ['moonlight-wasm.js','moonlight-wasm.js.mem','moonlight-wasm.wasm','moonlight-wasm.worker.js']
-WOL_GLUE_SHA256 = 'd1c9c6eb272ed464e90d27916c135cc63a494c7f9e5db4bf1e5451dab37b2dee'
+WOL = ['wake-helper.js','wake-helper.js.mem','wake-helper.wasm','wake-helper.worker.js']
+WOL_GLUE_SHA256 = 'e8dcd3b93353dd41d79f4225a05c25ed5e4aee9b043e4c60b2378817c85f6e24'
 UI = ROOT / 'ui'
 BUNDLE = ROOT / 'client/gateway/ui/app.bundle.js'
 PACKAGE_ID = 'VibeLightR'
@@ -48,7 +48,7 @@ def validate_assets(stage):
 def wake_module(glue):
     """Scope the reviewed glue without changing its WASM, worker or UDP binding."""
     if hashlib.sha256(glue).hexdigest()!=WOL_GLUE_SHA256:
-        raise ValueError('Wake helper glue differs from the reviewed 4.0.4 source')
+        raise ValueError('Wake helper glue differs from the reviewed build')
     template=(ROOT/'packaging/wol-module.template.js').read_text()
     marker='/* @CANONICAL_GLUE@ */'
     if template.count(marker)!=1:raise ValueError('Invalid wake helper template')
@@ -107,7 +107,7 @@ def prepare_stage(stage,variant='Normal'):
         if sha(RESOURCE_DIR/name)!=expected: raise ValueError('Modified canonical helper asset: '+name)
     for name in WOL:
         (stage/name).write_bytes((RESOURCE_DIR/name).read_bytes())
-    (stage/'wol-module.js').write_text(wake_module((RESOURCE_DIR/'moonlight-wasm.js').read_bytes()))
+    (stage/'wol-module.js').write_text(wake_module((RESOURCE_DIR/'wake-helper.js').read_bytes()))
     index = stage / 'index.html'
     html = index.read_text().replace('../client/gateway/ui/app.bundle.js', 'app.bundle.js')
     html = html.replace('  <script type="text/javascript" src="app.bundle.js"></script>',

@@ -11,7 +11,7 @@
   verify(!document.querySelector('script[src="wol-module.js"]'),'helper script disposed');
   verify(!window.__wolWorkersLive,'all helper workers terminated');
   verify(window.Module===sentinel&&window.handleMessage===message&&window.handlePromiseMessage===promise,'WebRTC globals untouched');
-  verify(!document.querySelector('iframe')&&!document.querySelector('script[src="moonlight-wasm.js"]'),'no iframe or global legacy runtime');
+  verify(!document.querySelector('iframe')&&!document.querySelector('script[src="wake-helper.js"]'),'no iframe or global legacy runtime');
  }
  var result;
  try{
@@ -25,7 +25,7 @@
    document.dispatchEvent(new Event('pointerlockchange'));clean();
   }
   verify(window.__wolInvocations.length===4,'each retry initializes its own private module');
-  verify(window.__wolInvocations.every(function(call){return call.mac==='12:34:56:78:9a:bc'&&call.broadcast===''&&call.mainReady&&call.native===window.tizentvwasm&&call.script.endsWith('/moonlight-wasm.js')&&call.wasm.endsWith('/moonlight-wasm.wasm');}),'original wake arguments, canonical workers and top-level native API preserved');
+  verify(window.__wolInvocations.every(function(call){return call.mac==='12:34:56:78:9a:bc'&&call.broadcast===''&&call.mainReady&&call.native===window.tizentvwasm&&call.script.endsWith('/wake-helper.js')&&call.wasm.endsWith('/wake-helper.wasm');}),'original wake arguments, canonical workers and top-level native API preserved');
   verify(nativeClicks===5&&window.__legacyInputs===0,'legacy callbacks never intercept the native mouse');
   window.isInGame=true;var rejected=false;
   try{await window.vibelightWake('12:34:56:78:9a:bc');}catch(_){rejected=true;}

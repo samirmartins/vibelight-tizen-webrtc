@@ -19,7 +19,7 @@ import sys
 Finding=namedtuple('Finding','rule where text')
 MARK='security-scan: allow'
 # Vendored, licensed or binary content is reviewed by its provenance record, not by this scan.
-SKIP_PREFIXES=('gateway/third_party/','licenses/','gateway/licenses/','resources/wake/','ui/static/')
+SKIP_PREFIXES=('gateway/third_party/','licenses/','gateway/licenses/','resources/wake/wake-helper','ui/static/')
 SKIP_SUFFIXES=('.png','.jpg','.gif','.ico','.svg','.wasm','.woff','.woff2','.ttf','.obu','.mem')
 ALLOWED_MAIL=re.compile(r'(@users\.noreply\.github\.com|@example\.(org|com|net)|\.invalid|\.test|@localhost)$',re.I)
 LINE_RULES={

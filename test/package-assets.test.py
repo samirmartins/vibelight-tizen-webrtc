@@ -81,19 +81,24 @@ class PackageAssets(unittest.TestCase):
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         with tempfile.TemporaryDirectory() as directory:
             stage=Path(directory);module.prepare_stage(stage)
-            glue=(stage/'moonlight-wasm.js').read_bytes()
+            glue=(stage/'wake-helper.js').read_bytes()
             self.assertEqual((stage/'wol-module.js').read_text(),module.wake_module(glue))
             self.assertIn(glue.decode(),(stage/'wol-module.js').read_text())
             with self.assertRaises(ValueError):module.wake_module(glue+b' ')
             (stage/'wol-module.js').unlink()
             with self.assertRaises(ValueError):module.validate_assets(stage)
-    def test_wake_helper_is_the_release_whose_wake_the_user_runs_on_the_tv(self):
-        import json
+    def test_wake_helper_is_the_reviewed_wake_only_build(self):
+        import hashlib,json
         spec=importlib.util.spec_from_file_location('package_wgt',ROOT/'tools/package_wgt.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        digest=lambda path:hashlib.sha256(path.read_bytes()).hexdigest()
         manifest=json.loads((ROOT/'resources/wake/manifest.json').read_text())
-        self.assertEqual(manifest['version'],'4.0.7')
-        self.assertTrue(manifest['source_url'].endswith('/v4.0.7'))
-        self.assertEqual(manifest['files']['moonlight-wasm.js'],module.WOL_GLUE_SHA256)
+        self.assertEqual(manifest['files']['wake-helper.js'],module.WOL_GLUE_SHA256)
         for name in module.WOL:self.assertIn(name,manifest['files'])
+        for name,expected in manifest['files'].items():self.assertEqual(digest(ROOT/'resources/wake'/name),expected,name)
+        for name,expected in manifest['sources'].items():self.assertEqual(digest(ROOT/'resources/wake/source'/name),expected,name)
+        for name in module.WOL:
+            data=(ROOT/'resources/wake'/name).read_bytes().lower()
+            for library in (b'openssl',b'libcurl',b'moonlight-common',b'libgamestream'):
+                self.assertNotIn(library,data,name+' links only the Wake sender')
 if __name__=='__main__':unittest.main()

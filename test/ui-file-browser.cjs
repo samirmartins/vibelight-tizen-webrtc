@@ -31,7 +31,7 @@ const root=path.resolve(__dirname,'..'),evidence=process.env.MOONLIGHT_TEST_OUTP
         document.querySelector('.webrtc-header-marker').textContent==='WebRTC' &&
         getComputedStyle(document.getElementById('webrtc-splash')).display==='none');
       document.documentElement.dataset.wakeReady=String(typeof window.__vibelightShell?.wake?.transport?.wake==='function');
-      document.documentElement.dataset.wakeLazy=String(!document.querySelector('script[src="moonlight-wasm.js"]'));
+      document.documentElement.dataset.wakeLazy=String(!document.querySelector('script[src="wake-helper.js"]'));
       document.documentElement.dataset.packageInfo=String(window.vibelightInfo?.version===${JSON.stringify(info.version)} &&
         window.vibelightInfo?.product==='vibelight-webrtc' &&
         window.vibelightInfo?.update?.repository===${JSON.stringify(info.update.repository)});

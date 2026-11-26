@@ -18,10 +18,10 @@
       });
     };
     var Module={
-      mainScriptUrlOrBlob:base+'moonlight-wasm.js',
+      mainScriptUrlOrBlob:base+'wake-helper.js',
       locateFile:function(path){return base+path;},
       preRun:[function(){
-        // main is needed for g_Instance, but a wake helper has no input events.
+        // The Wake helper registers no input events; block any the runtime might add.
         JSEvents.registerOrRemoveHandler=function(){return 0;};
         if(disposed){shouldRunNow=false;dispose();}
       }],

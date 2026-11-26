@@ -18,6 +18,8 @@ Candidates are named `VibeLight-WebRTC-<label>-<version>.wgt` and `.exe` (`pytho
 the label is `candidateLabel` in `packaging/release-channel.json` and the version is in `packaging/config.xml`. The update
 notice looks for exactly these names ([RELEASES.md](../packaging/RELEASES.md)), so publish them unrenamed. Neither the WASM
 checkout nor the old prototype is needed to package this client; `resources/wake/` holds the hash-verified Wake helper.
+The helper is rebuilt only when its source changes, with [tools/wake/build.sh](../tools/wake/build.sh); then update
+`resources/wake/manifest.json` and the glue hash in `tools/package_wgt.py`, and run `test/wol-helper-browser.cjs`.
 
 ## JavaScript and TV widget
 

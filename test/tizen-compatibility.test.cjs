@@ -21,7 +21,7 @@ test('all active packaged scripts and the lazy wake helper parse at the declared
     cp.execFileSync('python3',['-c','from pathlib import Path; from tools.package_wgt import prepare_stage; import sys; prepare_stage(Path(sys.argv[1]))',folder],{cwd:root,stdio:'pipe'});
     const html=fs.readFileSync(path.join(folder,'index.html'),'utf8');
     const files=[...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m=>m[1]).filter(p=>p!=='$WEBAPIS/webapis/webapis.js');
-    files.push('moonlight-wasm.js','moonlight-wasm.worker.js','wol-module.js');
+    files.push('wake-helper.js','wake-helper.worker.js','wol-module.js');
     for(const file of new Set(files))assert.doesNotThrow(()=>acorn.parse(fs.readFileSync(path.join(folder,file),'utf8'),{ecmaVersion:2018,sourceType:'script'}),file);
   }finally{fs.rmSync(folder,{recursive:true,force:true});}
 });

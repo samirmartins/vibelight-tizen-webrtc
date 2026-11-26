@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Packaged Wake helper over fake TV sockets</title></head>
+<body><canvas id="wasm_module" hidden></canvas><script src="fake-tv-sockets.js"></script><script src="wol-module.js"></script><script>
+'use strict';
+const sockets=[];new BroadcastChannel('fake-tv-sockets').onmessage=event=>sockets.push(event.data);
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),replies=new Map();
+let helper=null,finished=false;
+function report(result){if(finished)return;finished=true;fetch('/result',{method:'POST',body:JSON.stringify(result)});}
+function wake(id,mac,broadcast){return new Promise(resolve=>{replies.set(id,resolve);helper.wake(id,mac,broadcast);});}
+async function run(){
+  const runs=[];
+  for(const [id,mac,broadcast] of [[1,'12:34:56:78:9a:bc','192.168.3.255'],[2,'12:34:56:78:9a:bc',''],[3,'ff:ff:ff:ff:ff:ff','']]){
+    const before=sockets.length,reply=await wake(id,mac,broadcast);await wait(150);
+    runs.push({mac,broadcast,reply,sockets:sockets.slice(before)});
+  }
+  helper.dispose();report({status:'DONE',runs});
+}
+helper=window.vibelightCreateWakeModule({ready:()=>Promise.resolve().then(run).catch(error=>report({status:'FAIL',message:String(error)})),
+  failed:()=>report({status:'FAIL',message:'helper aborted'}),
+  result:(id,ok,message)=>{const resolve=replies.get(id);replies.delete(id);if(resolve)resolve({ok,message});}});
+setTimeout(()=>report({status:'FAIL',message:'timeout',sockets}),20000);
+</script></body></html>

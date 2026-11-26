@@ -13,7 +13,7 @@ controls.complete=function(){
  Module.postRun.forEach(function(fn){fn();});
 };
 controls.abort=function(){Module.onAbort();};
-controls.paths={worker:Module.mainScriptUrlOrBlob,wasm:Module.locateFile('moonlight-wasm.wasm')};`;
+controls.paths={worker:Module.mainScriptUrlOrBlob,wasm:Module.locateFile('wake-helper.wasm')};`;
 function factory(){
  const controls={installed:0,removed:0,terminated:0,main:0,live:0,workerProxy:false},module={page:true},message=()=>{},promise=()=>{};
  const scope={controls,URL,Promise,Error,Module:module,handleMessage:message,handlePromiseMessage:promise,
@@ -31,7 +31,7 @@ test('factory keeps Module/message callbacks private and blocks legacy input reg
  assert.deepEqual(f.events[1],[7,true,'Wake packet sent']);assert.equal(f.controls.args.broadcast,'','no subnet broadcast given: the global one only');
  f.helper.wake(8,'12:34:56:78:9a:bc','192.168.3.255');await Promise.resolve();
  assert.equal(f.controls.args.broadcast,'192.168.3.255','the TV subnet broadcast reaches the native call, as in WASM 4.0.7');
- assert.deepEqual({...f.controls.paths},{worker:'file:///package/moonlight-wasm.js',wasm:'file:///package/moonlight-wasm.wasm'});
+ assert.deepEqual({...f.controls.paths},{worker:'file:///package/wake-helper.js',wasm:'file:///package/wake-helper.wasm'});
  f.helper.dispose();assert.equal(f.controls.live,0);f.check();
 });
 test('cancelling initialization prevents late main/ready and cleans workers created by a late completion',()=>{
