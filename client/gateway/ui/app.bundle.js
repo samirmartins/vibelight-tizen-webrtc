@@ -12983,7 +12983,7 @@
       }
       function releaseIdentity(info) {
         var _a, _b, _c;
-        if ((info == null ? void 0 : info.product) !== "vibelight-webrtc" || info.applicationId !== "VibeLightR.WebRTC" || !["Normal", "ForceGM"].includes(info.variant)) return null;
+        if ((info == null ? void 0 : info.product) !== "vibelight-webrtc" || info.applicationId !== "VibeLightR.WebRTC" || !["Normal", "ForceGM", "GameMode"].includes(info.variant)) return null;
         const installed = version(info.version), repository = (_a = info.update) == null ? void 0 : _a.repository, tagPrefix = (_b = info.update) == null ? void 0 : _b.tagPrefix;
         const assetLabel = (_c = info.update) == null ? void 0 : _c.candidateLabel;
         if (typeof assetLabel !== "string" || !/^[A-Za-z0-9]{1,32}$/.test(assetLabel)) return null;
@@ -13015,7 +13015,7 @@
           if (!latest || !newer(latest, identity.installed) || !ownUrl(data.html_url, identity, "releases/tag/" + data.tag_name) || !Array.isArray(data.assets) || data.assets.length > 128) return null;
           const assets = data.assets.filter((asset) => (asset == null ? void 0 : asset.state) === "uploaded" && Number.isSafeInteger(asset.size) && asset.size > 0 && typeof asset.name === "string" && ownUrl(asset.browser_download_url, identity, "releases/download/" + data.tag_name + "/" + asset.name));
           const stem = "VibeLight-WebRTC-" + identity.assetLabel + "-" + label;
-          const tv = assets.some((asset) => asset.name === stem + (identity.variant === "ForceGM" ? "-ForceGM" : "") + ".wgt");
+          const tv = assets.some((asset) => asset.name === stem + ".wgt" || identity.variant === "ForceGM" && asset.name === stem + "-ForceGM.wgt");
           const pc = assets.some((asset) => asset.name === stem + ".exe");
           return tv && pc ? { version: label, url: identity.root + "/releases/tag/" + data.tag_name } : null;
         } catch (_) {

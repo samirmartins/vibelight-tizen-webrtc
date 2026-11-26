@@ -39,13 +39,25 @@ test('the ForceGM widget checks the same release for its own WGT and the shared 
   assert.notEqual(releaseIdentity(forced).key,releaseIdentity(info).key,'each variant remembers its own notice');
   const data=release(),stem='VibeLight-WebRTC-SamirMartins-0.2.0';
   const add=(r,name)=>r.assets.push({...r.assets[0],name,browser_download_url:root+'/releases/download/'+r.tag_name+'/'+name});
-  assert.equal(releaseForProduct(data,forced),null,'a release without the ForceGM WGT is not offered to ForceGM');
+  // Since 0.1.2 a release has one widget; a ForceGM identity takes it as well.
+  assert.equal(releaseForProduct(data,forced).version,'0.2.0','the single WGT plus the PC gateway is offered to ForceGM');
   add(data,stem+'-ForceGM.wgt');
   assert.equal(releaseForProduct(data,forced).version,'0.2.0','ForceGM WGT plus the PC gateway is offered');
   assert.equal(releaseForProduct(data,info).version,'0.2.0','the Normal variant still finds its own WGT');
   const onlyForced=release();onlyForced.assets[0].name=stem+'-ForceGM.wgt';onlyForced.assets[0].browser_download_url=root+'/releases/download/v0.2.0/'+stem+'-ForceGM.wgt';
   assert.equal(releaseForProduct(onlyForced,info),null,'Normal never takes the ForceGM WGT');
   assert.equal(releaseForProduct(onlyForced,forced).version,'0.2.0');
+});
+test('the game mode widget of 0.1.2 updates to the single WGT plus the PC gateway',()=>{
+  const game={...info,variant:'GameMode'};
+  assert.ok(releaseIdentity(game),'the GameMode variant has an update route');
+  assert.notEqual(releaseIdentity(game).key,releaseIdentity(info).key,'it remembers its own notice');
+  assert.equal(releaseForProduct(release(),game).version,'0.2.0');
+  const stem='VibeLight-WebRTC-SamirMartins-0.2.0',onlyForced=release();
+  onlyForced.assets[0].name=stem+'-ForceGM.wgt';onlyForced.assets[0].browser_download_url=root+'/releases/download/v0.2.0/'+stem+'-ForceGM.wgt';
+  assert.equal(releaseForProduct(onlyForced,game),null,'the game mode widget never takes a ForceGM file');
+  const noExe=release();noExe.assets.pop();
+  assert.equal(releaseForProduct(noExe,game),null,'the PC gateway is still required');
 });
 test('a newer stable release needs both the matching WebRTC WGT and the PC gateway',()=>{
   const next=releaseForProduct(release(),info);
