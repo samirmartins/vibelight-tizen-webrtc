@@ -931,7 +931,9 @@
             if (width > this.maxWidth() && !item.classList.contains("unsupported-resolution")) {
               item.classList.add("mdl-menu__item--full-bleed-divider", "unsupported-resolution");
               item.setAttribute("disabled", "disabled");
-              item.textContent = item.textContent + " [Unsupported]";
+              const label = item.querySelector(".resolution-option-label");
+              if (label) label.textContent = label.textContent + " [Unsupported]";
+              else item.textContent = item.textContent + " [Unsupported]";
             }
           });
         }
@@ -966,9 +968,10 @@
           return false;
         }
         warnResolution() {
-          var _a;
+          var _a, _b, _c;
           const { width, height, fps } = this.preferences.load();
           (_a = this.notices) == null ? void 0 : _a.resolutionFramerate({ width, height, fps });
+          (_c = (_b = this.notices) == null ? void 0 : _b.resolution) == null ? void 0 : _c.call(_b, { width, height });
         }
         // As the release: H.264 cannot carry HDR, so choosing it with HDR on switches HDR off, and HDR cannot be switched on
         // while H.264 (or an unknown codec) is selected.
@@ -1009,12 +1012,13 @@
           return true;
         }
         apply(value) {
-          var _a, _b, _c;
+          var _a, _b, _c, _d;
           this.value = { ...value };
           const d = this.document;
           const resolution = `${value.width}:${value.height}`;
           const resolutionItem = this.item(".videoResolutionMenu", resolution);
-          if (resolutionItem) d.getElementById("selectResolution").textContent = resolutionItem.textContent.trim();
+          const resolutionLabel = (_a = resolutionItem == null ? void 0 : resolutionItem.querySelector(".resolution-option-label")) != null ? _a : resolutionItem;
+          if (resolutionLabel) d.getElementById("selectResolution").textContent = resolutionLabel.textContent.trim();
           d.getElementById("selectResolution").dataset.value = resolution;
           const rate = String(value.fps);
           this.item(".videoFramerateMenu", rate) && (d.getElementById("selectFramerate").textContent = rate + " FPS");
@@ -1024,12 +1028,12 @@
           const slider = d.getElementById("bitrateSlider");
           slider.value = String(Math.max(0.5, Math.min(150, mbps)));
           const codec = String(value.codec || "h264").toUpperCase();
-          d.getElementById("selectCodec").textContent = (_a = codecLabels[codec]) != null ? _a : codecLabels.H264;
+          d.getElementById("selectCodec").textContent = (_b = codecLabels[codec]) != null ? _b : codecLabels.H264;
           d.getElementById("selectCodec").dataset.value = codec;
           for (const [id, on] of [["hdrModeSwitch", value.hdr === true], ["fullRangeSwitch", value.fullRange === true]]) {
             const input = d.getElementById(id);
             input.checked = on;
-            (_c = (_b = input.parentElement) == null ? void 0 : _b.classList) == null ? void 0 : _c.toggle("is-checked", on);
+            (_d = (_c = input.parentElement) == null ? void 0 : _c.classList) == null ? void 0 : _d.toggle("is-checked", on);
           }
           return this;
         }
@@ -1064,12 +1068,22 @@
         codec: "Warning: Selected codec may not be supported by your host PC and may significantly slow down performance!",
         hdrOnH264: "H.264 codec does not support the HDR profile.",
         hdrOffForH264: "HDR has been disabled due to unsupported H.264 codec.",
-        hdrNoCodec: "Selected codec does not support the HDR profile."
+        hdrNoCodec: "Selected codec does not support the HDR profile.",
+        // WebRTC (user decision 26/11/2026): Samsung lists 720p, 1080p and 4K for WebRTC game streaming, not 1440p.
+        experimental1440: "Experimental: Samsung does not list 1440p for WebRTC. If the picture fails, choose 1080p."
       };
       function createSettingsNotices({ say = () => {
       } } = {}) {
-        const shown = { resolutionFramerate: false, bitrate: false, audio: false, codec: false };
+        const shown = { resolutionFramerate: false, bitrate: false, audio: false, codec: false, experimental1440: false };
         return {
+          // WebRTC only: 1440p says once that it is experimental, and again only after another resolution was chosen.
+          resolution({ width, height }) {
+            const qhd = width === 2560 && height === 1440;
+            if (qhd && !shown.experimental1440) {
+              say(NOTICES.experimental1440, true);
+              shown.experimental1440 = true;
+            } else if (!qhd) shown.experimental1440 = false;
+          },
           resolutionFramerate({ width, height, fps }) {
             if (!shown.resolutionFramerate && width > 1920 && height > 1080 && fps > 60) {
               say(NOTICES.resolutionFramerate, true);
@@ -2088,7 +2102,7 @@
       const { RESOLUTIONS, FRAME_RATES, CODECS, AUDIO } = __require2("client/gateway/src/stream-profiles.mjs");
       var BITRATE_MIN = 0.5, BITRATE_MAX = 150, FINE = 0.5, COARSE = 5;
       var HOLD_GAP_MS = 400, HOLD_FAST_MS = 1e3;
-      var RESOLUTION_TEXT = { "854:480": "480p", "1280:720": "720p", "1920:1080": "1080p", "2560:1440": "1440p", "3840:2160": "4K" };
+      var RESOLUTION_TEXT = { "854:480": "480p", "1280:720": "720p", "1920:1080": "1080p", "2560:1440": "1440p (Experimental)", "3840:2160": "4K" };
       var CODEC_TEXT = { H264: "H.264", HEVC: "HEVC", AV1: "AV1" };
       var AUDIO_TEXT = { Stereo: "Stereo", "51Surround": "5.1 Surround Sound", "71Surround": "7.1 Surround Sound" };
       const EDITOR_ROWS = ["resolution", "frameRate", "bitrate", "codec", "hdr", "audio"];

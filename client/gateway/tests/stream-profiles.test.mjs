@@ -104,7 +104,9 @@ test('the profile editor model follows every key press like the release',{skip},
         const row=pick(next,[...wasm.ROWS,'bogus']),direction=pick(next,[-1,1,-3,0]);
         now+=pick(next,[0,50,300,500,900,1200]);
         assert.equal(b.adjust(row,direction),a.adjust(row,direction),`seed ${seed} step ${step}`);
-        assert.deepEqual(plain(b.rows()),plain(a.rows()),`rows ${seed}/${step}`);
+        // The only WebRTC difference: 1440p reads "1440p (Experimental)".
+        const release=plain(a.rows()).map(row=>({...row,...Object.fromEntries(['text','defaultText'].map(key=>[key,row[key]==='1440p'?'1440p (Experimental)':row[key]]))}));
+        assert.deepEqual(plain(b.rows()),release,`rows ${seed}/${step}`);
         assert.deepEqual(plain(b.profile()),plain(a.profile()));
         assert.equal(b.problem(),a.problem());assert.equal(b.hint(),a.hint());assert.equal(b.changed(),a.changed());
       }
@@ -119,4 +121,13 @@ test('describe lists the fields a profile sets, translated token by token, like 
   assert.deepEqual(plain(describeProfile(effective,words)),plain(wasm.describe(effective,words)));
   assert.deepEqual(plain(describeProfile(effective)),plain(wasm.describe(effective)));
   assert.deepEqual(plain(describeProfile({fields:{hdr:'host'},values:{hdr:false}})),plain(wasm.describe({fields:{hdr:'host'},values:{hdr:false}})));
+});
+
+test('the profile editor marks 1440p experimental beside its value',()=>{
+  const settings={resolution:'1920:1080',frameRate:'60',bitrate:30,codec:'H264',hdr:false,audio:'Stereo'};
+  const editor=createProfileEditor({profile:{resolution:'2560:1440'},settings});
+  assert.equal(editor.rows().find(row=>row.id==='resolution').text,'1440p (Experimental)');
+  const other=createProfileEditor({profile:{resolution:'3840:2160'},settings:{...settings,resolution:'2560:1440'}});
+  assert.equal(other.rows().find(row=>row.id==='resolution').text,'4K');
+  assert.equal(other.rows().find(row=>row.id==='resolution').defaultText,'1440p (Experimental)');
 });

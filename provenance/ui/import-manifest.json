@@ -251,9 +251,9 @@
     {
       "destination": "ui/index.html",
       "base_sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd",
-      "sha256": "b1c6ace7b00fa8082e5321822de8a429174fe5a18e09e32fd7cc381d8afa186f",
+      "sha256": "c0249d5dd9def913b874d5ed8eee1a2e9baeb51fa1f710fa19b73114c0508022",
       "insertion": "  <script type=\"text/javascript\" src=\"../client/gateway/ui/app.bundle.js\"></script>\n",
-      "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash.",
+      "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash. Mark 1440p Experimental in the resolution menu (WebRTC, user decision 26/11/2026: Samsung does not list 1440p for WebRTC game streaming).",
       "wasm_4_0_7_ports": [
         {
           "item": "wake.setting",
@@ -328,8 +328,8 @@
     },
     {
       "destination": "ui/platform/menu-translations.js",
-      "reason": "Translate source-specific live WebRTC diagnostic rows, the WebRTC-only pairing, gateway and dialog texts and the fixed public error messages.",
-      "sha256": "ce0bbb5c55814865ee2931cdf09bbaff6929f680e830c219211591a148827981",
+      "reason": "Translate source-specific live WebRTC diagnostic rows, the WebRTC-only pairing, gateway and dialog texts and the fixed public error messages. Translate the experimental 1440p notice and label.",
+      "sha256": "f4cf42a1d618b4e4c4b6770a0a82629be122cc9f6669cfeb2fa448a82b0f9d65",
       "wasm_4_0_7_ports": [
         {
           "item": "text.wording-4.0.7",

@@ -37,6 +37,15 @@ function check(name,value){checks.push({name,value});}
     assert(byId('hdrModeSwitch').checked===false&&byId('fullRangeSwitch').checked===false,'default switches off');
     check('defaults','1920x1080/60/30000/h264');
 
+    // 1440p carries the same Experimental badge as surround audio; the chosen label shows the resolution only.
+    const qhd=d.querySelector('.videoResolutionMenu .mdl-menu__item[data-value="2560:1440"]');
+    assert(qhd.querySelector('.badge.badge-experimental')?.textContent==='Experimental','1440p is marked Experimental in the menu');
+    assert(d.querySelectorAll('.videoResolutionMenu .badge-experimental').length===1,'only 1440p is marked');
+    click('.videoResolutionMenu .mdl-menu__item[data-value="2560:1440"]');
+    assert(byId('selectResolution').textContent==='2560 x 1440 (1440p)','the chosen 1440p label has no badge text: '+byId('selectResolution').textContent);
+    assert(value().bitrateKbps===40000,'1440p at 60 FPS applies the WebRTC default of 40 Mbps');
+    click('.videoResolutionMenu .mdl-menu__item[data-value="1920:1080"]');
+
     click('.videoResolutionMenu .mdl-menu__item[data-value="854:480"]');
     assert(value().width===854&&value().height===480,'resolution persisted');
     assert(byId('selectResolution').textContent==='854 x 480 (480p)','resolution label updated');

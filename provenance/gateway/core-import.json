@@ -2132,7 +2132,7 @@
     {
       "destination": "client/gateway/ui/settings-picture.mjs",
       "note": "Canonical Picture settings persist a patch against the latest shared preferences, preserving choices from other panes.",
-      "sha256": "6a4cbcaa705e1b315b89369135a7705eed018277235c72401867b3ff6eb8fad9"
+      "sha256": "a2484f88fedcdd0149bab86321a7bc5bae06e2631442b308d404cc7b7af99a9c"
     },
     {
       "destination": "client/gateway/ui/settings-sound.mjs",

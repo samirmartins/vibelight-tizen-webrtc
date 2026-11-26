@@ -52,7 +52,8 @@ export class PictureSettings {
       if(width>this.maxWidth()&&!item.classList.contains('unsupported-resolution')){
         item.classList.add('mdl-menu__item--full-bleed-divider','unsupported-resolution');
         item.setAttribute('disabled','disabled');
-        item.textContent=item.textContent+' [Unsupported]';
+        const label=item.querySelector('.resolution-option-label');
+        if(label)label.textContent=label.textContent+' [Unsupported]';else item.textContent=item.textContent+' [Unsupported]';
       }
     });
   }
@@ -84,7 +85,10 @@ export class PictureSettings {
     }
     return false;
   }
-  warnResolution(){const {width,height,fps}=this.preferences.load();this.notices?.resolutionFramerate({width,height,fps});}
+  warnResolution(){
+    const {width,height,fps}=this.preferences.load();
+    this.notices?.resolutionFramerate({width,height,fps});this.notices?.resolution?.({width,height});
+  }
   // As the release: H.264 cannot carry HDR, so choosing it with HDR on switches HDR off, and HDR cannot be switched on
   // while H.264 (or an unknown codec) is selected.
   chooseCodec(value){
@@ -118,7 +122,9 @@ export class PictureSettings {
     const d=this.document;
     const resolution=`${value.width}:${value.height}`;
     const resolutionItem=this.item('.videoResolutionMenu',resolution);
-    if(resolutionItem)d.getElementById('selectResolution').textContent=resolutionItem.textContent.trim();
+    // A marked option (1440p, Experimental) shows its label without the badge, as the audio options do.
+    const resolutionLabel=resolutionItem?.querySelector('.resolution-option-label')??resolutionItem;
+    if(resolutionLabel)d.getElementById('selectResolution').textContent=resolutionLabel.textContent.trim();
     d.getElementById('selectResolution').dataset.value=resolution;
     const rate=String(value.fps);
     this.item('.videoFramerateMenu',rate)&&(d.getElementById('selectFramerate').textContent=rate+' FPS');

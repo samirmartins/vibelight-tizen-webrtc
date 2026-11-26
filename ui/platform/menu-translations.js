@@ -835,6 +835,8 @@ var MenuTranslations = [
   ["Starting video and audio...", "Iniciando vídeo e áudio...", "Iniciando vídeo y audio..."],
   ["Closing the game on the PC...", "Fechando o jogo no PC...", "Cerrando el juego en el PC..."],
   ["This game is unavailable. Use Refresh PC and library and try again.", "Este jogo está indisponível. Use Atualizar PC e biblioteca e tente novamente.", "Este juego no está disponible. Usa Actualizar PC y biblioteca e inténtalo de nuevo."],
+  ["Experimental: Samsung does not list 1440p for WebRTC. If the picture fails, choose 1080p.", "Experimental: a Samsung não lista 1440p para WebRTC. Se a imagem falhar, escolha 1080p.", "Experimental: Samsung no incluye 1440p para WebRTC. Si la imagen falla, elige 1080p."],
+  ["1440p (Experimental)", "1440p (Experimental)", "1440p (Experimental)"],
   ["Experimental: 120 FPS depends on your TV and PC. If the picture freezes, choose 60 FPS.", "Experimental: o 120 FPS depende da sua TV e do PC. Se a imagem travar, escolha 60 FPS.", "Experimental: los 120 FPS dependen de tu televisor y de tu PC. Si la imagen se congela, elige 60 FPS."],
   ["The last 120 FPS start did not finish. Back to 60 FPS.", "O último início em 120 FPS não terminou. Voltando para 60 FPS.", "El último inicio a 120 FPS no terminó. Se vuelve a 60 FPS."],
   ["120 FPS is not available on this display. Using 60 FPS.", "O 120 FPS não está disponível nesta tela. Usando 60 FPS.", "Los 120 FPS no están disponibles en esta pantalla. Se usan 60 FPS."],

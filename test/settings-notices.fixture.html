@@ -61,8 +61,13 @@ function assert(ok,message){if(!ok)throw Error(message);}
   assert(prefs().codec==='h264'&&prefs().hdr===false&&hdr.checked===false,'the codec is H.264 and HDR is off');
   checks.push('HDR and codec');
 
-  // A common resolution and rate are silent.
-  picture.select('resolution','2560:1440');picture.select('framerate','60');assert(take().length===0,'1440p at 60 FPS is silent');
+  // A common resolution and rate are silent; 1440p (not listed by Samsung for WebRTC) says once that it is experimental.
+  picture.select('resolution','1920:1080');picture.select('framerate','60');assert(take().length===0,'1080p at 60 FPS is silent');
+  picture.select('resolution','2560:1440');t=take();
+  assert(t.length===1&&t[0][0]==='Experimental: Samsung does not list 1440p for WebRTC. If the picture fails, choose 1080p.'&&t[0][1]===5000,
+    '1440p shows the experimental notice for 5 s: '+JSON.stringify(t));
+  picture.select('framerate','30');assert(take().length===0,'a frame rate change at 1440p is silent');
+  picture.select('resolution','1920:1080');picture.select('resolution','2560:1440');assert(take().length===1,'again after leaving 1440p');
   checks.push('resolution and frame rate');
 
   assert(errors.length===0,'browser errors: '+errors.join(' | '));

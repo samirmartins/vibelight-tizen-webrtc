@@ -5,7 +5,8 @@ import {RESOLUTIONS,FRAME_RATES,CODECS,AUDIO} from './stream-profiles.mjs';
 
 var BITRATE_MIN = 0.5, BITRATE_MAX = 150, FINE = 0.5, COARSE = 5;
 var HOLD_GAP_MS = 400, HOLD_FAST_MS = 1000;
-var RESOLUTION_TEXT = {'854:480': '480p', '1280:720': '720p', '1920:1080': '1080p', '2560:1440': '1440p', '3840:2160': '4K'};
+// Local difference: 1440p is marked experimental in WebRTC (Samsung does not list it for WebRTC game streaming).
+var RESOLUTION_TEXT = {'854:480': '480p', '1280:720': '720p', '1920:1080': '1080p', '2560:1440': '1440p (Experimental)', '3840:2160': '4K'};
 var CODEC_TEXT = {H264: 'H.264', HEVC: 'HEVC', AV1: 'AV1'};
 var AUDIO_TEXT = {Stereo: 'Stereo', '51Surround': '5.1 Surround Sound', '71Surround': '7.1 Surround Sound'};
 export const EDITOR_ROWS = ['resolution', 'frameRate', 'bitrate', 'codec', 'hdr', 'audio'];

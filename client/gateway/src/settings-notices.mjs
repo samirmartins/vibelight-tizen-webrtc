@@ -12,11 +12,19 @@ export const NOTICES={
   hdrOnH264:'H.264 codec does not support the HDR profile.',
   hdrOffForH264:'HDR has been disabled due to unsupported H.264 codec.',
   hdrNoCodec:'Selected codec does not support the HDR profile.',
+  // WebRTC (user decision 26/11/2026): Samsung lists 720p, 1080p and 4K for WebRTC game streaming, not 1440p.
+  experimental1440:'Experimental: Samsung does not list 1440p for WebRTC. If the picture fails, choose 1080p.',
 };
 
 export function createSettingsNotices({say=()=>{}}={}){
-  const shown={resolutionFramerate:false,bitrate:false,audio:false,codec:false};
+  const shown={resolutionFramerate:false,bitrate:false,audio:false,codec:false,experimental1440:false};
   return {
+    // WebRTC only: 1440p says once that it is experimental, and again only after another resolution was chosen.
+    resolution({width,height}){
+      const qhd=width===2560&&height===1440;
+      if(qhd&&!shown.experimental1440){say(NOTICES.experimental1440,true);shown.experimental1440=true;}
+      else if(!qhd)shown.experimental1440=false;
+    },
     resolutionFramerate({width,height,fps}){
       if(!shown.resolutionFramerate&&width>1920&&height>1080&&fps>60){say(NOTICES.resolutionFramerate,true);shown.resolutionFramerate=true;}
       else if(shown.resolutionFramerate&&(width<=1920||height<=1080||fps<=60))shown.resolutionFramerate=false;
