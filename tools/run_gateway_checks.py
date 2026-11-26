@@ -49,6 +49,7 @@ CASES={
  'HostMac':[],
  'LogRedaction':[],
  'UiPreferences':PRIVATE+['gateway/src/gateway/UiPreferences.cpp'],
+ 'TvLabels':PRIVATE+['gateway/src/gateway/TvLabels.cpp'],
  'MoonlightInputBridgeV2':['gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp'],
  'ProtocolBridgeProbe':COMMON+CONFIG,
 }
