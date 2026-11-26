@@ -67,7 +67,7 @@ function check(name,value){checks.push({name,value});}
       byId('wakeClose').click();await wait(20);
       shell.library.close?.();shell.hosts.open();await wait(30);
       shell.hosts.showDetails(entry);await wait(30);
-      noEnglish(code+' PC details',byId('hostDetailsDialog'));byId('closeHostDetails').click();
+      noEnglish(code+' PC details',d.getElementById('hostDetailsDialog-'+entry.fingerprint));byId('closeHostDetails').click();
       shell.maintenance.openRestore();await wait(30);noEnglish(code+' restore dialog',byId('restoreDefaultsDialogText'));shell.maintenance.close();
       shell.maintenance.openRemoveHosts();await wait(30);noEnglish(code+' remove PCs dialog',byId('deleteHostDialogText'));shell.maintenance.close();
       shell.maintenance.openHostDelete(entry);await wait(30);noEnglish(code+' remove one PC dialog',byId('deleteHostDialogText'));shell.maintenance.close();

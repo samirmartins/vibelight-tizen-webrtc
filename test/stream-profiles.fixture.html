@@ -123,10 +123,10 @@ function check(name,value){checks.push({name,value});}
 
     // ---- PC profile from the PC card menu ----
     shell.library.back();await wait(500);
-    byId('host-menu-'+FP).click();await wait(30);
-    assert(byId('host-menu-profile-'+FP),'the PC menu has a Stream profile entry');
-    assert(byId('host-menu-profile-'+FP).textContent==='Stream profile','entry label');
-    byId('host-menu-profile-'+FP).click();await wait(80);
+    byId('hostMenuButton-'+FP).click();await wait(30);
+    assert(byId('streamProfile-192.168.50.10'),'the PC menu has a Stream profile entry');
+    assert(byId('streamProfile-192.168.50.10').textContent==='Stream profile','entry label');
+    byId('streamProfile-192.168.50.10').click();await wait(200);
     assert(dialog.open&&byId('streamProfileTitle').textContent==='PC profile — 192.168.50.10','PC profile title, got '+byId('streamProfileTitle').textContent);
     await press('ArrowDown');await press('ArrowDown');await press('ArrowRight');
     assert(row('bitrate')[1]==='◀ 30 Mbps ▶','bitrate row');

@@ -41,12 +41,13 @@ function assert(ok,message){if(!ok)throw Error(message);}
 
   hosts.runningId=entry=>entry.fingerprint===A.fingerprint?7:0;
   hosts.showDetails(A);
-  const text=byId('hostDetailsText').textContent;
-  assert(byId('hostDetailsTitle').textContent==='Host Details','title as the release');
-  assert(text==='Name: GAMING-PC\nState: ONLINE\nActive Address: 192.168.0.7:8000\nMAC Address: aa:bb:cc:dd:ee:01\nPair State: PAIRED\nRunning Game ID: 7\nFingerprint: '+A.fingerprint,'details in the release layout: '+JSON.stringify(text));
+  const text=byId('hostDetailsDialogText-'+A.fingerprint).textContent;
+  assert(byId('hostDetailsDialogTitle-'+A.fingerprint).textContent==='Host Details','title as the release');
+  assert(text==='Name: GAMING-PC\nState: ONLINE\nActive Address: 192.168.0.7:8000\nUUID: '+A.fingerprint+'\nLocal Address: NULL\nMAC Address: aa:bb:cc:dd:ee:01\nPair State: PAIRED\nRunning Game ID: 7\nHTTP Port: NULL\nHTTPS Port: NULL','details in the release layout: '+JSON.stringify(text));
   byId('closeHostDetails').click();
   hosts.showDetails(B);
-  assert(/^Name: 192\.168\.0\.8\nState: OFFLINE\n/.test(byId('hostDetailsText').textContent)&&!/MAC Address/.test(byId('hostDetailsText').textContent),'an unanswered PC shows its address and no MAC line');
+  const other=byId('hostDetailsDialogText-'+B.fingerprint).textContent;
+  assert(/^Name: 192\.168\.0\.8\nState: OFFLINE\n/.test(other)&&/MAC Address: NULL/.test(other),'an unanswered PC shows its address and a NULL MAC, as the release');
   byId('closeHostDetails').click();
   checks.push('details');
 

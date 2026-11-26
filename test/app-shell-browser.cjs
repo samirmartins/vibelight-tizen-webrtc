@@ -16,6 +16,14 @@ const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs
     }
     if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html'});res.end(fs.readFileSync(path.join(__dirname,process.env.VIBELIGHT_BROWSER_FIXTURE||'app-shell.fixture.html')));return;}
     const url=decodeURIComponent(req.url.split('?')[0]);
+    // Parity fixtures read the pinned WASM release as text, through the read-only reference helper.
+    if(url.startsWith('/wasm/')){
+      try{const reference=require('./wasm-reference.cjs');
+        if(!reference.current.available()||url.includes('..')){res.writeHead(404);res.end();return;}
+        res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});res.end(reference.current.read(url.slice('/wasm/'.length)));
+      }catch(_){res.writeHead(404);res.end();}
+      return;
+    }
     let file=null;
     if(url.startsWith('/ui/'))file=path.join(root,url.slice(1));
     else if(url.startsWith('/client/'))file=path.join(root,url.slice(1));

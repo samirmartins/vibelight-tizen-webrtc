@@ -172,7 +172,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     if(libraryAvailable())library.toggleFavorite();else if(!nav.navigation.isRunning()&&hosts.isOpen())hosts.press();else input('press');};
   const menuGamepad=new MenuGamepad({pads:()=>scope.navigator?.getGamepads?.()??[],clock:scope,
     context:()=>quickHelp.isOpen()?'quick-help':game.startup.activeState?'startup':document.querySelector('dialog[open]')?.id??
-      (nav.navigation.isRunning()?nav.navigation.current():headerFocus?'header':library.isOpen()?'library:'+library.zone:hosts.menu()?.id??'hosts'),
+      (nav.navigation.isRunning()?nav.navigation.current():headerFocus?'header':library.isOpen()?'library:'+library.zone:'hosts'),
     onStart:index=>{if(quickHelp.isOpen())quickHelp.close();else if(!modalOpen())quickHelp.open(index);},
     onGuide:index=>{if(!modalOpen()&&!quickHelp.isOpen())guide.openNavigation(index);},
     onInput:detail=>scope.dispatchEvent?.(new CustomEvent('gamepadinputchanged',{detail})),
@@ -248,10 +248,10 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
       if(action==='down'||action==='back'){paintHeader(null);hosts.paint();return;}
       if(['left','right','up'].includes(action)){const step=action==='right'?1:-1;paintHeader(items[(index+step+items.length)%items.length]);return;}
     }
-    if(action==='up'&&hosts.isOpen()&&!hosts.menu()&&hosts.cardIds().indexOf(hosts.focusId)<5){
+    if(action==='up'&&hosts.isOpen()&&hosts.cardIds().indexOf(hosts.focusId)<5){
       paintHeader(headerItems()[0]);return;
     }
-    if(hosts.isOpen()){if(action==='back'){if(!hosts.closeMenu())appActions.open('exit');}else hosts.input(action);return;}
+    if(hosts.isOpen()){if(action==='back')appActions.open('exit');else hosts.input(action);return;}
     if(action==='back')appActions.open('exit');
   };
   document.addEventListener('keydown',onKey);

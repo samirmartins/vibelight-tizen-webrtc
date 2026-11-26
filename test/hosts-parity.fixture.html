@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PC card, menu and details against the WASM release</title></head>
+<body style="margin:0"><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+// The PC list must look and behave like WASM 4.0.7: the card, its menu dialog and the details dialog. The release's own
+// functions are read from the pinned release (addHostToGrid, hostMenuDialog, hostDetailsDialog) and run on a PC; the app's
+// result for the same PC must be the same tree, attribute by attribute.
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function assert(ok,message){if(!ok)throw Error(message);}
+function extract(source,name){
+  const start=source.search(new RegExp('^function '+name+'\\(','m'));
+  if(start<0)throw Error('function not found: '+name);
+  let depth=0,i=source.indexOf('{',start);
+  for(;i<source.length;i++){if(source[i]==='{')depth++;else if(source[i]==='}'&&--depth===0)break;}
+  return source.slice(start,i+1);
+}
+function style(value){return value.split(';').map(part=>part.trim().replace(/\s*:\s*/,':')).filter(Boolean).sort().join(';');}
+function ser(node){
+  if(node.nodeType===3){const text=node.textContent.replace(/\s+/g,' ').trim();return text?JSON.stringify(text):'';}
+  if(node.nodeType!==1)return '';
+  const value=a=>a.name==='style'?style(a.value):a.name==='class'?a.value.split(/\s+/).filter(name=>name!=='hovered').join(' '):a.value;
+  const attrs=[...node.attributes].map(a=>a.name+'='+JSON.stringify(value(a))).sort().join(' ');
+  const tag=node.tagName.toLowerCase();
+  return '<'+tag+(attrs?' '+attrs:'')+'>'+[...node.childNodes].map(ser).join('')+'</'+tag+'>';
+}
+(async()=>{const result={status:'FAIL',checks};try{
+  const frame=document.getElementById('ui');
+  await new Promise(resolve=>{frame.onload=resolve;});
+  const w=frame.contentWindow,d=frame.contentDocument;
+  for(let i=0;i<60&&!w.__vibelightShell;i++)await wait(50);
+  const shell=w.__vibelightShell;assert(shell,'actual product bundle did not boot');
+  const response=await fetch('/wasm/platform/index.js');assert(response.ok,'the WASM release source is not available');
+  const source=await response.text();
+  // The release's functions run with their own stubs for the navigation engine and the PC registry, so the page's engine is untouched.
+  const names=['updateHostStatusIndicator','addHostToGrid','hostMenuActions','hostMenuDialog','hostDetailsDialog'];
+  const stubs={hostChosen(){},WakeHost:{hostUpdated(){},open(){}},hosts:{},isClickPrevented:false,Navigation:{push(){},pop(){},switch(){}},
+    Views:{HostMenuDialog:{}},saveHosts(){},snackbarLogLong(){},endBackgroundPollingOfHost(){},openStreamProfileEditor(){},deleteHostDialog(){},
+    dialogPolyfill:{registerDialog(){}},MenuDialogs:undefined};
+  const wasmFns=new w.Function(...Object.keys(stubs),names.map(name=>extract(source,name)).join('\n')+';return {'+names.join(',')+'};')(...Object.values(stubs));
+  w.isDialogOpen=false;
+  const UID='a'.repeat(64),NAME='My PC';
+  const scenarios=[['online and paired',true,true],['offline',false,true],['online, not paired',true,false],['a long name',true,true,'A very long computer name over 26 chars']];
+  for(const [label,online,paired,name=NAME] of scenarios){
+    // The release.
+    const host={serverUid:UID,hostname:name,online,paired,currentGame:0,address:'192.168.50.10',externalPort:47984,localAddress:'192.168.50.10',
+      macAddress:'12:34:56:78:9A:BC',httpPort:47989,httpsPort:47984};
+    wasmFns.addHostToGrid(host,false);
+    // The release's background poll then applies the status and the inactive look of the card.
+    wasmFns.updateHostStatusIndicator(host);d.getElementById('host-'+UID).classList.toggle('host-cell-inactive',!host.online);
+    const wasm={card:ser(d.getElementById('host-container-'+UID))};
+    d.getElementById('host-container-'+UID).remove();
+    wasmFns.hostMenuDialog(host);wasm.menu=ser(d.getElementById('hostMenuDialogOverlay-'+UID));d.getElementById('hostMenuDialogOverlay-'+UID).remove();
+    wasmFns.hostDetailsDialog(host);wasm.details=ser(d.getElementById('hostDetailsDialogOverlay-'+UID));d.getElementById('hostDetailsDialogOverlay-'+UID).remove();w.isDialogOpen=false;
+    // The app.
+    shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:UID,deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+    shell.hosts.check=async()=>({online,paired,name,mac:'12:34:56:78:9a:bc'});
+    shell.hosts.runningId=()=>0;shell.hosts.mac=()=>'12:34:56:78:9a:bc';
+    shell.hosts.render();shell.hosts.refreshStatus();await wait(80);
+    const ours={card:ser(d.getElementById('host-container-'+UID))};
+    d.getElementById('hostMenuButton-'+UID).click();await wait(40);
+    const menu=d.getElementById('hostMenuDialogOverlay-'+UID);assert(menu,label+': the menu dialog opens from the card button');
+    ours.menu=ser(menu);
+    d.getElementById('closeHostMenu').click();await wait(30);
+    assert(!d.getElementById('hostMenuDialogOverlay-'+UID),label+': Close removes the menu dialog');
+    d.getElementById('hostMenuButton-'+UID).click();await wait(30);
+    d.getElementById('viewDetails-'+name).click();await wait(200);
+    const details=d.getElementById('hostDetailsDialogOverlay-'+UID);assert(details,label+': View Details opens the details dialog');
+    // The values differ by nature (the app does not see the PC's ports); the lines, their order and the markup are the release's.
+    const labels=text=>text.split('\n').map(line=>line.split(':')[0]);
+    const wasmText=(wasm.details.match(/"Name: [^"]*"/)||[''])[0].replace(/^"|"$/g,''),ourText=d.getElementById('hostDetailsDialogText-'+UID).textContent;
+    const strip=html=>html.replace(/<p([^>]*)>"[^<]*"<\/p>/,'<p$1>TEXT</p>');
+    ours.details=ser(details);
+    assert(strip(ours.details)===strip(wasm.details),label+': details markup differs\nWASM: '+strip(wasm.details)+'\nAPP:  '+strip(ours.details));
+    assert(labels(ourText).join('|')==='Name|State|Active Address|UUID|Local Address|MAC Address|Pair State|Running Game ID|HTTP Port|HTTPS Port','details lines: '+labels(ourText).join('|'));
+    d.getElementById('closeHostDetails').click();await wait(30);
+    assert(ours.card===wasm.card,label+': card differs\nWASM: '+wasm.card+'\nAPP:  '+ours.card);
+    assert(ours.menu===wasm.menu,label+': menu dialog differs\nWASM: '+wasm.menu+'\nAPP:  '+ours.menu);
+    checks.push(label);
+    shell.trust.forget?.(UID);shell.hosts.render();
+  }
+  result.status='PASS';result.code='HOSTS_PARITY_OK';
+}catch(error){result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);}
+fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});})();
+</script></body></html>

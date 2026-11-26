@@ -4,6 +4,14 @@
 import {endpoint} from '../src/trust-store.mjs';
 import {parseGatewayAddress,formatEndpoint} from '../src/gateway-address.mjs';
 
+// The release's navigation marks the control that has the focus as 'hovered'; the same mark follows the focus here.
+function markFocus(buttons){
+  for(const button of buttons){
+    button.addEventListener('focus',()=>button.classList.add('hovered'));
+    button.addEventListener('blur',()=>button.classList.remove('hovered'));
+  }
+}
+
 export class HostsScreen {
   constructor({document=globalThis.document,trust,pairingFactory,onOpen=()=>{},scope=globalThis,
     discoveryFactory=null,networkInfo=null,crypto=globalThis.crypto,preferences=null,onDelete=()=>{},onWake=()=>{},onRefresh=()=>{},onProfile=()=>{},
@@ -46,15 +54,7 @@ export class HostsScreen {
     return true;
   }
   cards(){return [...this.document.querySelectorAll('#host-grid .host-container, #addHostContainer')];}
-  toggleMenu(card,entry){
-    const panel=entry.menuPanel,wasOpen=panel&&!panel.hidden;
-    this.closeMenu();this.focusId=card.id;this.paint();
-    if(panel&&!wasOpen){panel.hidden=false;panel.style.display='flex';panel.querySelector('button')?.focus();}
-    return panel?!panel.hidden:false;
-  }
-  menu(){return [...this.document.querySelectorAll('#host-grid [id^="host-menu-panel-"]')].find(panel=>!panel.hidden)??null;}
-  closeMenu(){const panel=this.menu();if(!panel)return false;panel.hidden=true;panel.style.display='none';this.el(this.focusId)?.focus();return true;}
-  press(){const card=this.el(this.focusId);const button=card?.querySelector('.host-menu-button');if(!button)return false;button.click();return true;}
+  press(){const card=this.el(this.focusId);const button=card?.querySelector('.host-menu');if(!button)return false;button.click();return true;}
   // One check of every saved PC per visit to the list, as the release does; leaving the list drops the answers still due.
   names(){try{return JSON.parse(this.scope.localStorage.getItem('vibelight.webrtc.host-names.v1'))||{};}catch(_){return {};}}
   rememberName(entry,name){
@@ -84,6 +84,9 @@ export class HostsScreen {
     const state=this.states.get(entry.fingerprint),id=entry.fingerprint;
     const indicator=this.el('host-status-'+id),hint=this.el('host-wake-'+id),cell=this.el('host-'+id),text=this.el('host-container-'+id)?.querySelector('.host-text');
     if(text){text.textContent=this.displayName(entry);text.classList.toggle('disable-animation',text.textContent.length<=26);}
+    const card=this.el('host-container-'+id),menuButton=this.el('hostMenuButton-'+id);
+    if(card)card.setAttribute('aria-label',this.displayName(entry));
+    if(menuButton)menuButton.setAttribute('aria-label',this.displayName(entry)+' menu');
     if(hint)hint.textContent=state?.online===true?'PC menu · Wake-on-LAN':'Offline · OK: Wake PC';
     if(cell)cell.classList.toggle('host-cell-inactive',state?.online===false);
     if(!indicator)return;
@@ -92,28 +95,57 @@ export class HostsScreen {
     else if(!state.paired){indicator.style.display='block';indicator.textContent='lock';}
     else{indicator.style.display='none';indicator.textContent='';}
   }
-  showDetails(entry){
-    let overlay=this.el('hostDetailsOverlay');
-    if(!overlay){
-      overlay=this.document.createElement('div');
-      overlay.id='hostDetailsOverlay';overlay.className='dialog-overlay';overlay.style.display='none';
-      const dialog=this.document.createElement('dialog');dialog.id='hostDetailsDialog';dialog.className='mdl-dialog';
-      const title=this.document.createElement('h3');title.id='hostDetailsTitle';title.className='mdl-dialog__title';title.textContent='Host Details';
-      const content=this.document.createElement('div');content.id='hostDetailsText';content.className='mdl-dialog__content host-details-text';
-      content.style.whiteSpace='pre-wrap';
-      const actions=this.document.createElement('div');actions.className='mdl-dialog__actions';
-      const close=this.document.createElement('button');close.type='button';close.id='closeHostDetails';
-      close.className='mdl-button mdl-js-button mdl-button--raised';close.textContent='Close';
-      close.addEventListener('click',()=>{dialog.close();overlay.style.display='none';this.scope.isDialogOpen=false;});
-      actions.appendChild(close);dialog.append(title,content,actions);overlay.appendChild(dialog);this.document.body.appendChild(overlay);
-      dialog.addEventListener('cancel',event=>{event.preventDefault();close.click();});
+  // The release's menu dialog of a PC card (platform/index.js, hostMenuDialog) with its actions in the release's order.
+  openMenu(entry){
+    const d=this.document,uid=entry.fingerprint,name=this.displayName(entry);
+    if(this.scope.isDialogOpen||this.el('hostMenuDialogOverlay-'+uid))return false;
+    const make=(tag,attrs={},text)=>{const node=d.createElement(tag);for(const key of Object.keys(attrs))node.setAttribute(key,attrs[key]);if(text!==undefined)node.textContent=text;return node;};
+    const overlay=make('div',{id:'hostMenuDialogOverlay-'+uid,class:'dialog-overlay'});d.body.appendChild(overlay);
+    const dialog=make('dialog',{id:'hostMenuDialog-'+uid,class:'mdl-dialog'});overlay.appendChild(dialog);
+    dialog.appendChild(make('h3',{id:'hostMenuDialogTitle-'+uid,class:'mdl-dialog__title'},name));
+    const content=make('div',{class:'mdl-dialog__content'});dialog.appendChild(content);
+    const close=()=>{overlay.style.display='none';if(dialog.open)dialog.close();overlay.remove();this.scope.isDialogOpen=false;};
+    const actions=[['refreshApps-'+name,'Refresh games',()=>this.onRefresh(entry)],
+      ['wakeHost-'+name,'Wake PC (Wake-on-LAN)',()=>this.scope.setTimeout(()=>this.onWake(entry),100)],
+      ['streamProfile-'+name,'Stream profile',()=>this.scope.setTimeout(()=>this.onProfile(entry),100)],
+      ['deleteHost-'+name,'Delete PC',()=>this.scope.setTimeout(()=>this.onDelete(entry),100)],
+      ['viewDetails-'+name,'View Details',()=>this.scope.setTimeout(()=>this.showDetails(entry),100)]];
+    const buttonClass='mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect';
+    for(const [id,text,action] of actions){
+      const button=make('button',{type:'button',id,class:buttonClass},text);
+      button.addEventListener('click',()=>{action();close();});
+      content.appendChild(button);
     }
-    const state=this.states.get(entry.fingerprint),mac=state?.mac??this.mac(entry),running=this.runningId(entry)||0;
-    this.el('hostDetailsText').textContent=['Name: '+this.displayName(entry),(state?.online===true?'State: ONLINE':'State: OFFLINE'),
-      'Active Address: '+(String(entry.host).includes(':')?'['+entry.host+']':entry.host)+':'+entry.port,...(mac?['MAC Address: '+mac]:[]),
-      'Pair State: '+(state?.paired===false?'UNPAIRED':'PAIRED'),'Running Game ID: '+running,'Fingerprint: '+entry.fingerprint].join('\n');
-    overlay.style.display='flex';this.el('hostDetailsDialog').showModal();this.scope.isDialogOpen=true;
-    this.el('closeHostDetails').focus();
+    const bar=make('div',{class:'mdl-dialog__actions'});dialog.appendChild(bar);
+    const closeButton=make('button',{type:'button',id:'closeHostMenu',class:buttonClass},'Close');
+    closeButton.addEventListener('click',close);bar.appendChild(closeButton);
+    markFocus([...content.querySelectorAll('button'),closeButton]);
+    overlay.style.display='flex';dialog.showModal();this.scope.isDialogOpen=true;
+    content.querySelector('button')?.focus();
+    return true;
+  }
+  // The release's details dialog (hostDetailsDialog). The PC's ports and local address are not known to the TV, so they read NULL.
+  showDetails(entry){
+    const d=this.document,uid=entry.fingerprint;
+    if(this.el('hostDetailsDialogOverlay-'+uid))return false;
+    const make=(tag,attrs={},text)=>{const node=d.createElement(tag);for(const key of Object.keys(attrs))node.setAttribute(key,attrs[key]);if(text!==undefined)node.textContent=text;return node;};
+    const state=this.states.get(uid),mac=state?.mac??this.mac(entry),running=this.runningId(entry)||0;
+    const overlay=make('div',{id:'hostDetailsDialogOverlay-'+uid,class:'dialog-overlay'});d.body.appendChild(overlay);
+    const dialog=make('dialog',{id:'hostDetailsDialog-'+uid,class:'mdl-dialog'});overlay.appendChild(dialog);
+    dialog.appendChild(make('h3',{id:'hostDetailsDialogTitle-'+uid,class:'mdl-dialog__title'},'Host Details'));
+    const content=make('div',{class:'mdl-dialog__content'});dialog.appendChild(content);
+    const address=(String(entry.host).includes(':')?'['+entry.host+']':entry.host)+':'+entry.port;
+    const text=make('p',{id:'hostDetailsDialogText-'+uid,class:'host-details-text',style:'white-space: pre-line;'},
+      ['Name: '+this.displayName(entry),(state?.online===true?'State: ONLINE':'State: OFFLINE'),'Active Address: '+address,'UUID: '+uid,
+        'Local Address: NULL','MAC Address: '+(mac||'NULL'),'Pair State: '+(state?.paired===false?'UNPAIRED':'PAIRED'),
+        'Running Game ID: '+running,'HTTP Port: NULL','HTTPS Port: NULL'].join('\n'));
+    content.appendChild(text);
+    const bar=make('div',{class:'mdl-dialog__actions'});dialog.appendChild(bar);
+    const close=make('button',{type:'button',id:'closeHostDetails',class:'mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect'},'Close');
+    close.addEventListener('click',()=>{overlay.style.display='none';if(dialog.open)dialog.close();overlay.remove();this.scope.isDialogOpen=false;});
+    bar.appendChild(close);
+    markFocus([close]);
+    overlay.style.display='flex';dialog.showModal();this.scope.isDialogOpen=true;close.focus();
     return true;
   }
   isOpen(){return this.openState;}
@@ -134,13 +166,6 @@ export class HostsScreen {
   }
   input(action){
     if(!this.openState)return false;
-    const panel=this.menu();
-    if(panel){
-      if(action==='back')return this.closeMenu();
-      const items=[...panel.querySelectorAll('button')].filter(button=>!button.disabled);
-      if(action==='accept'){this.document.activeElement?.click?.();return true;}
-      if(['up','down','left','right'].includes(action)){const index=items.indexOf(this.document.activeElement),step=action==='up'||action==='left'?-1:1;items[(index+step+items.length)%items.length]?.focus();return true;}
-    }
     if(['up','down','left','right'].includes(action))return this.move(action);
     if(action==='accept')return this.accept();
     return false;
@@ -197,40 +222,27 @@ export class HostsScreen {
     try{entries=this.trust.read();}catch(_){entries=[];}
     const known=new Set(entries.map(entry=>formatEndpoint(entry.host,entry.port)));
     for(const entry of entries){
-      const card=this.document.createElement('div');
+      const name=this.displayName(entry),card=this.document.createElement('div');
+      // The release's PC card (platform/index.js, addHostToGrid).
       card.id='host-container-'+entry.fingerprint;
       card.className='host-container mdl-card mdl-shadow--4dp';
-      card.setAttribute('role','link');card.tabIndex=0;
-      card.setAttribute('aria-label',entry.host);
+      card.setAttribute('role','link');card.setAttribute('tabindex','0');
+      card.setAttribute('aria-label',name);
       const title=this.document.createElement('div');
       title.id='host-'+entry.fingerprint;title.className='mdl-card__title mdl-card--expand';
       const box=this.document.createElement('div');
       box.className='host-title mdl-card__title-text';
       const text=this.document.createElement('span');
-      text.className='host-text';text.textContent=this.displayName(entry);text.classList.toggle('disable-animation',text.textContent.length<=26);
+      text.className='host-text';text.textContent=name;text.classList.toggle('disable-animation',name.length<=26);
       box.appendChild(text);title.appendChild(box);card.appendChild(title);
-      const menu=this.document.createElement('button');
-      menu.type='button';menu.id='host-menu-'+entry.fingerprint;
-      menu.className='host-menu-button';menu.textContent='⋯';
-      menu.setAttribute('aria-label','Remove '+entry.host);
-      menu.addEventListener('click',event=>{event.stopPropagation();this.toggleMenu(card,entry);});
+      const menu=this.document.createElement('div');
+      menu.id='hostMenuButton-'+entry.fingerprint;menu.className='host-menu';
+      menu.setAttribute('role','button');menu.setAttribute('tabindex','0');menu.setAttribute('aria-label',name+' menu');
+      menu.addEventListener('click',event=>{event.stopPropagation();this.focusId=card.id;this.openMenu(entry);});
       card.appendChild(menu);
-      const indicator=this.document.createElement('i');indicator.id='host-status-'+entry.fingerprint;indicator.className='material-icons host-center-icon';indicator.style.display='none';
+      const indicator=this.document.createElement('i');indicator.id='host-status-'+entry.fingerprint;indicator.className='material-icons host-center-icon';
       const hint=this.document.createElement('span');hint.id='host-wake-'+entry.fingerprint;hint.className='host-wake-hint';hint.textContent='Offline · OK: Wake PC';
       card.appendChild(indicator);card.appendChild(hint);
-      const panel=this.document.createElement('div');
-      panel.id='host-menu-panel-'+entry.fingerprint;panel.hidden=true;
-      panel.style.cssText='position:absolute;right:12px;top:52px;z-index:5;display:none;flex-direction:column;gap:6px;padding:8px;background:#1b2431;border:1px solid #4b5569;border-radius:8px';
-      const action=(id,text,handler)=>{const button=this.document.createElement('button');
-        button.type='button';button.id=id;button.className='mdl-button mdl-js-button';button.textContent=text;
-        button.addEventListener('click',event=>{event.stopPropagation();panel.hidden=true;panel.style.display='none';handler();});panel.appendChild(button);};
-      action('host-menu-refresh-'+entry.fingerprint,'Refresh games',()=>this.onRefresh(entry));
-      action('host-menu-wake-'+entry.fingerprint,'Wake PC',()=>this.onWake(entry));
-      action('host-menu-profile-'+entry.fingerprint,'Stream profile',()=>this.onProfile(entry));
-      action('host-menu-details-'+entry.fingerprint,'Details',()=>this.showDetails(entry));
-      action('host-menu-delete-'+entry.fingerprint,'Delete PC',()=>this.onDelete(entry));
-      entry.menuPanel=panel;
-      card.style.position='relative';card.appendChild(panel);
       card.addEventListener('click',()=>{
         // One open per two seconds; a PC that did not answer opens Wake PC instead of its library (the release's hostChosen).
         if(this.clickLocked)return;

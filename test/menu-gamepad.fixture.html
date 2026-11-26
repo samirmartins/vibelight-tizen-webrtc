@@ -24,9 +24,9 @@ function assert(ok,message){if(!ok)throw Error(message);}
   let launches=0,launchOptions=null;shell.game.play=(app,options)=>{launches++;launchOptions=options;return false;};
 
   if(shell.hosts.focusId==='addHostContainer')await press(14);
-  await press(3);assert(shell.hosts.menu(),'context button opens the selected PC menu');
-  await press(13);assert(d.activeElement.id==='host-menu-wake-'+entry.fingerprint,'D-pad moves inside PC menu');
-  await press(0);assert(d.getElementById('wakeDialog').open,'Accept opens Wake PC');
+  await press(3);assert(d.getElementById('hostMenuDialog-'+entry.fingerprint)?.open,'context button opens the selected PC menu');
+  await press(13);assert(d.activeElement.id==='wakeHost-192.168.0.7','D-pad moves inside PC menu: '+d.activeElement.id);
+  await press(0);await wait(160);assert(d.getElementById('wakeDialog').open,'Accept opens Wake PC');
   await press(1);assert(!d.getElementById('wakeDialog').open,'Back closes Wake PC safely');
   checks.push('PC menu and Wake modal via physical buttons');
   await press(0);await wait(80);assert(shell.library.isOpen()&&shell.library.items().length===30,'Accept opens library');
