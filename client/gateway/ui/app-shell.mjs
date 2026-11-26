@@ -87,7 +87,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     transport:wakeTransport(scope,tvNetworkInfo),
     currentEntry:()=>library.isOpen()?library.entry:null,
     detected:entry=>(entry?.fingerprint===library.entry?.fingerprint?library.client?.gatewayStatus?.hostMac??null:null)??(entry?wakeStore.reportedMac(entry.fingerprint):null),
-    inGame:()=>game?.inGame===true}).mount();
+    inGame:()=>game?.inGame===true,toast:(message,timeout)=>toast(message,timeout)}).mount();
   const game=new GameScreen({document,storage,preferences,scope,warnings,profiles:streamProfiles,limits,toast:(message,timeout)=>toast(message,timeout),hostUid:()=>library.entry?.fingerprint??null,
     gateway:null,onStart:()=>{updates?.cancel();library.pauseCovers();},
     onExit:()=>{if(library.isOpen())library.show();library.resumeCovers();return library.refresh();},

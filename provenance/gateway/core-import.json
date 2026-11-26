@@ -2064,7 +2064,7 @@
     },
     {
       "destination": "test/wake-dialog.fixture.html",
-      "sha256": "ac627257be233c64b9d47f36c08986d313d73ceb57bea13c8d3e8802e5652421",
+      "sha256": "46127760a7b89c5225c1778028da82773bf900f9d45f90683db47d5702394042",
       "note": "Canonical WoL form consumer with current-PC resolution, detected MAC, menu-only validation and unchanged helper boundary."
     },
     {
@@ -2097,7 +2097,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "f8791183601f992ee34de28e0d1a1fdc142bff0035eb0d1e433f7747f7498c2a"
+      "sha256": "9f47f36e832ec3a627aff8fa6caf119174d72276c235797c9b69f3b0c016a2c1"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",
@@ -2127,7 +2127,7 @@
     {
       "destination": "client/gateway/ui/wake-dialog.mjs",
       "note": "Reuse the canonical wake helper; resolve active PC at open and associate detected MAC with the selected PC, preserving explicit host-menu targets.",
-      "sha256": "223b23ae6913cf0ef33087f99e47c8829f8ec730d7b6951fa7322c6fde4a1897"
+      "sha256": "560a272b9ee997c527385b70aaaca1449b3a3ce4c3c577cbbdd0c883455550c2"
     },
     {
       "destination": "client/gateway/tests/batch-one.test.mjs",

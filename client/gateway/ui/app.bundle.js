@@ -170,7 +170,8 @@
             var _a2, _b2, _c2, _d2, _e2;
             return (_e2 = (entry == null ? void 0 : entry.fingerprint) === ((_a2 = library.entry) == null ? void 0 : _a2.fingerprint) ? (_d2 = (_c2 = (_b2 = library.client) == null ? void 0 : _b2.gatewayStatus) == null ? void 0 : _c2.hostMac) != null ? _d2 : null : null) != null ? _e2 : entry ? wakeStore.reportedMac(entry.fingerprint) : null;
           },
-          inGame: () => (game == null ? void 0 : game.inGame) === true
+          inGame: () => (game == null ? void 0 : game.inGame) === true,
+          toast: (message, timeout) => toast(message, timeout)
         }).mount();
         const game = new GameScreen({
           document: document2,
@@ -2858,11 +2859,13 @@
       const { validWakeMac } = __require2("client/gateway/src/wake-service.mjs");
       class WakeDialog {
         constructor({ document: document2 = globalThis.document, store, transport = null, inGame = () => false, onStatus = () => {
-        }, detected = () => null, currentEntry = null } = {}) {
-          Object.assign(this, { document: document2, store, transport, inGame, onStatus, detected, currentEntry });
+        }, detected = () => null, currentEntry = null, toast = () => {
+        } } = {}) {
+          Object.assign(this, { document: document2, store, transport, inGame, onStatus, detected, currentEntry, toast });
           this.entry = null;
           this.detectedMac = null;
           this.listeners = [];
+          this.sending = false;
         }
         el(id) {
           return this.document.getElementById(id);
@@ -2875,7 +2878,7 @@
         mount() {
           if (this.mounted) return this;
           this.mounted = true;
-          this.bind(this.el("libraryWake"), "click", () => this.open());
+          this.bind(this.el("libraryWake"), "click", () => this.quick());
           this.bind(this.el("wakeSend"), "click", () => this.send());
           this.bind(this.el("wakeSave"), "click", () => this.save());
           this.bind(this.el("wakeClose"), "click", () => this.close());
@@ -2889,6 +2892,29 @@
             return true;
           });
           return this;
+        }
+        // The library button (WASM 4.0.7 console-library.js, wake()): with a MAC known it sends the signal at once; the dialog
+        // opens only to enter one. Success shows on the library status line and in a toast, failure in a toast.
+        quick() {
+          if (this.inGame() || this.sending) return false;
+          const entry = this.currentEntry ? this.currentEntry() : this.entry;
+          const mac = entry ? this.store.wakeMac(entry.fingerprint) : null;
+          if (!entry || !validWakeMac(mac)) return this.open(entry);
+          this.sending = true;
+          const finish = () => {
+            this.sending = false;
+          };
+          const library = this.el("libraryStatus");
+          Promise.resolve().then(() => {
+            if (!this.transport) throw new Error("no wake helper");
+            return this.transport.wake(mac);
+          }).then(() => {
+            if (library) library.textContent = "Wake signal sent. Press Play when the PC is ready.";
+            this.toast("Wake signal sent. This does not confirm the PC is awake.");
+          }, () => {
+            this.toast("Could not send the wake signal. Check the saved MAC and the local network.");
+          }).then(finish, finish);
+          return true;
         }
         status(text) {
           const node = this.el("wakeStatus");

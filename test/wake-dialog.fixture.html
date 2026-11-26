@@ -28,8 +28,21 @@ function check(name,value){checks.push({name,value});}
     const sends=[];
     shell.wake.transport={wake:async mac=>{sends.push(mac);}};
 
+    // A MAC the PC reported while online is known: the library button sends at once, as WASM does. The dialog is for a missing MAC.
+    assert(shell.wakeStore.wakeMac(fingerprint)==='12:34:56:78:9a:bc','the reported MAC is remembered once the PC was online');
+    byId('libraryWake').click();await wait(60);
+    assert(byId('wakeDialog').open===false,'a known MAC sends without opening the dialog');
+    assert(sends.length===1&&sends[0]==='12:34:56:78:9a:bc','the wake signal went out at once: '+JSON.stringify(sends));
+    assert(byId('libraryStatus').textContent==='Wake signal sent. Press Play when the PC is ready.','the status line is the release one: '+byId('libraryStatus').textContent);
+    check('direct','known MAC sends at once');
+    shell.wake.transport={wake:async mac=>{sends.push(mac);throw new Error('no route');}};
+    byId('libraryWake').click();await wait(60);
+    assert(byId('wakeDialog').open===false&&sends.length===2,'a failed send does not open the dialog');
+    shell.wake.transport={wake:async mac=>{sends.push(mac);}};
+    sends.length=0;
+    shell.wakeStore.forget(fingerprint);
     byId('libraryWake').click();await wait(30);
-    assert(byId('wakeDialog').open===true,'wake dialog opens');
+    assert(byId('wakeDialog').open===true,'wake dialog opens when no MAC is known');
     assert(/^Wake PC — \S+/.test(byId('wakeTitle').textContent),'the title names the PC, as the release does: '+byId('wakeTitle').textContent);
     assert(shell.wake.entry?.fingerprint===fingerprint,'wake resolves the opened PC');
     assert(byId('wakeDetected').disabled===false,'detected MAC enables the button');

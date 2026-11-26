@@ -3,8 +3,8 @@
 import {validWakeMac} from '../src/wake-service.mjs';
 
 export class WakeDialog {
-  constructor({document=globalThis.document,store,transport=null,inGame=()=>false,onStatus=()=>{},detected=()=>null,currentEntry=null}={}){
-    Object.assign(this,{document,store,transport,inGame,onStatus,detected,currentEntry});this.entry=null;this.detectedMac=null;this.listeners=[];
+  constructor({document=globalThis.document,store,transport=null,inGame=()=>false,onStatus=()=>{},detected=()=>null,currentEntry=null,toast=()=>{}}={}){
+    Object.assign(this,{document,store,transport,inGame,onStatus,detected,currentEntry,toast});this.entry=null;this.detectedMac=null;this.listeners=[];this.sending=false;
   }
   el(id){return this.document.getElementById(id);}
   bind(target,type,handler){
@@ -14,7 +14,7 @@ export class WakeDialog {
   mount(){
     if(this.mounted)return this;
     this.mounted=true;
-    this.bind(this.el('libraryWake'),'click',()=>this.open());
+    this.bind(this.el('libraryWake'),'click',()=>this.quick());
     this.bind(this.el('wakeSend'),'click',()=>this.send());
     this.bind(this.el('wakeSave'),'click',()=>this.save());
     this.bind(this.el('wakeClose'),'click',()=>this.close());
@@ -24,6 +24,22 @@ export class WakeDialog {
       return true;
     });
     return this;
+  }
+  // The library button (WASM 4.0.7 console-library.js, wake()): with a MAC known it sends the signal at once; the dialog
+  // opens only to enter one. Success shows on the library status line and in a toast, failure in a toast.
+  quick(){
+    if(this.inGame()||this.sending)return false;
+    const entry=this.currentEntry?this.currentEntry():this.entry;
+    const mac=entry?this.store.wakeMac(entry.fingerprint):null;
+    if(!entry||!validWakeMac(mac))return this.open(entry);
+    this.sending=true;
+    const finish=()=>{this.sending=false;};
+    const library=this.el('libraryStatus');
+    Promise.resolve().then(()=>{if(!this.transport)throw new Error('no wake helper');return this.transport.wake(mac);}).then(()=>{
+      if(library)library.textContent='Wake signal sent. Press Play when the PC is ready.';
+      this.toast('Wake signal sent. This does not confirm the PC is awake.');
+    },()=>{this.toast('Could not send the wake signal. Check the saved MAC and the local network.');}).then(finish,finish);
+    return true;
   }
   status(text){const node=this.el('wakeStatus');if(node)node.textContent=text;this.onStatus(text);}
   open(entry=this.currentEntry?this.currentEntry():this.entry){
