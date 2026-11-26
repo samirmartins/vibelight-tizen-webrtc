@@ -30,11 +30,12 @@ function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
  for(let i=0;i<100&&(!w.__vibelightShell?.library.record);i++)await wait(40);
  const shell=w.__vibelightShell,el=id=>d.getElementById(id),a=shell.trust.read()[0],b=shell.trust.read()[1];
  verify(shell.library.record?.fingerprint===a.fingerprint,'preferred PC opened at boot using the native client');
+ // With a MAC known for the open PC, the library button sends at once, as WASM does; the packet carries that PC's MAC.
  const wake=async(expected,mac)=>{
-  el('libraryWake').click();await wait(10);
-  verify(el('wakeDialog').open&&shell.wake.entry?.fingerprint===expected.fingerprint,'Wake targets '+expected.host);
-  verify(el('wakeMac').value===mac,'MAC belongs to '+expected.host);
-  el('wakeSend').click();await wait(10);verify(w.__wakePackets.at(-1)===mac,'packet uses selected PC MAC');el('wakeClose').click();
+  const before=w.__wakePackets.length;
+  el('libraryWake').click();await wait(40);
+  verify(!el('wakeDialog').open,'a known MAC sends without the dialog for '+expected.host);
+  verify(w.__wakePackets.length===before+1&&w.__wakePackets.at(-1)===mac,'packet uses the MAC of '+expected.host+': '+w.__wakePackets.at(-1));
  };
  await wake(a,'12:34:56:78:9a:bc');
  shell.hosts.onWake(b);await wait(10);
