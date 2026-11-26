@@ -85,7 +85,7 @@ struct Ui{
     std::thread worker;std::mutex mutex;std::optional<HostView> completed;
     HostAction active=HostAction::List;std::optional<std::pair<HostAction,std::string>> queued;
     std::vector<RECT> panels;struct Mark{RECT bounds;bool done;int number;};std::vector<Mark> marks;
-    ULONGLONG enrollmentDeadline=0,lastPoll=0,lastPairingPoll=0;
+    ULONGLONG enrollmentDeadline=0,lastPoll=0,lastPairingPoll=0,lastWakeCheck=0;
     bool backgroundStart=false,checkedSunshine=false,finishedSetup=false,showCertificate=false,showAdvanced=false;
     int tvPage=0;std::string renaming;std::string notice;
     std::wstring profileProperty;
@@ -380,6 +380,8 @@ struct Ui{
         if(!built||closing)return;render();
         if(busy||!view.running)return;const auto now=GetTickCount64();
         if(screen.pollPairing&&now-lastPairingPoll>=3000){lastPairingPoll=now;run(HostAction::PairStatus,{},true);return;}
+        // The PC's network adapter is not known yet: ask Sunshine again every 20 seconds, quietly, until it is.
+        if(screen.recheckWake&&!screen.pollPairing&&!view.stream&&now-lastWakeCheck>=20000){lastWakeCheck=now;run(HostAction::TestSunshine,{},true);return;}
         if(IsWindowVisible(window)&&now-lastPoll>=3000){lastPoll=now;run(HostAction::Poll,{},true);return;}
         automatic();
     }

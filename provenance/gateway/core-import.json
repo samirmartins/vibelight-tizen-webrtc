@@ -1515,7 +1515,7 @@
     {
       "destination": "gateway/src/main.cpp",
       "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared factory and apply the negotiated playout-delay; keep the process out of Windows background throttling during a Moonlight session; no diagnostic-only profile logging.",
-      "sha256": "f8054e6f671b119adc65c7088355fa32073dba7bfa1b9272ef059e1a067824db"
+      "sha256": "93e907c4d63a33c7f3e07b3505b8e7b9e8da54cf2608f997e7dbb2df2b6aa418"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -1634,7 +1634,7 @@
     },
     {
       "destination": "gateway/src/gateway/WindowsGatewayUi.cpp",
-      "sha256": "bd0b22cd3e15dc6d1d8f1992afbda2e1ff6d95093cb2e2aaf836679741f6c130",
+      "sha256": "8171f4f8a9545a06354b6faffd4b81a7ee9bd015cc365f477eb59d5de3e468d9",
       "reason": "Display ULA IPv6 as bracketed addresses, retain IPv4 preference, show the actual gateway port and copy the full endpoint for custom ports."
     },
     {

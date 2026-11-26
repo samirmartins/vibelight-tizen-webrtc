@@ -40,6 +40,8 @@ struct Screen {
     std::string updateStatus;
     // What the window runs by itself
     bool checkSunshine = false, pollPairing = false, autoFinishSetup = false;
+    // Sunshine is paired but the PC's network adapter is not known yet: ask again every few seconds, quietly.
+    bool recheckWake = false;
 };
 
 // nowSeconds: Unix time; utcOffsetSeconds: the PC's local offset, for dates and times of day.

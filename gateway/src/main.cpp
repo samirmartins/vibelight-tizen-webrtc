@@ -80,6 +80,16 @@ namespace {
 
 using Json = nlohmann::json;
 
+// Whether Sunshine has reported this PC's network adapter (its MAC) over an authenticated request: -1 not known,
+// 0 not reported, 1 reported. Shared by every gateway run in this process, so stopping and starting the gateway does
+// not forget it, and a positive answer is never replaced by a later empty one (the TV may already have stored it).
+std::atomic<int> g_hostMacReported{-1};
+void noteHostMac(bool reported)
+{
+    if (reported) g_hostMacReported.store(1);
+    else { int unknown = -1; g_hostMacReported.compare_exchange_strong(unknown, 0); }
+}
+
 // Wall-clock seconds for the labels and the stream card shown in the gateway window.
 std::int64_t unixNow()
 {
@@ -1215,7 +1225,7 @@ private:
                 status.gatewayName = detected.serverInfo.hostname;
             }
             if (!detected.serverInfo.mac.empty()) status.hostMac = detected.serverInfo.mac;
-            if (status.sunshinePaired) hostMacReported_.store(detected.serverInfo.mac.empty() ? 0 : 1);
+            if (status.sunshinePaired) noteHostMac(!detected.serverInfo.mac.empty());
             const int runningAppId = runningSunshineApplicationId(detected.serverInfo);
             if (runningAppId != 0) {
                 status.runningAppId = std::to_string(runningAppId);
@@ -1380,7 +1390,7 @@ public:
             info.hdr=session->settings.hdr;info.startedAt=session->streamStartedAt;return info;
         }
         return std::nullopt;}
-    std::optional<bool> hostMacReported()const{const int value=hostMacReported_.load();return value<0?std::nullopt:std::optional<bool>(value==1);}
+    std::optional<bool> hostMacReported()const{const int value=g_hostMacReported.load();return value<0?std::nullopt:std::optional<bool>(value==1);}
     std::string configuredHostAddress()const{return configuredMoonlightOptions().host.value_or("localhost");}
     gateway::managementipc::Result localManagement(const gateway::managementipc::Command& command){
         if(command.type==gateway::managementipc::CommandType::PairStatus)return handleManagementCommand(command);
@@ -1418,6 +1428,7 @@ public:
                 return {false, "invalid-host", "Enter a hostname or IPv4 address without a URL or port"};
             }
             try {
+                g_hostMacReported.store(-1); // Another host: ask it again.
                 identity_->saveConfiguredSunshineHost(command.host);
                 if (!explicitMoonlightHost_) {
                     std::lock_guard lock(moonlightOptionsMutex_);
@@ -1453,7 +1464,8 @@ public:
             if (!detected.pairedHost || detected.serverInfo.pairStatus != 1) {
                 return {false, "not-paired", "Sunshine is reachable but this Gateway is not paired"};
             }
-            hostMacReported_.store(detected.serverInfo.mac.empty() ? 0 : 1);
+            noteHostMac(!detected.serverInfo.mac.empty());
+            log(std::string("Sunshine host MAC for Wake-on-LAN: ") + (detected.serverInfo.mac.empty() ? "not reported" : "reported"));
             gateway::moonlight::SunshineHttpClient client(*identity_, detected.address);
             client.setHttpsPort(detected.serverInfo.httpsPort);
             client.setPinnedServerCertificate(detected.pairedHost->serverCertificatePem);
@@ -2341,7 +2353,6 @@ private:
     std::optional<gateway::ClientAuthorization> authorization_;
     std::unique_ptr<gateway::TvPairing> tvPairing_;
     std::unique_ptr<gateway::TvLabels> tvLabels_; // Names and times only; never an authorization.
-    std::atomic<int> hostMacReported_{-1};          // -1 unknown, 0 no, 1 yes (from authenticated serverinfo)
     std::unique_ptr<gateway::WindowsTvApproval> tvApproval_;
     bool lanWebSocket_ = false;
     gateway::WindowsGatewayDiscovery discovery_;bool discoveryAvailable_=false;
@@ -2607,7 +2618,7 @@ std::size_t appendReleaseBody(char* data,std::size_t size,std::size_t count,void
     if(body.size()+bytes>262144)return 0; // Public release metadata only; anything larger is refused.
     body.append(data,bytes);return bytes;
 }
-// The opt-in release check: one HTTPS GET of public release metadata with the system's certificates, verified.
+// The release check (on by default, the user can turn it off): one HTTPS GET of public release metadata with the system's certificates, verified.
 std::optional<std::string> fetchNewerRelease(){
     const gateway::ReleaseIdentity identity{VIBELIGHT_VERSION,VIBELIGHT_RELEASE_REPOSITORY,VIBELIGHT_CANDIDATE_LABEL};
     std::unique_ptr<CURL,decltype(&curl_easy_cleanup)> handle(curl_easy_init(),curl_easy_cleanup);

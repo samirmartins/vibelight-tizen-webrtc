@@ -124,12 +124,14 @@ Screen describe(const HostView& view, Language language, std::int64_t now, std::
     // Step 3: Wake-on-LAN.
     Step wake{t("Wake-on-LAN")};
     if (!paired) { wake.detail = t("Pair Sunshine first."); wake.chip = t("Not ready"); wake.kind = Chip::Idle; }
-    else if (view.hostMacReported.value_or(false)) { wake.detail = t("The TV knows this PC's network adapter."); wake.chip = t("Ready"); wake.kind = Chip::Ok; wake.done = true; }
+    else if (!view.hostMacReported.has_value()) { wake.detail = t("Checking the PC's network adapter..."); wake.chip = t("Not checked"); wake.kind = Chip::Idle; }
+    else if (*view.hostMacReported) { wake.detail = t("The TV knows this PC's network adapter."); wake.chip = t("Ready"); wake.kind = Chip::Ok; wake.done = true; }
     else { wake.detail = t("The PC has not reported its network adapter. Use a cable or enter the MAC on the TV."); wake.chip = t("Not ready"); wake.kind = Chip::Warning; }
     screen.steps = {sunshine, tvs, wake};
 
     if (!view.pin.empty()) screen.pin = format(t("Enter this PIN in Sunshine: {0}"), {view.pin});
     screen.checkSunshine = view.running && state == "Not checked";
+    screen.recheckWake = view.running && paired && !view.hostMacReported.value_or(false);
     screen.pollPairing = view.running && state == "Pairing in progress";
     screen.autoFinishSetup = view.running && paired && count > 0 && !view.setupComplete && view.startupEditable;
 

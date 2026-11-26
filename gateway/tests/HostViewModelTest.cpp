@@ -77,6 +77,22 @@ int main() {
         screen = hostview::describe(view, Language::En, Now, Offset);
         require(screen.steps[2].kind == Chip::Warning && !screen.steps[2].done, "no MAC is a warning");
 
+        // Wake readiness: not yet known is not a warning; the window asks again until the PC reports its adapter.
+        view = ready(); view.hostMacReported = std::nullopt;
+        screen = hostview::describe(view, Language::En, Now, Offset);
+        require(screen.steps[2].kind == Chip::Idle && !screen.steps[2].done, "unknown Wake state is neutral");
+        equal(screen.steps[2].chip, "Not checked", "unknown Wake chip");
+        equal(screen.steps[2].detail, "Checking the PC's network adapter...", "unknown Wake detail");
+        require(screen.recheckWake, "an unknown adapter is asked again");
+        view.hostMacReported = false;
+        require(hostview::describe(view, Language::En, Now, Offset).recheckWake, "a missing adapter is asked again");
+        view.hostMacReported = true;
+        require(!hostview::describe(view, Language::En, Now, Offset).recheckWake, "a known adapter is not asked again");
+        view.hostMacReported = false; view.sunshineState = "Pairing needed";
+        require(!hostview::describe(view, Language::En, Now, Offset).recheckWake, "nothing to ask before Sunshine is paired");
+        view.sunshineState = "Paired (last check)"; view.running = false;
+        require(!hostview::describe(view, Language::En, Now, Offset).recheckWake, "nothing to ask while stopped");
+
         // Setup finishes by itself once Sunshine is paired and one TV is authorized.
         view = ready(); view.setupComplete = false;
         require(hostview::describe(view, Language::En, Now, Offset).autoFinishSetup, "automatic finish");
@@ -136,6 +152,9 @@ int main() {
 
         // Settings: the update check says what it does.
         view = ready();
+        require(view.preferences.checkUpdates, "the update check is on by default");
+        equal(hostview::describe(view, Language::En, Now, Offset).updateStatus, "Checks GitHub once a day. Only public release data is read.", "update on, never checked");
+        view.preferences.checkUpdates = false;
         equal(hostview::describe(view, Language::En, Now, Offset).updateStatus, "Off. Nothing is requested from the internet.", "update off");
         view.preferences.checkUpdates = true;
         equal(hostview::describe(view, Language::En, Now, Offset).updateStatus, "Checks GitHub once a day. Only public release data is read.", "update on, not checked");

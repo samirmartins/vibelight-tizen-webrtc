@@ -51,6 +51,7 @@ constexpr Row Rows[] = {
     {"The PC has not reported its network adapter. Use a cable or enter the MAC on the TV.",
         "O PC não informou o adaptador de rede. Use cabo ou digite o MAC na TV.",
         "El PC no informó su adaptador de red. Usa un cable o escribe la MAC en la TV."},
+    {"Checking the PC's network adapter...", "Verificando o adaptador de rede do PC...", "Comprobando el adaptador de red del PC..."},
     {"Pair Sunshine first.", "Pareie o Sunshine primeiro.", "Empareja Sunshine primero."},
     {"NOW STREAMING", "TRANSMITINDO AGORA", "TRANSMITIENDO AHORA"},
     {"Video", "Vídeo", "Vídeo"},
