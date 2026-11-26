@@ -75,7 +75,9 @@ is an API reference, not copied code.
   AV1 fixtures are regenerated as described in `gateway/tests/fixtures/README.md`.
 - Windows source build: exact revisions in [sources.lock.json](tools/windows/sources.lock.json); OpenSSL, curl, pugixml,
   libdatachannel, libjuice, libsrtp, plog and usrsctp keep their upstream licenses. Sources and caches stay outside this checkout;
-  packaging copies the license notices into the external installation-support folder.
+  packaging copies the license notices into the external installation-support folder. Their texts are collected in
+  [licenses/windows-gateway.txt](licenses/windows-gateway.txt) ([collector](tools/windows/collect_licenses.py)), which the gateway
+  EXE embeds as a resource; each widget carries the GPL text, these notices and the interface and Wake helper licenses.
 - Development only: [esbuild](https://github.com/evanw/esbuild/tree/v0.25.12) 0.25.12 (MIT, © 2020 Evan Wallace; [license](licenses/build-tools/esbuild-LICENSE.txt))
   and [Acorn](https://github.com/acornjs/acorn/tree/8.15.0) 8.15.0 (MIT, © 2012–2022 contributors; [license](licenses/build-tools/acorn-LICENSE.txt)),
   pinned in `package-lock.json`, installed by `node tools/setup-js.mjs`; neither runs in the TV app.

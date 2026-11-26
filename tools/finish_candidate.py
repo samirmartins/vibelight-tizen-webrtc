@@ -24,8 +24,9 @@ sys.path.insert(0,str(ROOT/'tools'))
 from candidate_name import candidate_name
 
 # Paths whose change makes an already built widget or gateway stale.
-PRODUCT_PATHS=['client','ui','gateway','shared','packaging','resources','tools/package_wgt.py','tools/candidate_name.py','tools/windows']
-GATEWAY_PATHS=['gateway','shared','packaging/windows','tools/windows','CMakeLists.txt']
+PRODUCT_PATHS=['client','ui','gateway','shared','packaging','resources','tools/package_wgt.py','tools/candidate_name.py','tools/windows',
+               'LICENSE','THIRD_PARTY_NOTICES.md','licenses']
+GATEWAY_PATHS=['gateway','shared','packaging/windows','tools/windows','CMakeLists.txt','licenses/windows-gateway.txt']
 PEM_KEY=re.compile(rb'-----BEGIN [A-Z ]*PRIVATE KEY-----\s*[A-Za-z0-9+/=\s]{100,}-----END [A-Z ]*PRIVATE KEY-----')
 # The public repository and label are part of the product identity. A home path is not; further private terms (names,
 # account or folder names) are never kept in this source: list them, comma separated, in VIBELIGHT_PRIVATE_TERMS.

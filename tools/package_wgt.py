@@ -100,6 +100,10 @@ def prepare_stage(stage,variant='Normal'):
     shutil.copy(ROOT / 'packaging/webrtc-icon.png', stage / 'icon.png')
     shutil.copy(BUNDLE, stage / 'app.bundle.js')
     shutil.copy(ROOT / 'packaging/wol-bridge.js', stage / 'wol-bridge.js')
+    # The license texts travel inside the widget.
+    (stage / 'licenses').mkdir(exist_ok=True)
+    for name in ('LICENSE','THIRD_PARTY_NOTICES.md'): shutil.copy(ROOT / name, stage / 'licenses' / name)
+    for part in ('ui','wake-helper'): shutil.copytree(ROOT / 'licenses' / part, stage / 'licenses' / part, dirs_exist_ok=True)
     info=package_info(stage/'config.xml',variant)
     (stage / 'app-info.js').write_text('window.vibelightInfo = '+json.dumps(info)+';\n')
     inputs=json.loads((RESOURCE_DIR/'manifest.json').read_text())

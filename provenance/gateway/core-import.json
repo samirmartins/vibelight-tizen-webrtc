@@ -1413,6 +1413,11 @@
   ],
   "adaptations": [
     {
+      "destination": "gateway/resources/WindowsResources.rc",
+      "reason": "Embeds the collected license texts (licenses/windows-gateway.txt) as a resource so they travel inside the executable.",
+      "sha256": "c3358a86a2a5e122b10e83b053f1828c1dbfa3a3ae6cc6e8d2be3804276a6880"
+    },
+    {
       "destination": "gateway/THIRD_PARTY_NOTICES.md",
       "reason": "Upstream installer inventory (dynamic DLL versions, VC++ redistributable, beta release steps) removed because it does not describe the static EXE built here; GPL, BrightCraft attribution and the intact-notices rule are kept.",
       "sha256": "3f6095d7d2697a2551611498da1b2bee4d5c5a57a4df0e86c3842a769702bed5"
@@ -2232,7 +2237,7 @@
     {
       "destination": "tools/package_wgt.py",
       "note": "Hash-verified canonical wake glue wrapped in a private factory; preserve canonical WASM and worker files, validate lazy helper assets without generating a product during checks. Package the distinct WebRTC launcher icon.",
-      "sha256": "666e52151fcc19895de87d1400c14938048ae76952709ba647dbbac3e38b2f3f",
+      "sha256": "a50caec36cd617834b8b35aaf96c03516395a853d445323274cb9ec04ce6f1a1",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
