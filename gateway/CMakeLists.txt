@@ -126,6 +126,18 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
         # would never be pulled out of a static library.
         src/platform/WindowsUdpSendHook.cpp)
     target_include_directories(vibelight_gateway PRIVATE resources)
+    # The window shows the product version, and the opt-in release check needs the release channel.
+    file(READ "${CMAKE_SOURCE_DIR}/packaging/config.xml" vibelight_widget_config)
+    string(REGEX MATCH "version=\"([0-9]+\\.[0-9]+\\.[0-9]+)\" viewmodes" vibelight_version_match "${vibelight_widget_config}")
+    if(NOT CMAKE_MATCH_1)
+        message(FATAL_ERROR "The product version could not be read from packaging/config.xml")
+    endif()
+    set(vibelight_version "${CMAKE_MATCH_1}")
+    file(READ "${CMAKE_SOURCE_DIR}/packaging/release-channel.json" vibelight_release_channel)
+    string(JSON vibelight_repository GET "${vibelight_release_channel}" repository)
+    string(JSON vibelight_label GET "${vibelight_release_channel}" candidateLabel)
+    target_compile_definitions(vibelight_gateway PRIVATE VIBELIGHT_VERSION="${vibelight_version}"
+        VIBELIGHT_RELEASE_REPOSITORY="${vibelight_repository}" VIBELIGHT_CANDIDATE_LABEL="${vibelight_label}")
     target_link_libraries(vibelight_gateway PRIVATE vg_host_control vg_webrtc vg_windows_startup vg_windows_discovery wtsapi32 gdi32 iphlpapi)
     if(MINGW)
         target_link_options(vibelight_gateway PRIVATE -municode

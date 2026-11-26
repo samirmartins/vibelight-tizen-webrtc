@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <mutex>
@@ -13,7 +14,8 @@ public:
     explicit WindowsTvApproval(const std::filesystem::path& certificate);
     ~WindowsTvApproval();
     void shutdown();
-    bool show(std::string code, std::function<bool()> valid,
+    // remainingMs: how long the pairing window stays open, shown as a countdown.
+    bool show(std::string code, std::function<bool()> valid, std::function<std::uint64_t()> remainingMs,
               std::function<void()> ready, std::function<void(bool)> result);
     const std::string& fingerprint() const { return fingerprint_; }
 private:

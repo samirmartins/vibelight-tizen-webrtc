@@ -19,6 +19,12 @@
 #include "gateway/SessionLease.h"
 #include "gateway/ManagementIpcClient.h"
 #include "gateway/ServiceIpcServer.h"
+#include "gateway/HostText.h"
+#include "gateway/HostViewModel.h"
+#include "gateway/LogRedaction.h"
+#include "gateway/ReleaseCheck.h"
+#include "gateway/TvLabels.h"
+#include "gateway/UiPreferences.h"
 #include "gateway/WindowsServiceHost.h"
 #include "media/MediaSender.h"
 #include "media/OpusLayout.h"
@@ -41,6 +47,7 @@
 #include <charconv>
 #include <csignal>
 #include <condition_variable>
+#include <ctime>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
@@ -67,10 +74,17 @@
 #include <openssl/evp.h>
 #include <rtc/rtc.hpp>
 #include <shlobj.h>
+#include <curl/curl.h>
 
 namespace {
 
 using Json = nlohmann::json;
+
+// Wall-clock seconds for the labels and the stream card shown in the gateway window.
+std::int64_t unixNow()
+{
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
 
 constexpr std::uint8_t VideoPayloadType = gateway::WebRtcVideoPayloadType;
 constexpr std::uint8_t AudioPayloadType = gateway::WebRtcAudioPayloadType;
@@ -306,6 +320,8 @@ struct Session {
     std::uint64_t sessionId = 0;
     gateway::StreamSettings settings = gateway::defaultStreamSettings();
     std::optional<int> applicationId;
+    std::string applicationTitle;      // Shown in the gateway window while streaming.
+    std::int64_t streamStartedAt = 0;
     std::atomic<bool> streamingActive = false;
 
     std::mutex sendMutex;
@@ -354,6 +370,7 @@ public:
         , authorization_(options.clientTokenFile.empty() ? std::nullopt :
             std::make_optional(gateway::ClientAuthorization::fromFile(options.clientTokenFile)))
         , tvPairing_(options.tvTrustFile.empty() ? nullptr : std::make_unique<gateway::TvPairing>(options.tvTrustFile))
+        , tvLabels_(options.tvTrustFile.empty() ? nullptr : std::make_unique<gateway::TvLabels>(options.tvTrustFile.parent_path() / "tv-labels.private"))
         , tvApproval_(options.pairTv||options.managedUi||options.lanWebSocket ? std::make_unique<gateway::WindowsTvApproval>(options.tlsCertificate) : nullptr)
         , lanWebSocket_(options.lanWebSocket)
         , server_(makeServerConfiguration(options))
@@ -980,6 +997,7 @@ private:
             {
                 const std::lock_guard lock(session->streamMutex);
                 session->streamingActive = true;
+                session->streamStartedAt = unixNow();
             }
             sendSessionStatus(session, "streaming");
             std::unique_lock lock(session->streamMutex);
@@ -1197,6 +1215,7 @@ private:
                 status.gatewayName = detected.serverInfo.hostname;
             }
             if (!detected.serverInfo.mac.empty()) status.hostMac = detected.serverInfo.mac;
+            if (status.sunshinePaired) hostMacReported_.store(detected.serverInfo.mac.empty() ? 0 : 1);
             const int runningAppId = runningSunshineApplicationId(detected.serverInfo);
             if (runningAppId != 0) {
                 status.runningAppId = std::to_string(runningAppId);
@@ -1340,6 +1359,28 @@ private:
 
 public:
     std::vector<std::string> authorizedTvs()const{return tvPairing_?tvPairing_->devices():std::vector<std::string>{};}
+    std::vector<gateway::TvInfo> tvInfos()const{
+        std::vector<gateway::TvInfo> result;if(!tvLabels_)return result;
+        for(const auto& [id,label]:tvLabels_->all())result.push_back({id,label.name,label.pairedAt,label.lastSeen});return result;}
+    void renameTv(const std::string& id,const std::string& name){
+        const auto devices=authorizedTvs();
+        if(!tvLabels_||std::find(devices.begin(),devices.end(),id)==devices.end())throw std::invalid_argument("Select an authorized TV to rename");
+        tvLabels_->rename(id,name);}
+    // The stream being served, for the gateway window. Sessions are copied first: the registry lock is never held
+    // while a stream lock is taken.
+    std::optional<gateway::StreamInfo> streamSummary(){
+        std::vector<std::shared_ptr<Session>> sessions;
+        {const std::lock_guard lock(sessionMutex_);for(const auto& [client,session]:clients_)sessions.push_back(session);}
+        for(const auto& session:sessions){
+            const std::lock_guard lock(session->streamMutex);
+            if(!session->streamingActive.load())continue;
+            gateway::StreamInfo info;info.tvId=session->tvDeviceId;info.game=session->applicationTitle;
+            info.codec=std::string(gateway::videoCodecName(session->settings.codec));info.width=session->settings.width;
+            info.height=session->settings.height;info.fps=session->settings.fps;info.bitrateKbps=session->settings.bitrateKbps;
+            info.hdr=session->settings.hdr;info.startedAt=session->streamStartedAt;return info;
+        }
+        return std::nullopt;}
+    std::optional<bool> hostMacReported()const{const int value=hostMacReported_.load();return value<0?std::nullopt:std::optional<bool>(value==1);}
     std::string configuredHostAddress()const{return configuredMoonlightOptions().host.value_or("localhost");}
     gateway::managementipc::Result localManagement(const gateway::managementipc::Command& command){
         if(command.type==gateway::managementipc::CommandType::PairStatus)return handleManagementCommand(command);
@@ -1362,7 +1403,7 @@ public:
     std::uint64_t tvPairingRemaining()const{return tvPairing_?static_cast<std::uint64_t>(tvPairing_->remaining(gateway::TvPairing::Clock::now()).count()):0;}
     void revokeTv(const std::string& id){
         std::vector<std::shared_ptr<Session>> revoked;
-        {const std::lock_guard lock(sessionMutex_);tvPairing_->revoke(id);
+        {const std::lock_guard lock(sessionMutex_);tvPairing_->revoke(id);if(tvLabels_)try{tvLabels_->forget(id);}catch(...){}
             for(const auto& [client,session]:clients_)if(session->tvDeviceId==id){session->authorized.store(false);revoked.push_back(session);}}
         for(const auto& session:revoked){session->requestStreamingStop();stopActiveSession(session,false);session->socket->close();}
     }
@@ -1412,6 +1453,7 @@ public:
             if (!detected.pairedHost || detected.serverInfo.pairStatus != 1) {
                 return {false, "not-paired", "Sunshine is reachable but this Gateway is not paired"};
             }
+            hostMacReported_.store(detected.serverInfo.mac.empty() ? 0 : 1);
             gateway::moonlight::SunshineHttpClient client(*identity_, detected.address);
             client.setHttpsPort(detected.serverInfo.httpsPort);
             client.setPinnedServerCertificate(detected.pairedHost->serverCertificatePem);
@@ -1737,6 +1779,7 @@ private:
             session->sessionId = sessionId;
             session->settings = request.settings;
             session->applicationId = numericApplicationId;
+            session->applicationTitle = applicationTitle;
             session->resumeOnly = resumeOnly;
             session->peerConnected = false;
             session->videoTrackOpen = false;
@@ -2024,7 +2067,7 @@ private:
             return current && current->socket->isOpen() &&
                 tvPairing_->waiting(request.client, request.id, gateway::TvPairing::Clock::now());
         };
-        const bool displayed = tvApproval_->show(request->code, valid,
+        const bool displayed = tvApproval_->show(request->code, valid, [this] { return tvPairingRemaining(); },
             [this, weakSession, pendingMessage] {
                 const auto current = weakSession.lock();
                 if (!current || !current->socket->isOpen()) throw std::runtime_error("Pairing cancelled");
@@ -2039,6 +2082,7 @@ private:
                     try{credential=tvPairing_->approve(request.client,request.id,gateway::TvPairing::Clock::now());}
                     catch(...){failure="pairing-pc-storage";}
                     if(credential){
+                        if(tvLabels_)try{tvLabels_->paired(credential->deviceId,unixNow());}catch(...){}
                         try{
                             sendJson(current, {{"version", 1}, {"type", "pairing-approved"},
                                 {"requestId", request.id}, {"nonce", request.nonce},
@@ -2074,7 +2118,8 @@ private:
                                 tvPairing_->accepts(message["deviceId"].get_ref<const std::string&>(),
                                                    message["token"].get_ref<const std::string&>()))
                             : (authorization_ && authorization_->accepts(message["token"].get_ref<const std::string&>())));
-                    if(accepted){session->tvDeviceId=message.value("deviceId",std::string{});session->authorized.store(true);}
+                    if(accepted){session->tvDeviceId=message.value("deviceId",std::string{});session->authorized.store(true);
+                        if(tvLabels_&&!session->tvDeviceId.empty())try{tvLabels_->seen(session->tvDeviceId,unixNow());}catch(...){}}
                 }
             } catch (...) { accepted = false; }
             if (!accepted) {
@@ -2295,6 +2340,8 @@ private:
     bool diagnostics_ = false;
     std::optional<gateway::ClientAuthorization> authorization_;
     std::unique_ptr<gateway::TvPairing> tvPairing_;
+    std::unique_ptr<gateway::TvLabels> tvLabels_; // Names and times only; never an authorization.
+    std::atomic<int> hostMacReported_{-1};          // -1 unknown, 0 no, 1 yes (from authenticated serverinfo)
     std::unique_ptr<gateway::WindowsTvApproval> tvApproval_;
     bool lanWebSocket_ = false;
     gateway::WindowsGatewayDiscovery discovery_;bool discoveryAvailable_=false;
@@ -2511,8 +2558,8 @@ struct ManagedRuntime {
     std::unique_ptr<SignalingServer> server;
     std::unique_ptr<gateway::GatewayShutdownSignal> shutdown;
     std::thread monitor;
-    void start(const ProgramOptions& options){
-        auto next=std::make_unique<SignalingServer>(options,[](const std::string&){});
+    void start(const ProgramOptions& options,Logger logger){
+        auto next=std::make_unique<SignalingServer>(options,std::move(logger));
         auto signal=std::make_unique<gateway::GatewayShutdownSignal>();
         auto thread=std::thread([owner=next.get(),stop=signal.get()]{owner->wait(*stop);});
         server=std::move(next);shutdown=std::move(signal);monitor=std::move(thread);
@@ -2520,6 +2567,69 @@ struct ManagedRuntime {
     void stop(){if(shutdown)shutdown->request();if(monitor.joinable())monitor.join();server.reset();shutdown.reset();}
     ~ManagedRuntime(){stop();}
 };
+
+// The managed gateway's log on disk: one redacted line per entry (no address, MAC, token or fingerprint), bounded
+// to about 1 MiB by starting over. Only its folder path is ever shown, so the user can attach it to a report.
+class ManagedLog {
+public:
+    explicit ManagedLog(std::filesystem::path path):path_(std::move(path)){}
+    void write(const std::string& line){
+        const std::lock_guard lock(mutex_);
+        try{
+            if(!file_.is_open()||written_>1024*1024){file_.close();file_.open(path_,std::ios::binary|std::ios::trunc);written_=0;}
+            const auto time=std::time(nullptr);char stamp[32]{};
+            if(const auto* local=std::localtime(&time))std::strftime(stamp,sizeof stamp,"%Y-%m-%d %H:%M:%S ",local);
+            const auto text=std::string(stamp)+gateway::redactLogLine(line.substr(0,2000))+"\n";
+            file_<<text;file_.flush();written_+=text.size();
+        }catch(...){}
+    }
+private:
+    std::filesystem::path path_;std::mutex mutex_;std::ofstream file_;std::size_t written_=0;
+};
+
+std::string windowsLanguageTag(){
+    wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
+    return GetUserDefaultUILanguage()&&GetUserDefaultLocaleName(name,LOCALE_NAME_MAX_LENGTH)>0?gateway::winui::utf8(name):std::string("en-US");
+}
+
+#ifndef VIBELIGHT_VERSION
+#define VIBELIGHT_VERSION "0.0.0"
+#endif
+#ifndef VIBELIGHT_RELEASE_REPOSITORY
+#define VIBELIGHT_RELEASE_REPOSITORY ""
+#endif
+#ifndef VIBELIGHT_CANDIDATE_LABEL
+#define VIBELIGHT_CANDIDATE_LABEL ""
+#endif
+
+std::size_t appendReleaseBody(char* data,std::size_t size,std::size_t count,void* target){
+    auto& body=*static_cast<std::string*>(target);const auto bytes=size*count;
+    if(body.size()+bytes>262144)return 0; // Public release metadata only; anything larger is refused.
+    body.append(data,bytes);return bytes;
+}
+// The opt-in release check: one HTTPS GET of public release metadata with the system's certificates, verified.
+std::optional<std::string> fetchNewerRelease(){
+    const gateway::ReleaseIdentity identity{VIBELIGHT_VERSION,VIBELIGHT_RELEASE_REPOSITORY,VIBELIGHT_CANDIDATE_LABEL};
+    std::unique_ptr<CURL,decltype(&curl_easy_cleanup)> handle(curl_easy_init(),curl_easy_cleanup);
+    if(!handle)throw std::runtime_error("Release check unavailable");
+    std::string body;const auto url=gateway::releaseEndpoint(identity);
+    curl_slist* headers=curl_slist_append(nullptr,"Accept: application/vnd.github+json");
+    curl_easy_setopt(handle.get(),CURLOPT_URL,url.c_str());
+    curl_easy_setopt(handle.get(),CURLOPT_HTTPHEADER,headers);
+    curl_easy_setopt(handle.get(),CURLOPT_USERAGENT,"VibeLight-WebRTC-Gateway");
+    curl_easy_setopt(handle.get(),CURLOPT_PROTOCOLS_STR,"https");
+    curl_easy_setopt(handle.get(),CURLOPT_FOLLOWLOCATION,0L);
+    curl_easy_setopt(handle.get(),CURLOPT_SSL_VERIFYPEER,1L);
+    curl_easy_setopt(handle.get(),CURLOPT_SSL_VERIFYHOST,2L);
+    curl_easy_setopt(handle.get(),CURLOPT_SSL_OPTIONS,static_cast<long>(CURLSSLOPT_NATIVE_CA));
+    curl_easy_setopt(handle.get(),CURLOPT_TIMEOUT,10L);
+    curl_easy_setopt(handle.get(),CURLOPT_WRITEFUNCTION,appendReleaseBody);
+    curl_easy_setopt(handle.get(),CURLOPT_WRITEDATA,&body);
+    const auto result=curl_easy_perform(handle.get());curl_slist_free_all(headers);
+    long status=0;curl_easy_getinfo(handle.get(),CURLINFO_RESPONSE_CODE,&status);
+    if(result!=CURLE_OK||status!=200)throw std::runtime_error("Release check failed");
+    return gateway::newerRelease(identity,Json::parse(body));
+}
 
 int runManagedGateway(const ProgramOptions& initial){
     std::filesystem::path root;
@@ -2543,7 +2653,31 @@ int runManagedGateway(const ProgramOptions& initial){
     }
     if(initial.startupLaunch&&startupEditable&&!preferences.startWithWindows)return 0;
     if(!initial.startupLaunch&&startupEditable){try{startup.save(preferences);}catch(...){
-        startupWarning="Windows startup could not be saved. Open Settings and try Save startup.";}}
+        startupWarning="Windows startup could not be saved. Open Settings and try again.";}}
+    ManagedLog managedLog(root/"gateway.log");
+    const auto preferencesFile=root/"ui-preferences.private";
+    std::mutex preferencesMutex;auto uiPreferences=gateway::loadUiPreferences(preferencesFile);
+    const auto systemLanguage=windowsLanguageTag();
+    gateway::hosttext::setActiveLanguage(gateway::hosttext::resolveLanguage(uiPreferences.language,systemLanguage));
+    std::thread updater;std::atomic<bool> updating=false;
+    // Started from the window's refresh at most once a day, only while the user keeps the check on.
+    const auto checkForUpdate=[&]{
+        {const std::lock_guard lock(preferencesMutex);
+            if(updating.load()||!gateway::hostview::updateDue(uiPreferences,unixNow()))return;}
+        if(updater.joinable())updater.join();
+        updating=true;
+        updater=std::thread([&]{
+            std::optional<std::string> found;bool finished=false;
+            try{found=fetchNewerRelease();finished=true;}catch(...){managedLog.write("Release check failed");}
+            {const std::lock_guard lock(preferencesMutex);
+                // A failed check waits an hour before the next try; a finished one waits a day.
+                uiPreferences.lastUpdateCheck=finished?unixNow():unixNow()-86400+3600;
+                if(finished)uiPreferences.latestVersion=found.value_or("");
+                try{gateway::saveUiPreferences(preferencesFile,uiPreferences);}catch(...){}}
+            updating=false;
+        });
+    };
+    struct UpdaterJoin{std::thread& thread;~UpdaterJoin(){if(thread.joinable())thread.join();}} updaterJoin{updater};
     const auto startupView=[&](gateway::HostView& view){
         view.startWithWindows=preferences.startWithWindows;view.startMinimized=preferences.startMinimized;
         view.setupComplete=preferences.setupComplete;view.startupEditable=startupEditable;view.startupWarning=startupWarning;
@@ -2552,7 +2686,23 @@ int runManagedGateway(const ProgramOptions& initial){
     ManagedRuntime runtime;auto& server=runtime.server;std::string fingerprint,currentPin,sunshineState="Not checked";
     const auto operation=[&](gateway::HostAction action,const std::string& argument){
         gateway::HostView view;
-        if(action==gateway::HostAction::SaveStartup){
+        if(action==gateway::HostAction::Poll){checkForUpdate();}
+        else if(action==gateway::HostAction::SaveWindowPreferences){
+            const auto value=Json::parse(argument);
+            if(!value.is_object()||value.size()!=2||!value.at("language").is_string()||!value.at("checkUpdates").is_boolean()||
+                !gateway::validUiLanguage(value.at("language").get<std::string>()))throw std::invalid_argument("Invalid window preferences");
+            const std::lock_guard lock(preferencesMutex);
+            auto next=uiPreferences;next.language=value.at("language").get<std::string>();next.checkUpdates=value.at("checkUpdates").get<bool>();
+            const bool languageChanged=next.language!=uiPreferences.language;
+            gateway::saveUiPreferences(preferencesFile,next);uiPreferences=next;
+            gateway::hosttext::setActiveLanguage(gateway::hosttext::resolveLanguage(next.language,systemLanguage));
+            view.status=languageChanged?"Language saved.":"Update check saved.";
+        }else if(action==gateway::HostAction::RenameTv){
+            if(!server)throw std::runtime_error("Start gateway first");
+            const auto value=Json::parse(argument);
+            if(!value.is_object()||value.size()!=2||!value.at("id").is_string()||!value.at("name").is_string())throw std::invalid_argument("Invalid TV name");
+            server->renameTv(value.at("id").get<std::string>(),value.at("name").get<std::string>());view.status="TV renamed.";
+        }else if(action==gateway::HostAction::SaveStartup){
             if(!startupEditable)throw std::runtime_error("Saved Windows options require recovery");
             const auto value=Json::parse(argument);
             if(!value.is_object()||value.size()!=2||!value.at("startWithWindows").is_boolean()||!value.at("startMinimized").is_boolean())
@@ -2581,7 +2731,7 @@ int runManagedGateway(const ProgramOptions& initial){
             options.gatewayPort=preferences.gatewayPort;
             options.dataDirectory=root/"sunshine";options.tlsCertificate=options.tlsKey=identity.bundle;
             options.tlsPassword=identity.password;options.tvTrustFile=root/"tvs.private";
-            runtime.start(options);fingerprint=identity.fingerprint;sunshineState="Not checked";
+            runtime.start(options,[&managedLog](const std::string& line){managedLog.write(line);});fingerprint=identity.fingerprint;sunshineState="Not checked";
             view.status="Gateway ready on port "+std::to_string(preferences.gatewayPort)+". Pair with Sunshine, then choose Pair a TV.";
         }else if(action==gateway::HostAction::Stop){runtime.stop();currentPin.clear();view.status="Gateway stopped. Games remain open on the PC.";}
         else if(action==gateway::HostAction::RecoverSetup){
@@ -2615,10 +2765,13 @@ int runManagedGateway(const ProgramOptions& initial){
             }
         }
         view.running=!!server;view.fingerprint=fingerprint;view.pin=currentPin;view.sunshineState=sunshineState;
-        startupView(view);
+        startupView(view);view.version=VIBELIGHT_VERSION;view.logFolder=gateway::winui::utf8(root.wstring());
+        {const std::lock_guard lock(preferencesMutex);view.preferences=uiPreferences;}
+        if(server){view.tvs=server->tvInfos();view.stream=server->streamSummary();view.hostMacReported=server->hostMacReported();}
         if(server){view.devices=server->authorizedTvs();view.host=server->configuredHostAddress();view.pairingRemainingMs=server->tvPairingRemaining();}return view;
     };
-    gateway::HostUiOptions ui;startupView(ui.initial);ui.profileName=startup.valueName();ui.startupLaunch=initial.startupLaunch;
+    gateway::HostUiOptions ui;startupView(ui.initial);ui.initial.version=VIBELIGHT_VERSION;ui.initial.preferences=uiPreferences;
+    ui.initial.logFolder=gateway::winui::utf8(root.wstring());ui.profileName=startup.valueName();ui.startupLaunch=initial.startupLaunch;
     // Saved host identity, not TV enrollment, decides automatic startup. Partial
     // setups take the guarded StartSaved path and fail visibly without regeneration.
     ui.startSaved=startupEditable&&(preferences.setupComplete||std::filesystem::exists(root/"tls")||
