@@ -1855,7 +1855,7 @@
     },
     {
       "destination": "tools/run_gateway_checks.py",
-      "sha256": "6416c7b23356de99ffb353f90561d32d68e1f588420a83e75921c89413fedf8e",
+      "sha256": "8c38d8e34d965d4a9deb94931910b4d58c321ae06f91f1a40871b25112994326",
       "note": "Source-verified native-unit/JS check orchestrator including batch-one and batch-two regressions; JS-only uses a verified unchanged protocol probe, never builds the product.",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
@@ -2265,7 +2265,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "a3244d0fa1ba4a094de9f8d2cc713c8a98ced84de992976abc30c32e8790c628",
+      "sha256": "a4aaea6f9fff6cfa769ca7c9572106e0780404d78901e290e66ecd910b3ad946",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references Register opt-in native tests using the actual pinned RTC transports."
     },
     {

@@ -51,6 +51,7 @@ CASES={
  'UiPreferences':PRIVATE+['gateway/src/gateway/UiPreferences.cpp'],
  'TvLabels':PRIVATE+['gateway/src/gateway/TvLabels.cpp'],
  'ReleaseCheck':['gateway/src/gateway/ReleaseCheck.cpp'],
+ 'HostText':['gateway/src/gateway/HostText.cpp'],
  'MoonlightInputBridgeV2':['gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp'],
  'ProtocolBridgeProbe':COMMON+CONFIG,
 }
