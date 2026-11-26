@@ -11,7 +11,7 @@ workspace/
     install-support/        current artifact notices and metadata
     build/, cache/          regenerable
     evidence/               only for an actual check run
-  VibeLight-WebRTC-SamirMartins-0.1.0.wgt, -ForceGM.wgt, .exe, SHA256SUMS
+  VibeLight-WebRTC-SamirMartins-<version>.wgt, -ForceGM.wgt, .exe, SHA256SUMS
 ```
 
 Candidates are named `VibeLight-WebRTC-<label>-<version>.wgt` and `.exe` (`python3 tools/candidate_name.py wgt|wgt-forcegm|exe`);
@@ -54,7 +54,7 @@ sources mounted read-only, and links the gateway statically; nothing is launched
 
 ## Candidate build and finish
 
-Build into a scratch folder first (`<scratch>` is `<workspace>/local-data/build/candidate-0.1.0`); only
+Build into a scratch folder first (`<scratch>` is `<workspace>/local-data/build/candidate-<version>`, passed to the finisher); only
 `tools/finish_candidate.py` changes the workspace root, and only after its audit passes. Nothing is signed, installed, run or
 published, and a build never changes the version.
 
@@ -68,7 +68,7 @@ published, and a build never changes the version.
    On an arm64 board: `DOCKER=docker VIBELIGHT_ARTIFACT_DIR=<scratch> bash packaging/windows/build-docker-arm64.sh`
    (`DOCKER` is the Docker command, for example `sudo docker`; the script mounts a native `ninja` over the x86-64 one and uses
    the build folder `windows-local-arm64`; the first run takes about 40 minutes on four cores, later runs only relink).
-4. `python3 tools/finish_candidate.py` audits the EXE (64-bit Windows GUI program) and both widgets (variant, Game Mode
+4. `python3 tools/finish_candidate.py <scratch>` audits the EXE (64-bit Windows GUI program) and both widgets (variant, Game Mode
    request, one common build, no private key or personal path, nothing stale against the product and gateway sources), then
    replaces the root files and `SHA256SUMS` by renaming staged copies. A refusal changes nothing.
    Private names or folders to refuse are not kept in the source: list them in `VIBELIGHT_PRIVATE_TERMS` (comma separated).

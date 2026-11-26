@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## v0.1.1
+
+Released 2026-11-26. Changes since v0.1.0. See the [release notes](RELEASE_NOTES.md) for the concise summary.
+
+### Changed
+
+- Wake-on-LAN uses a small module of its own instead of the whole streaming module. It makes the same network calls as
+  before; it has not been confirmed on a TV yet.
+- The license texts of the third-party code are carried inside both widgets and the gateway.
+
+### Removed
+
+- The widgets no longer include OpenSSL 1.1.1d, libcurl or the streaming code that came with the old Wake helper.
+
+### Dependencies
+
+- Wake helper built with Samsung's Emscripten SDK 1.39.4.7 from the unchanged VibeLight (WASM) 4.0.7 sender.
+
 ## v0.1.0
 
 Released 2026-11-26. First release. See the [release notes](RELEASE_NOTES.md) for the concise summary.

@@ -1,5 +1,5 @@
 """Check active local script references; never create a candidate WGT."""
-import importlib.util
+import re,importlib.util
 from html.parser import HTMLParser
 from pathlib import Path
 import tempfile
@@ -16,7 +16,7 @@ class PackageAssets(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             config=Path(directory)/'config.xml'
             original=(ROOT/'packaging/config.xml').read_text()
-            config.write_text(original.replace('version="0.1.0" viewmodes','version="0.2.3" viewmodes'))
+            config.write_text(re.sub(r'version="[0-9.]+" viewmodes','version="0.2.3" viewmodes',original))
             self.assertEqual(module.package_info(config)['version'],'0.2.3')
             config.write_text(original.replace('VibeLightR.WebRTC','Moonlight.TV'))
             with self.assertRaises(ValueError):module.package_info(config)
