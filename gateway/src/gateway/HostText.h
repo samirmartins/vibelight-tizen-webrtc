@@ -16,5 +16,8 @@ Language resolveLanguage(std::string_view preference, std::string_view systemTag
 std::string text(Language language, std::string_view english);
 std::string format(std::string pattern, std::initializer_list<std::string> values);
 const std::vector<std::string_view>& keys();
+// The language the window chose, shared with the tray menu and the TV approval window.
+void setActiveLanguage(Language language);
+Language activeLanguage();
 
 } // namespace gateway::hosttext

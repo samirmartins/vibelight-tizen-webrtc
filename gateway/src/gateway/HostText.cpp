@@ -1,5 +1,6 @@
 #include "gateway/HostText.h"
 
+#include <atomic>
 #include <regex>
 
 namespace gateway::hosttext {
@@ -269,5 +270,11 @@ const std::vector<std::string_view>& keys()
     }();
     return list;
 }
+
+namespace {
+std::atomic<int> active{static_cast<int>(Language::En)};
+}
+void setActiveLanguage(Language language) { active.store(static_cast<int>(language)); }
+Language activeLanguage() { return static_cast<Language>(active.load()); }
 
 } // namespace gateway::hosttext

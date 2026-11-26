@@ -44,6 +44,11 @@ int main() {
                     == "Gateway pronto na porta 8123. Pareie com o Sunshine e depois escolha Parear uma TV.", "Template from the gateway");
         require(format(text(Language::Es, "{0} TVs authorized"), {"3"}) == "3 TV autorizadas", "Format with a value");
         require(text(Language::PtBr, "A sentence the table does not know") == "A sentence the table does not know", "Unknown text stays");
+        // One language for the whole process: the window, the tray menu and the TV approval window.
+        require(activeLanguage() == Language::En, "English until the window chooses");
+        setActiveLanguage(Language::Es);
+        require(activeLanguage() == Language::Es, "The chosen language is shared");
+        setActiveLanguage(Language::En);
         // The gateway's status sentences are covered.
         for (const char* status : {"Gateway stopped. Games remain open on the PC.", "TV access revoked. Its open connections were closed.",
                  "TV pairing closed. Existing authorizations were preserved.", "Sunshine is unreachable", "Sunshine pairing completed",
