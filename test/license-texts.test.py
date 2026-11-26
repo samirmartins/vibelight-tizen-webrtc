@@ -26,9 +26,9 @@ class LicenseTexts(unittest.TestCase):
         package=importlib.util.module_from_spec(spec);spec.loader.exec_module(package)
         wanted=['LICENSE','THIRD_PARTY_NOTICES.md']+sorted(str(path.relative_to(ROOT)) for part in ('ui','wake-helper') for path in (ROOT/'licenses'/part).iterdir())
         self.assertGreaterEqual(len(wanted),9)
-        for variant in ('Normal','ForceGM'):
+        for _ in (1,):
             with tempfile.TemporaryDirectory() as folder:
-                package.prepare_stage(Path(folder),variant)
+                package.prepare_stage(Path(folder))
                 for name in wanted:
                     staged=Path(folder)/'licenses'/name.removeprefix('licenses/')
                     self.assertTrue(staged.is_file(),name)

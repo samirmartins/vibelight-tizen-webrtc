@@ -21,8 +21,7 @@ def exe_bytes(machine=0x8664,magic=0x20b,subsystem=2,extra=b''):
     optional=struct.pack('<H',magic)+b'\0'*66+struct.pack('<H',subsystem)+b'\0'*(240-70)
     return dos+coff+optional+b'\0'*640+extra
 
-def wgt_file(path,variant,build='abcdef012345',game_mode=None,extra=b'bundle'):
-    game_mode=(variant=='ForceGM') if game_mode is None else game_mode
+def wgt_file(path,variant='GameMode',build='abcdef012345',game_mode=True,extra=b'bundle'):
     config=('<widget xmlns:tizen="http://tizen.org/ns/widgets"><tizen:metadata key="http://samsung.com/tv/metadata/use.game.mode" value="%s"/></widget>'%('true' if game_mode else 'false'))
     info='window.vibelightInfo = '+json.dumps({'variant':variant,'build':build,'version':'0.1.0'})+';\n'
     with zipfile.ZipFile(path,'w') as archive:
@@ -33,7 +32,7 @@ class Workspace:
         self.root=Path(folder);self.build=self.root/'local-data/build/candidate-0.1.0';self.build.mkdir(parents=True)
         self.names=load().names()
     def candidates(self,build='abcdef012345',exe=None):
-        wgt_file(self.build/self.names['wgt'],'Normal',build);wgt_file(self.build/self.names['forcegm'],'ForceGM',build)
+        wgt_file(self.build/self.names['wgt'],build=build)
         (self.build/self.names['exe']).write_bytes(exe if exe is not None else exe_bytes())
     def old_root(self):
         for name in self.names.values():(self.root/name).write_bytes(b'old '+name.encode())
@@ -50,7 +49,7 @@ class Finish(unittest.TestCase):
         self.ws.candidates();self.ws.old_root()
         self.run_finish()
         names=self.ws.names
-        for key in ('wgt','forcegm','exe'):
+        for key in ('wgt','exe'):
             self.assertEqual((self.ws.root/names[key]).read_bytes(),(self.ws.build/names[key]).read_bytes() if (self.ws.build/names[key]).exists() else (self.ws.root/names[key]).read_bytes())
             self.assertFalse((self.ws.root/names[key]).read_bytes().startswith(b'old '),key+' still the old file')
         lines=(self.ws.root/'SHA256SUMS').read_text().splitlines()
@@ -65,7 +64,7 @@ class Finish(unittest.TestCase):
         self.run_finish()
         names=self.ws.names
         lines=(self.ws.root/'SHA256SUMS').read_text().splitlines()
-        self.assertEqual(len(lines),3)
+        self.assertEqual(len(lines),2)
         for line in lines:
             digest,name=line.split('  ',1);self.assertEqual(digest,hashlib.sha256((self.ws.root/name).read_bytes()).hexdigest())
         self.assertEqual([p.name for p in self.ws.root.iterdir() if p.name.endswith('.new')],[],'no temporary file is left behind')
@@ -103,20 +102,32 @@ class Finish(unittest.TestCase):
         self.ws.candidates(exe=exe_bytes(extra=key));self.refused('private')
         self.ws.candidates(exe=exe_bytes(extra=b'/home/jdoe/x'));self.refused('private')  # security-scan: allow
     def test_private_terms_come_from_the_environment_and_are_not_part_of_the_source(self):
-        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],'Normal',extra=b'x someone@x')
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],extra=b'x someone@x')
         self.run_finish()
-        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],'Normal',extra=b'x someone@x')
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],extra=b'x someone@x')
         with mock.patch.dict(os.environ,{'VIBELIGHT_PRIVATE_TERMS':'other, someone'}):self.refused('private')
     def test_the_upstream_helper_build_paths_are_not_personal_paths(self):
         self.ws.candidates(exe=exe_bytes(extra=b'/home/web_user/ /home/moonlight/.emscripten_ports/ssl/openssl-1.1.1d'));self.run_finish()
     def test_openssl_label_constants_are_not_mistaken_for_a_key(self):
         self.ws.candidates(exe=exe_bytes(extra=b'-----BEGIN PRIVATE KEY-----\0-----END PRIVATE KEY-----\0/workspace/build/x'));self.run_finish()  # security-scan: allow
-    def test_each_widget_must_carry_its_own_variant_and_panel_game_mode_request(self):
-        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['forcegm'],'ForceGM',game_mode=False);self.refused('Game Mode')
-        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],'ForceGM',game_mode=False);self.refused('variant')
-    def test_the_widgets_must_come_from_one_build_that_still_matches_the_product(self):
-        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['forcegm'],'ForceGM',build='111111111111');self.refused('same build')
+    def test_the_widget_must_be_the_game_mode_widget(self):
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],game_mode=False);self.refused('Game Mode')
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],'Normal');self.refused('variant')
+        self.ws.candidates();wgt_file(self.ws.build/self.ws.names['wgt'],'ForceGM');self.refused('variant')
+    def test_the_widget_must_still_match_the_product(self):
         self.ws.candidates();self.refused('changed since',product_changed=lambda build:True)
+    def test_older_root_candidates_move_aside_instead_of_staying_next_to_the_new_one(self):
+        self.ws.candidates()
+        old=['VibeLight-WebRTC-SamirMartins-0.0.9.exe','VibeLight-WebRTC-SamirMartins-0.0.9.wgt','VibeLight-WebRTC-SamirMartins-0.0.9-ForceGM.wgt']
+        for name in old:(self.ws.root/name).write_bytes(b'previous '+name.encode())
+        (self.ws.root/'notes.txt').write_text('kept')
+        self.run_finish()
+        aside=self.ws.root/'local-data/build/previous-candidates'
+        for name in old:
+            self.assertFalse((self.ws.root/name).exists(),name+' still in the root')
+            self.assertEqual((aside/name).read_bytes(),b'previous '+name.encode())
+        self.assertTrue((self.ws.root/'notes.txt').exists())
+        self.assertEqual(sorted(p.name for p in self.ws.root.iterdir() if p.name.startswith('VibeLight-WebRTC-')),sorted(self.ws.names.values()))
     def test_an_exe_older_than_the_last_gateway_change_is_refused(self):
         self.ws.candidates();self.refused('older than',exe_is_current=lambda exe:False)
 

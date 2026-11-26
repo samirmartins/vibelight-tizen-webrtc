@@ -22,13 +22,10 @@ class CandidateName(unittest.TestCase):
         self.assertEqual(self.names.candidate_name('wgt'),f'VibeLight-WebRTC-SamirMartins-{self.version}.wgt')
         self.assertEqual(self.names.candidate_name('exe'),f'VibeLight-WebRTC-SamirMartins-{self.version}.exe')
         self.assertEqual(self.names.candidate_name('exe','0.2.3'),'VibeLight-WebRTC-SamirMartins-0.2.3.exe')
-    def test_the_forcegm_widget_carries_the_variant_after_the_version_like_wasm(self):
-        self.assertEqual(self.names.candidate_name('wgt',variant='ForceGM'),f'VibeLight-WebRTC-SamirMartins-{self.version}-ForceGM.wgt')
-        self.assertEqual(self.names.candidate_name('wgt',variant='Normal'),self.names.candidate_name('wgt'))
-        for kind,variant in [('exe','ForceGM'),('wgt','forcegm'),('wgt',''),('wgt','Other')]:
-            with self.subTest(kind=kind,variant=variant),self.assertRaises(ValueError):self.names.candidate_name(kind,variant=variant)
-        out=subprocess.check_output([sys.executable,str(ROOT/'tools/candidate_name.py'),'wgt-forcegm'],text=True).strip()
-        self.assertEqual(out,self.names.candidate_name('wgt',variant='ForceGM'))
+    def test_there_is_one_widget_and_no_variant_name(self):
+        with self.assertRaises(TypeError):self.names.candidate_name('wgt',variant='ForceGM')
+        run=subprocess.run([sys.executable,str(ROOT/'tools/candidate_name.py'),'wgt-forcegm'],capture_output=True,text=True)
+        self.assertNotEqual(run.returncode,0)
     def test_the_label_lives_in_the_release_channel_file(self):
         self.assertEqual(json.loads((ROOT/'packaging/release-channel.json').read_text())['candidateLabel'],'SamirMartins')
     def test_invalid_kind_version_or_label_is_rejected(self):
@@ -60,11 +57,11 @@ class CandidateName(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output=Path(folder)
             exe=output/self.names.candidate_name('exe');wgt=output/self.names.candidate_name('wgt')
-            forcegm=output/self.names.candidate_name('wgt',variant='ForceGM')
-            exe.write_bytes(b'exe');wgt.write_bytes(b'wgt');forcegm.write_bytes(b'forcegm')
+            forcegm=output/(wgt.stem+'-ForceGM.wgt')
+            exe.write_bytes(b'exe');wgt.write_bytes(b'wgt');forcegm.write_bytes(b'old variant')
             (output/'VibeLight-WebRTC-gateway.exe').write_bytes(b'stale neutral build output')
             notices.write_checksums(output)
             lines=(output/'SHA256SUMS').read_text().splitlines()
-            self.assertEqual(sorted(line.split('  ',1)[1] for line in lines),sorted([exe.name,wgt.name,forcegm.name]))
+            self.assertEqual(sorted(line.split('  ',1)[1] for line in lines),sorted([exe.name,wgt.name]))
             self.assertIn(hashlib.sha256(b'exe').hexdigest()+'  '+exe.name,lines)
 if __name__=='__main__':unittest.main()

@@ -2,6 +2,8 @@
 import re,importlib.util
 from html.parser import HTMLParser
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 ROOT=Path(__file__).resolve().parent.parent
@@ -30,24 +32,24 @@ class PackageAssets(unittest.TestCase):
             self.assertEqual(info['applicationId'],'VibeLightR.WebRTC')
             self.assertEqual(info['update']['repository'],'samirmartins/vibelight-tizen-webrtc')
             self.assertEqual(info['version'],ET.parse(ROOT/'packaging/config.xml').getroot().attrib['version'])
-    def test_forcegm_stage_differs_from_normal_only_by_the_panel_game_mode_request(self):
-        import json,xml.etree.ElementTree as ET
+    def test_the_only_widget_asks_for_samsung_game_mode(self):
+        import xml.etree.ElementTree as ET
         spec=importlib.util.spec_from_file_location('package_wgt',ROOT/'tools/package_wgt.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         key='{http://tizen.org/ns/widgets}metadata'
-        def game_mode(stage):
-            values=[m.attrib['value'] for m in ET.parse(stage/'config.xml').getroot().iter(key) if m.attrib['key'].endswith('/use.game.mode')]
+        def game_mode(config):
+            values=[m.attrib['value'] for m in ET.parse(config).getroot().iter(key) if m.attrib['key'].endswith('/use.game.mode')]
             self.assertEqual(len(values),1);return values[0]
-        with tempfile.TemporaryDirectory() as a,tempfile.TemporaryDirectory() as b:
-            normal=module.prepare_stage(Path(a));forced=module.prepare_stage(Path(b),variant='ForceGM')
-            self.assertEqual((normal['variant'],forced['variant']),('Normal','ForceGM'))
-            self.assertEqual((game_mode(Path(a)),game_mode(Path(b))),('false','true'))
-            files=lambda root:sorted(str(p.relative_to(root)) for p in Path(root).rglob('*') if p.is_file())
-            self.assertEqual(files(a),files(b))
-            differ=[name for name in files(a) if (Path(a)/name).read_bytes()!=(Path(b)/name).read_bytes()]
-            self.assertEqual(sorted(differ),['app-info.js','config.xml'])
-            self.assertEqual(module.output_path(forced,Path('/artifacts')),Path('/artifacts')/('VibeLight-WebRTC-SamirMartins-'+forced['version']+'-ForceGM.wgt'))
-            with self.assertRaises(ValueError):module.prepare_stage(Path(a),variant='Other')
+        # Samsung's WebRTC game streaming path needs the key; the user's TV pass (26/11) chose it for the only widget.
+        self.assertEqual(game_mode(ROOT/'packaging/config.xml'),'true')
+        with tempfile.TemporaryDirectory() as a:
+            info=module.prepare_stage(Path(a))
+            self.assertEqual(info['variant'],'GameMode')
+            self.assertEqual(game_mode(Path(a)/'config.xml'),'true')
+            self.assertEqual(module.output_path(info,Path('/artifacts')),Path('/artifacts')/('VibeLight-WebRTC-SamirMartins-'+info['version']+'.wgt'))
+            with self.assertRaises(TypeError):module.prepare_stage(Path(a),variant='ForceGM')
+        run=subprocess.run([sys.executable,str(ROOT/'tools/package_wgt.py'),'--check','--variant','ForceGM'],capture_output=True,text=True)
+        self.assertNotEqual(run.returncode,0)
     def test_source_page_references_only_existing_scripts_or_the_explicit_tizen_api(self):
         parser=Scripts();parser.feed((ROOT/'ui/index.html').read_text())
         missing=[src for src in parser.sources if src!='$WEBAPIS/webapis/webapis.js' and not (ROOT/'ui'/src).is_file()]

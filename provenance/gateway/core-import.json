@@ -2201,8 +2201,8 @@
     },
     {
       "destination": "packaging/config.xml",
-      "note": "Corrected own package VibeLightR (ten alphanumeric characters) and app VibeLightR.WebRTC; preserve Tizen 5.5, privileges, visible name, widget URI and version.",
-      "sha256": "71a321916de27438b1577725fb1f7bf1442d33999f0d881e9d79524cc8729c27"
+      "note": "Corrected own package VibeLightR (ten alphanumeric characters) and app VibeLightR.WebRTC; preserve Tizen 5.5, privileges, visible name, widget URI and version. Since 0.1.2 the only widget asks for Samsung game mode (use.game.mode true).",
+      "sha256": "5f5c3b225d14bc9a6891290888b6aa5b81d09c1bcef5f8f716c8132ca7a3b4b5"
     },
     {
       "destination": "packaging/web-runtime.json",
@@ -2237,7 +2237,7 @@
     {
       "destination": "tools/package_wgt.py",
       "note": "Hash-verified canonical wake glue wrapped in a private factory; preserve canonical WASM and worker files, validate lazy helper assets without generating a product during checks. Package the distinct WebRTC launcher icon.",
-      "sha256": "a50caec36cd617834b8b35aaf96c03516395a853d445323274cb9ec04ce6f1a1",
+      "sha256": "8e4be7a04a74447b47ac55b8a54858601ce5fa713681b3d981b07f6454a216df",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
@@ -2276,7 +2276,7 @@
     {
       "destination": "test/package-assets.test.py",
       "note": "Existing package assets, independent release channel, classic-app rejection and lazy wake bridge order tests updated for VibeLightR.WebRTC. Verify app icon separation from the frozen Wake helper.",
-      "sha256": "6625dda384638cbfe96807e296c5f22e05e609ca9780b1f6ccd75da620b223d6"
+      "sha256": "56832b3f8349182f22e1d69dc9776d1288478f452f5ce22ed3dd7dc2ac33bd8a"
     },
     {
       "destination": "test/controller-mapping.fixture.html",

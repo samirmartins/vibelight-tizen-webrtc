@@ -1,12 +1,13 @@
 """Finish a candidate: audit the three built files and make them the workspace-root candidates.
 
-Run after the widgets (tools/package_wgt.py, with and without --variant ForceGM) and the Windows gateway
-(packaging/windows/build-docker-local.sh) were built into one scratch folder:
+Run after the widget (tools/package_wgt.py) and the Windows gateway (packaging/windows/build-docker-local.sh) were built
+into one scratch folder:
 
     python3 tools/finish_candidate.py [scratch-folder]
 
 Everything is checked first; only when every check passes are the previous root candidates replaced and SHA256SUMS
-rewritten, so a refused candidate never leaves the root half changed. Nothing is signed, installed or run.
+rewritten, so a refused candidate never leaves the root half changed. Candidates of other versions (and the ForceGM
+widget of 0.1.0/0.1.1) move to local-data/build/previous-candidates. Nothing is signed, installed or run.
 """
 import hashlib
 import json
@@ -38,7 +39,7 @@ def personal_pattern():
 class CandidateError(Exception):pass
 
 def names():
-    return {'wgt':candidate_name('wgt'),'forcegm':candidate_name('wgt',variant='ForceGM'),'exe':candidate_name('exe')}
+    return {'wgt':candidate_name('wgt'),'exe':candidate_name('exe')}
 
 def audit_text(label,data):
     if PEM_KEY.search(data):raise CandidateError(f'{label}: a private key is embedded')
@@ -56,7 +57,8 @@ def audit_exe(path):
     if subsystem!=2:raise CandidateError('EXE: not a GUI program')
     audit_text('EXE',data)
 
-def audit_wgt(path,variant):
+VARIANT='GameMode'
+def audit_wgt(path,variant=VARIANT):
     try:archive=zipfile.ZipFile(path)
     except zipfile.BadZipFile:raise CandidateError(f'{Path(path).name}: not a widget archive')
     with archive:
@@ -67,8 +69,8 @@ def audit_wgt(path,variant):
     found=re.search(r'"variant":\s*"([A-Za-z]+)"',info)
     if not found or found.group(1)!=variant:raise CandidateError(f'{Path(path).name}: variant is not {variant}')
     mode=re.search(r'use\.game\.mode"\s+value="(true|false)"',config)
-    if not mode or mode.group(1)!=('true' if variant=='ForceGM' else 'false'):
-        raise CandidateError(f'{Path(path).name}: the panel Game Mode request does not match {variant}')
+    if not mode or mode.group(1)!='true':
+        raise CandidateError(f'{Path(path).name}: the widget does not ask for Samsung Game Mode')
     build=re.search(r'"build":\s*"([a-f0-9]{7,40})"',info)
     if not build:raise CandidateError(f'{Path(path).name}: no build id')
     return build.group(1)
@@ -94,14 +96,12 @@ def finish(workspace,build_dir,head=None,product_changed=product_changed,exe_is_
     for key,name in wanted.items():
         if not (build_dir/name).is_file():raise CandidateError(f'{name} is missing in {build_dir}')
     audit_exe(build_dir/wanted['exe'])
-    builds={audit_wgt(build_dir/wanted['wgt'],'Normal'),audit_wgt(build_dir/wanted['forcegm'],'ForceGM')}
-    if len(builds)!=1:raise CandidateError('the widgets were not built from the same build')
-    build=builds.pop()
-    if product_changed(build):raise CandidateError(f'the product changed since the widgets were built from {build}; build them again')
+    build=audit_wgt(build_dir/wanted['wgt'])
+    if product_changed(build):raise CandidateError(f'the product changed since the widget was built from {build}; build it again')
     if not exe_is_current(build_dir/wanted['exe']):raise CandidateError('the EXE is older than the last gateway change; build it again')
     # Phase 1 stages every file next to its final place; nothing in the root changes yet. A failure here removes
     # what was staged. Phase 2 only renames, which also replaces files this account may not write to directly.
-    order=[wanted['exe'],wanted['wgt'],wanted['forcegm']]
+    order=[wanted['exe'],wanted['wgt']]
     staged=[]
     try:
         for name in order:
@@ -113,6 +113,11 @@ def finish(workspace,build_dir,head=None,product_changed=product_changed,exe_is_
         raise
     for name in staged:
         (workspace/name).replace(workspace/name[:-len('.new')])
+    # Older candidates are not deleted: they move out of the root, so only the current candidate stays there.
+    aside=workspace/'local-data/build/previous-candidates'
+    for path in sorted(workspace.glob('VibeLight-WebRTC-*')):
+        if path.is_file() and path.name not in order and re.fullmatch(r'VibeLight-WebRTC-[A-Za-z0-9]{1,32}-\d+\.\d+\.\d+(-ForceGM)?\.(wgt|exe)',path.name):
+            aside.mkdir(parents=True,exist_ok=True);path.replace(aside/path.name)
     return build
 
 def main():

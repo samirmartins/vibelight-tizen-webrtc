@@ -11,10 +11,10 @@ workspace/
     install-support/        current artifact notices and metadata
     build/, cache/          regenerable
     evidence/               only for an actual check run
-  VibeLight-WebRTC-SamirMartins-<version>.wgt, -ForceGM.wgt, .exe, SHA256SUMS
+  VibeLight-WebRTC-SamirMartins-<version>.wgt, .exe, SHA256SUMS
 ```
 
-Candidates are named `VibeLight-WebRTC-<label>-<version>.wgt` and `.exe` (`python3 tools/candidate_name.py wgt|wgt-forcegm|exe`);
+Candidates are named `VibeLight-WebRTC-<label>-<version>.wgt` and `.exe` (`python3 tools/candidate_name.py wgt|exe`);
 the label is `candidateLabel` in `packaging/release-channel.json` and the version is in `packaging/config.xml`. The update
 notice looks for exactly these names ([RELEASES.md](../packaging/RELEASES.md)), so publish them unrenamed. Neither the WASM
 checkout nor the old prototype is needed to package this client; `resources/wake/` holds the hash-verified Wake helper.
@@ -30,7 +30,7 @@ node tools/setup-js.mjs          # pinned tools outside the checkout; matching o
 node tools/bundle_ui.mjs
 node test/tizen-compatibility.test.cjs && node test/ui-bundle.test.cjs && node test/ui-baseline.test.cjs
 python3 test/package-assets.test.py && python3 test/package-identity.test.py && python3 test/candidate-name.test.py
-python3 tools/package_wgt.py     # add --variant ForceGM for the panel Game Mode widget
+python3 tools/package_wgt.py     # the only widget; it asks for Samsung's WebRTC game mode
 ```
 
 The widget goes to the parent directory and its manifest to `local-data/install-support/`. `VIBELIGHT_WORKSPACE` selects
@@ -62,15 +62,16 @@ published, and a build never changes the version.
    with the probe from `python3 tools/build_protocol_probe.py` in `VIBELIGHT_PROTOCOL_PROBE`. After changing a recorded
    gateway or UI file, refresh its hash in `provenance/gateway/core-import.json` in the same commit; the committed
    `client/gateway/ui/app.bundle.js` must match `node tools/bundle_ui.mjs`.
-2. Widgets, from the commit being reported (it becomes the build id inside):
-   `VIBELIGHT_ARTIFACT_DIR=<scratch> python3 tools/package_wgt.py`, then the same with `--variant ForceGM`.
+2. Widget, from the commit being reported (it becomes the build id inside):
+   `VIBELIGHT_ARTIFACT_DIR=<scratch> python3 tools/package_wgt.py`.
 3. EXE on x86-64: `VIBELIGHT_ARTIFACT_DIR=<scratch> bash packaging/windows/build-docker-local.sh`.
    On an arm64 board: `DOCKER=docker VIBELIGHT_ARTIFACT_DIR=<scratch> bash packaging/windows/build-docker-arm64.sh`
    (`DOCKER` is the Docker command, for example `sudo docker`; the script mounts a native `ninja` over the x86-64 one and uses
    the build folder `windows-local-arm64`; the first run takes about 40 minutes on four cores, later runs only relink).
-4. `python3 tools/finish_candidate.py <scratch>` audits the EXE (64-bit Windows GUI program) and both widgets (variant, Game Mode
-   request, one common build, no private key or personal path, nothing stale against the product and gateway sources), then
-   replaces the root files and `SHA256SUMS` by renaming staged copies. A refusal changes nothing.
+4. `python3 tools/finish_candidate.py <scratch>` audits the EXE (64-bit Windows GUI program) and the widget (GameMode variant, Game
+   Mode request, no private key or personal path, nothing stale against the product and gateway sources), then replaces
+   the root files and `SHA256SUMS` by renaming staged copies and moves older root candidates to
+   `local-data/build/previous-candidates/`. A refusal changes nothing.
    Private names or folders to refuse are not kept in the source: list them in `VIBELIGHT_PRIVATE_TERMS` (comma separated).
 
 Before publishing run `python3 tools/security_scan.py --history` (same variable): it reads tracked files, every added line and
