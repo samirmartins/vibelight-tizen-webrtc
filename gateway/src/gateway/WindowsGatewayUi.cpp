@@ -5,6 +5,8 @@
 #include "gateway/WindowsUiStyle.h"
 #include "gateway/WindowsTray.h"
 #include "gateway/LanSignaling.h"
+#include "gateway/HostViewModel.h"
+#include "gateway/TvLabels.h"
 #include "WindowsResources.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
@@ -12,13 +14,15 @@
 #include <thread>
 #include <optional>
 #include <cstring>
+#include <chrono>
+#include <ctime>
 
 namespace gateway {
 namespace {
 using winui::wide;
 using namespace hostui;
-constexpr UINT Completed=WM_APP+1,PairingExpired=1;
-struct PcInfo{std::wstring name=L"Name unavailable",addresses=L"No active LAN address",primary=L"No LAN address";bool hasLanAddress=false,multipleAddresses=false;};
+constexpr UINT Completed=WM_APP+1,Tick=1;
+struct PcInfo{std::wstring name=L"Name unavailable",addresses,primary;bool hasLanAddress=false,multipleAddresses=false;};
 PcInfo localPcInfo(){
     PcInfo info;wchar_t name[256]{};DWORD count=256;
     if(GetComputerNameExW(ComputerNameDnsHostname,name,&count))info.name=name;
@@ -56,178 +60,287 @@ PcInfo localPcInfo(){
         if(!info.addresses.empty())info.addresses+=L"\r\n";info.addresses+=address;if(info.addresses.size()>600)break;}}
     return info;
 }
+
+using hostview::Chip;
+using hostview::StepAction;
+// The window's controls. Sidebar, then each page; TV rows take 16 ids per column.
+enum Id {
+    Brand=300,Version,RunningChip,Title,Subtitle,StartStop,Notice,
+    SetupLabel,StepTitle=310,StepDetail=313,StepChip=316,StepButton=319,PinText=322,
+    StreamLabel=330,StreamGame,StreamTv,KpiLabel=333,KpiValue=336,
+    AddressLabel=340,Address,CopyAddress,PortText,OtherAddresses,
+    PairingLabel=350,PairingText,Countdown,PairingButton,TvHeader,EmptyTvs,TvsPrevious,TvsNext,
+    RenameEdit=360,RenameSave,RenameCancel,CertificateLabel,CertificateToggle,CertificateText,
+    RowTitle=400,RowDetail=420,RowChip=440,RowRename=460,RowRevoke=480,
+    SettingsNote=500,WindowsLabel,StartupToggle,StartupText,StartupHint,MinimizedToggle,MinimizedText,TrayHint,
+    LanguageText,LanguageList,SunshineLabel,HostText,HostEdit,HostHint,HostChip,
+    UpdatesLabel,UpdateToggle,UpdateText,UpdateStatus,LogsText,LogsHint,CopyLogs,AdvancedToggle,AdvancedHint,Recover
+};
+constexpr int RowsPerPage=6;
+const char* const Languages[]={"auto","en","pt-BR","es"};
+
 struct Ui{
     HostOperation operation;HostView view;winui::Style style;PcInfo pc;WindowsTray tray;
-    HWND window=nullptr;bool built=false,busy=false,closing=false;int page=Overview;
+    HWND window=nullptr;bool built=false,busy=false,closing=false,quiet=false;int page=hostui::Overview;
     std::thread worker;std::mutex mutex;std::optional<HostView> completed;
-    HostAction active=HostAction::List;std::string displayedHost;std::vector<std::string> shownDevices;
-    std::vector<RECT> panels;
-    ULONGLONG enrollmentDeadline=0;
-    bool startupDirty=false,backgroundStart=false;
+    HostAction active=HostAction::List;std::optional<std::pair<HostAction,std::string>> queued;
+    std::vector<RECT> panels;struct Mark{RECT bounds;bool done;int number;};std::vector<Mark> marks;
+    ULONGLONG enrollmentDeadline=0,lastPoll=0,lastPairingPoll=0;
+    bool backgroundStart=false,checkedSunshine=false,finishedSetup=false,showCertificate=false,showAdvanced=false;
+    int tvPage=0;std::string renaming;std::string notice;
     std::wstring profileProperty;
+    hostview::Screen screen;std::string shape;
     const UINT taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");
     HWND node(int id)const{return GetDlgItem(window,id);}
-    void label(int id,const std::wstring& value){SetWindowTextW(node(id),value.c_str());}
+    hosttext::Language language()const{return hosttext::activeLanguage();}
+    std::string t(std::string_view english)const{return hosttext::text(language(),english);}
+    void label(int id,const std::wstring& value){
+        HWND control=node(id);if(!control)return;wchar_t current[1024]{};GetWindowTextW(control,current,1024);
+        if(value!=current)SetWindowTextW(control,value.c_str());}
+    void label(int id,const std::string& value){label(id,wide(value));}
     void place(int id,int x,int y,int w,int h,bool visible=true){style.place(node(id),x,y,w,h,visible);}
     void card(int x,int y,int w,int h){panels.push_back({style.px(x),style.px(y),style.px(x+w),style.px(y+h)});}
+    HWND staticText(int id,winui::Style::Font font=winui::Style::Body,bool panel=false){
+        return style.add(window,L"STATIC",L"",SS_LEFT|SS_NOPREFIX|SS_ENDELLIPSIS,id,font,panel);}
+    HWND chip(int id,bool panel=true){return style.add(window,L"STATIC",L"",SS_OWNERDRAW|SS_NOPREFIX,id,winui::Style::Strong,panel);}
+    HWND button(int id,bool primary=false,bool panel=false){
+        HWND control=style.add(window,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,id,winui::Style::Body,panel);
+        if(primary)SetPropW(control,L"VibeLightPrimary",reinterpret_cast<HANDLE>(1));return control;}
+    HWND toggle(int id){HWND control=button(id,false,true);winui::Style::setToggle(control,false);return control;}
     void build(){
-        const auto s=[&](int id,const wchar_t* text,winui::Style::Font font=winui::Style::Body,bool panel=false){
-            style.add(window,L"STATIC",text,SS_LEFT|SS_NOPREFIX,id,font,panel);};
-        const auto b=[&](int id,const wchar_t* text,bool primary=false){
-            HWND button=style.add(window,L"BUTTON",text,WS_TABSTOP|BS_OWNERDRAW,id);
-            if(primary)SetPropW(button,L"VibeLightPrimary",reinterpret_cast<HANDLE>(1));};
-        b(Overview,L"Overview");b(TvAccess,L"TV access");b(Settings,L"Settings");
-        s(Brand,L"VibeLight",winui::Style::Brand);s(BrandNote,L"WebRTC - PC gateway",winui::Style::Small);
-        s(SideNote,L"Local network\r\nNo account required",winui::Style::Small);
-        for(int id:{Brand,BrandNote,SideNote})SetPropW(node(id),L"VibeLightSidebar",reinterpret_cast<HANDLE>(1));
-        s(Title,L"",winui::Style::Heading);s(Subtitle,L"",winui::Style::Small);
-        s(PcLabel,L"THIS PC",winui::Style::Small,true);s(PcName,pc.name.c_str(),winui::Style::Body,true);
-        s(AddressLabel,L"PC ADDRESS",winui::Style::Small,true);
-        style.add(window,L"EDIT",pc.primary.c_str(),ES_READONLY|ES_AUTOHSCROLL,Addresses,winui::Style::Heading);
-        s(AddressPort,L"",winui::Style::Small,true);b(OtherAddresses,L"Other IPs");
-        b(Copy,L"Copy");
-        b(Start,L"Start gateway",true);b(Stop,L"Stop gateway");
-        b(Exit,L"Exit");b(FinishSetup,L"Finish setup",true);
-        s(SunshineTitle,L"Sunshine",winui::Style::Body,true);s(SunshineHost,L"localhost",winui::Style::Small,true);
-        s(SunshineState,L"Not checked",winui::Style::Small,true);
-        b(TestSunshine,L"Check Sunshine");b(PairSunshine,L"Pair with Sunshine");b(PairStatus,L"Check pairing");
-        s(Pin,L"",winui::Style::Body,true);
-        s(TvTitle,L"TV access",winui::Style::Body,true);
-        s(TvHint,L"Only TVs you approve can connect.",winui::Style::Small,true);
-        s(TvCount,L"",winui::Style::Small,true);
-        b(OpenTv,L"Pair a TV (15 min)",true);b(CloseTv,L"Close TV pairing");b(List,L"Refresh TVs");b(Revoke,L"Revoke selected TV");
-        b(ManageTvs,L"Manage TVs");
-        s(PairState,L"",winui::Style::Small);
-        s(Steps,L"1   Open VibeLight on your TV. Select this PC or enter its address.\r\n\r\n"
-            L"2   Compare the certificate on both screens and confirm on the TV.\r\n\r\n"
-            L"3   The authorization window opens here automatically.",winui::Style::Body);
-        s(CertificateLabel,L"PC certificate - SHA-256",winui::Style::Small);
-        s(Certificate,L"",winui::Style::Small);
-        s(DevicesLabel,L"Authorized TVs",winui::Style::Small);
-        style.add(window,L"LISTBOX",L"",WS_TABSTOP|WS_BORDER|LBS_NOTIFY|WS_VSCROLL,Devices);
-        s(SettingsTitle,L"Sunshine",winui::Style::Body,true);s(HostLabel,L"Host address",winui::Style::Small,true);
-        style.add(window,L"EDIT",L"localhost",WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL,Host);SendMessageW(node(Host),EM_SETLIMITTEXT,253,0);
-        b(SaveHost,L"Save address",true);
-        s(StartupTitle,L"Windows startup",winui::Style::Body,true);
-        style.add(window,L"BUTTON",L"Start with Windows",WS_TABSTOP|BS_AUTOCHECKBOX,StartWithWindows,winui::Style::Body,true);
-        style.add(window,L"BUTTON",L"Start minimized to tray",WS_TABSTOP|BS_AUTOCHECKBOX,StartMinimized,winui::Style::Body,true);
-        s(StartupHint,L"Closing the window keeps the gateway in the tray. Use Exit to close it.",winui::Style::Small,true);
-        s(FirstUseHint,L"First-time setup always opens in a visible window.",winui::Style::Small,true);
-        b(SaveStartup,L"Save startup",true);
-        s(SettingsHint,L"Use localhost when Sunshine runs on this PC.",winui::Style::Small,true);
-        s(RecoveryTitle,L"Private setup recovery",winui::Style::Body,true);
-        s(RecoveryHint,L"Recover an interrupted first-time setup.\r\nExisting identities and TV access are preserved.",winui::Style::Small,true);
-        b(RecoverSetup,L"Recover setup");
-        s(Status,L"",winui::Style::Small);built=true;render();
+        style.add(window,L"STATIC",L"VibeLight",SS_LEFT|SS_NOPREFIX,Brand,winui::Style::Brand);
+        staticText(Version,winui::Style::Small);
+        for(int id:{Brand,Version})SetPropW(node(id),L"VibeLightSidebar",reinterpret_cast<HANDLE>(1));
+        button(hostui::Overview);button(hostui::TvAccess);button(hostui::Settings);button(hostui::Exit);
+        style.add(window,L"STATIC",L"",SS_OWNERDRAW|SS_NOPREFIX,RunningChip,winui::Style::Strong);
+        SetPropW(node(RunningChip),L"VibeLightSidebar",reinterpret_cast<HANDLE>(1));
+        staticText(Title,winui::Style::Heading);staticText(Subtitle,winui::Style::Small);button(StartStop,true);staticText(Notice,winui::Style::Small);
+        // Overview
+        staticText(SetupLabel,winui::Style::Small,true);
+        for(int i=0;i<3;++i){staticText(StepTitle+i,winui::Style::Body,true);staticText(StepDetail+i,winui::Style::Small,true);chip(StepChip+i);button(StepButton+i,false,true);}
+        staticText(PinText,winui::Style::Value,true);
+        staticText(StreamLabel,winui::Style::Small,true);staticText(StreamGame,winui::Style::Heading,true);chip(StreamTv);
+        for(int i=0;i<3;++i){staticText(KpiLabel+i,winui::Style::Small,true);staticText(KpiValue+i,winui::Style::Value,true);}
+        staticText(AddressLabel,winui::Style::Small,true);
+        style.add(window,L"EDIT",L"",ES_READONLY|ES_AUTOHSCROLL,Address,winui::Style::Code,true);
+        button(CopyAddress,false,true);staticText(PortText,winui::Style::Small,true);button(OtherAddresses,false,true);
+        // TVs
+        staticText(PairingLabel,winui::Style::Small,true);staticText(PairingText,winui::Style::Body,true);
+        staticText(Countdown,winui::Style::Big,true);button(PairingButton,false,true);
+        staticText(TvHeader,winui::Style::Small,true);staticText(EmptyTvs,winui::Style::Body,true);
+        button(TvsPrevious,false,true);button(TvsNext,false,true);
+        for(int i=0;i<16;++i){staticText(RowTitle+i,winui::Style::Body,true);staticText(RowDetail+i,winui::Style::Small,true);
+            chip(RowChip+i);button(RowRename+i,false,true);button(RowRevoke+i,false,true);}
+        style.add(window,L"EDIT",L"",WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL,RenameEdit,winui::Style::Body,true);
+        SendMessageW(node(RenameEdit),EM_SETLIMITTEXT,32,0);button(RenameSave,true,true);button(RenameCancel,false,true);
+        staticText(CertificateLabel,winui::Style::Small,true);button(CertificateToggle,false,true);
+        staticText(CertificateText,winui::Style::Code,true);
+        // Settings
+        staticText(SettingsNote,winui::Style::Small);staticText(WindowsLabel,winui::Style::Small,true);
+        toggle(StartupToggle);staticText(StartupText,winui::Style::Body,true);staticText(StartupHint,winui::Style::Small,true);
+        toggle(MinimizedToggle);staticText(MinimizedText,winui::Style::Body,true);staticText(TrayHint,winui::Style::Small,true);
+        staticText(LanguageText,winui::Style::Body,true);
+        style.add(window,L"COMBOBOX",L"",WS_TABSTOP|CBS_DROPDOWNLIST|WS_VSCROLL,LanguageList,winui::Style::Body,true);
+        staticText(SunshineLabel,winui::Style::Small,true);staticText(HostText,winui::Style::Small,true);
+        style.add(window,L"EDIT",L"localhost",WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL,HostEdit,winui::Style::Code,true);
+        SendMessageW(node(HostEdit),EM_SETLIMITTEXT,253,0);
+        staticText(HostHint,winui::Style::Small,true);chip(HostChip);
+        staticText(UpdatesLabel,winui::Style::Small,true);toggle(UpdateToggle);staticText(UpdateText,winui::Style::Body,true);
+        staticText(UpdateStatus,winui::Style::Small,true);staticText(LogsText,winui::Style::Body,true);staticText(LogsHint,winui::Style::Small,true);
+        button(CopyLogs,false,true);button(AdvancedToggle,false,true);staticText(AdvancedHint,winui::Style::Small,true);button(Recover,false,true);
+        fillLanguages();
+        built=true;render();
+        SetTimer(window,Tick,1000,nullptr);
+    }
+    void fillLanguages(){
+        HWND list=node(LanguageList);SendMessageW(list,CB_RESETCONTENT,0,0);
+        for(const char* name:{"Automatic","English","Português (Brasil)","Español"}){
+            const auto value=wide(t(name));SendMessageW(list,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(value.c_str()));}
+        int selected=0;for(int i=0;i<4;++i)if(view.preferences.language==Languages[i])selected=i;
+        SendMessageW(list,CB_SETCURSEL,selected,0);
     }
     void layout(){
         if(!built)return;RECT bounds{};GetClientRect(window,&bounds);
         const int w=MulDiv(bounds.right,96,static_cast<int>(winui::windowDpi(window)));
         const int h=MulDiv(bounds.bottom,96,static_cast<int>(winui::windowDpi(window)));
         for(HWND child=GetWindow(window,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT))ShowWindow(child,SW_HIDE);
-        panels.clear();const int x=210,cw=std::max(620,w-x-28),right=x+cw;
-        place(Brand,22,30,150,34);place(BrandNote,23,69,150,22);
-        place(Overview,14,125,154,40);place(TvAccess,14,175,154,40);place(Settings,14,225,154,40);
-        place(SideNote,22,h-66,155,50);place(Title,x,26,cw-180,40);place(Subtitle,x,72,cw,28);
-        place(Exit,22,h-116,136,34);
-        place(Status,x,h-78,cw,60);
-        if(page==Overview){
-            place(Start,right-155,29,155,37,!view.running);place(Stop,right-155,29,155,37,view.running);
-            card(x,114,cw,102);pcLayout(x,114,cw);
-            card(x,234,cw,160);place(SunshineTitle,x+20,249,230,25);place(SunshineHost,x+20,278,260,22);
-            place(SunshineState,right-225,252,205,23);place(Pin,x+20,307,cw-40,24);
-            place(TestSunshine,x+20,345,158,34);place(PairSunshine,x+190,345,180,34);place(PairStatus,x+382,345,146,34);
-            card(x,412,cw,132);place(TvTitle,x+20,429,230,24);place(TvCount,right-190,431,170,22);
-            place(TvHint,x+20,459,cw-40,22);place(OpenTv,x+20,495,182,34);place(ManageTvs,x+214,495,145,34);
-            place(FinishSetup,x+371,495,174,34,!view.setupComplete);
-        }else if(page==TvAccess){
-            place(OpenTv,x,108,210,35);place(CloseTv,x+224,108,200,35);place(PairState,x+436,115,cw-436,30);
-            place(Steps,x,163,cw,108);card(x,283,cw,102);pcLayout(x,283,cw);
-            place(CertificateLabel,x,397,cw,22);place(Certificate,x,424,cw,44);
-            place(DevicesLabel,x,478,cw,22);place(Devices,x,505,cw-218,65);
-            place(Revoke,right-200,505,200,31);place(List,right-200,544,200,31);
+        panels.clear();marks.clear();const int x=210,cw=std::max(620,w-x-28),right=x+cw;
+        place(Brand,22,28,150,36);place(Version,23,68,150,20);
+        place(hostui::Overview,14,120,154,40);place(hostui::TvAccess,14,170,154,40);place(hostui::Settings,14,220,154,40);
+        place(RunningChip,14,h-104,154,26);place(hostui::Exit,22,h-66,136,34);
+        place(Title,x,24,cw-200,38);place(Subtitle,x,66,cw-200,22);
+        place(Notice,x,h-34,cw,22);
+        if(page==hostui::Overview){
+            place(StartStop,right-170,28,170,36);
+            int y=104;const int stepHeight=62,steps=static_cast<int>(screen.steps.size());
+            const int setupHeight=40+steps*stepHeight+(screen.pin.empty()?0:34);
+            card(x,y,cw,setupHeight);place(SetupLabel,x+20,y+12,cw-40,18);
+            for(int i=0;i<steps;++i){
+                const int top=y+38+i*stepHeight;const auto& step=screen.steps[i];
+                marks.push_back({{style.px(x+20),style.px(top+10),style.px(x+48),style.px(top+38)},step.done,i+1});
+                place(StepTitle+i,x+62,top+6,cw-360,22);place(StepDetail+i,x+62,top+30,cw-300,20);
+                const bool action=step.action!=StepAction::None;
+                place(StepChip+i,right-(action?330:160),top+12,140,24);
+                place(StepButton+i,right-180,top+8,160,32,action);
+            }
+            if(!screen.pin.empty())place(PinText,x+62,y+38+steps*stepHeight,cw-80,28);
+            y+=setupHeight+16;
+            if(screen.stream){
+                card(x,y,cw,128);place(StreamLabel,x+20,y+12,200,18);place(StreamTv,right-260,y+10,240,24);
+                place(StreamGame,x+20,y+34,cw-40,32);
+                const int kpiWidth=(cw-40)/3;
+                for(int i=0;i<3;++i){place(KpiLabel+i,x+20+i*kpiWidth,y+74,kpiWidth-10,18);place(KpiValue+i,x+20+i*kpiWidth,y+94,kpiWidth-10,26);}
+                y+=128+16;
+            }
+            card(x,y,cw,84);place(AddressLabel,x+20,y+12,cw-200,18);place(Address,x+20,y+34,cw-330,32);
+            place(PortText,right-300,y+40,110,22,!screen.port.empty());
+            place(CopyAddress,right-180,y+12,160,30);place(OtherAddresses,right-180,y+46,160,26,pc.multipleAddresses);
+        }else if(page==hostui::TvAccess){
+            card(x,104,cw,96);place(PairingLabel,x+20,116,cw-240,18);place(PairingText,x+20,138,cw-250,52);
+            place(Countdown,right-200,112,180,40,screen.pairingOpen);place(PairingButton,right-180,156,160,32);
+            int y=216;const int rows=static_cast<int>(screen.tvRows.size());
+            const int pages=std::max(1,(rows+RowsPerPage-1)/RowsPerPage);tvPage=std::min(tvPage,pages-1);
+            const int first=tvPage*RowsPerPage,shown=std::min(RowsPerPage,rows-first);
+            const int listHeight=44+std::max(1,shown)*58+(pages>1?40:0);
+            card(x,y,cw,listHeight);place(TvHeader,x+20,y+12,cw-40,18);
+            if(!rows)place(EmptyTvs,x+20,y+44,cw-40,24);
+            for(int i=0;i<shown;++i){
+                const int index=first+i,top=y+40+i*58;const auto& row=screen.tvRows[index];
+                if(renaming==row.id){place(RenameEdit,x+20,top+4,cw-420,28);place(RenameSave,right-360,top+4,160,30);place(RenameCancel,right-190,top+4,170,30);}
+                else{place(RowTitle+index,x+20,top+4,cw-480,22);place(RowRename+index,right-360,top+8,160,30);place(RowRevoke+index,right-190,top+8,170,30);}
+                place(RowDetail+index,x+20,top+28,cw-400,20);
+                place(RowChip+index,right-490,top+10,120,24,row.streaming);
+            }
+            if(pages>1){place(TvsPrevious,x+20,y+listHeight-38,120,28);place(TvsNext,x+150,y+listHeight-38,120,28);}
+            y+=listHeight+16;
+            card(x,y,cw,showCertificate?110:52);place(CertificateLabel,x+20,y+16,cw-200,20);place(CertificateToggle,right-120,y+12,100,28);
+            if(showCertificate)place(CertificateText,x+20,y+48,cw-40,52);
         }else{
-            card(x,111,cw,218);place(StartupTitle,x+20,126,cw-40,26);
-            place(StartWithWindows,x+20,164,cw-40,29);place(StartMinimized,x+20,202,cw-40,29);
-            place(FirstUseHint,x+20,241,cw-40,24);place(StartupHint,x+20,281,cw-228,39);place(SaveStartup,right-190,279,170,34);
-            card(x,346,cw,135);place(SettingsTitle,x+20,361,cw-40,26);place(HostLabel,x+20,394,cw-40,18);
-            place(Host,x+20,423,cw-224,34);place(SaveHost,right-185,423,165,34);
-            card(x,498,cw,79);place(RecoveryTitle,x+20,510,cw-240,23);place(RecoveryHint,x+20,539,cw-240,32);
-            place(RecoverSetup,right-210,520,190,34);
+            place(SettingsNote,x,66,cw,22);
+            int y=104;card(x,y,cw,206);place(WindowsLabel,x+20,y+12,200,18);
+            place(StartupText,x+20,y+38,cw-140,22);place(StartupHint,x+20,y+60,cw-140,20);place(StartupToggle,right-80,y+40,60,30);
+            place(MinimizedText,x+20,y+94,cw-140,22);place(TrayHint,x+20,y+116,cw-140,20);place(MinimizedToggle,right-80,y+96,60,30);
+            place(LanguageText,x+20,y+156,200,24);place(LanguageList,right-260,y+152,240,200);
+            y+=206+16;card(x,y,cw,112);place(SunshineLabel,x+20,y+12,200,18);
+            place(HostEdit,x+20,y+36,cw-220,32);place(HostChip,right-180,y+40,160,24);place(HostHint,x+20,y+76,cw-40,20);
+            y+=112+16;card(x,y,cw,150);place(UpdatesLabel,x+20,y+12,300,18);
+            place(UpdateText,x+20,y+36,cw-140,22);place(UpdateStatus,x+20,y+58,cw-140,20);place(UpdateToggle,right-80,y+38,60,30);
+            place(LogsText,x+20,y+92,200,22);place(LogsHint,x+20,y+114,cw-220,20);place(CopyLogs,right-180,y+96,160,30);
+            y+=150+16;card(x,y,cw,showAdvanced?96:48);place(AdvancedToggle,x+20,y+10,cw-40,28);
+            if(showAdvanced){place(AdvancedHint,x+20,y+48,cw-240,40);place(Recover,right-200,y+52,180,30);}
         }
         InvalidateRect(window,nullptr,TRUE);
     }
-    void pcLayout(int x,int y,int cw){
-        place(PcLabel,x+20,y+15,170,18);place(PcName,x+20,y+43,170,44);
-        place(AddressLabel,x+210,y+15,cw-310,18);place(Addresses,x+210,y+38,cw-304,36);
-        place(Copy,x+cw-76,y+39,56,31);place(AddressPort,x+210,y+80,170,18);
-        place(OtherAddresses,x+cw-145,y+76,125,24,pc.multipleAddresses);
-    }
     void render(){
         if(!built)return;
-        const auto now=GetTickCount64();
-        view.pairingRemainingMs=enrollmentDeadline>now?enrollmentDeadline-now:0;
-        if(!view.host.empty()&&view.host!=displayedHost){displayedHost=view.host;label(Host,wide(view.host));}
-        label(Status,wide(busy?"Working...":view.startupWarning.empty()?view.status:view.startupWarning));label(Pin,wide(view.pin.empty()?"":"Sunshine PIN: "+view.pin));
-        if(!startupDirty){
-            SendMessageW(node(StartWithWindows),BM_SETCHECK,view.startWithWindows?BST_CHECKED:BST_UNCHECKED,0);
-            SendMessageW(node(StartMinimized),BM_SETCHECK,view.startMinimized?BST_CHECKED:BST_UNCHECKED,0);
+        const auto nowTick=GetTickCount64();
+        view.pairingRemainingMs=enrollmentDeadline>nowTick?enrollmentDeadline-nowTick:0;
+        const auto now=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        TIME_ZONE_INFORMATION zone{};const auto zoneId=GetTimeZoneInformation(&zone);
+        const auto bias=zone.Bias+(zoneId==TIME_ZONE_ID_DAYLIGHT?zone.DaylightBias:zoneId==TIME_ZONE_ID_STANDARD?zone.StandardBias:0);
+        screen=hostview::describe(view,language(),now,-static_cast<std::int64_t>(bias)*60);
+        const bool working=busy&&!quiet;
+        // Sidebar
+        label(Version,screen.version);label(RunningChip,screen.running);
+        winui::Style::setChip(node(RunningChip),screen.runningKind==Chip::Ok?winui::Style::ChipOk:winui::Style::ChipIdle);
+        label(hostui::Overview,t("Overview"));label(hostui::TvAccess,t("TVs"));label(hostui::Settings,t("Settings"));label(hostui::Exit,t("Exit"));
+        for(int id:{hostui::Overview,hostui::TvAccess,hostui::Settings}){
+            if(id==page)SetPropW(node(id),L"VibeLightSelected",reinterpret_cast<HANDLE>(1));else RemovePropW(node(id),L"VibeLightSelected");
+            InvalidateRect(node(id),nullptr,TRUE);}
+        // Header and notice
+        if(page==hostui::Overview){label(Title,screen.title);label(Subtitle,screen.subtitle);}
+        else if(page==hostui::TvAccess){label(Title,t("TVs"));label(Subtitle,t("Only TVs you approve can connect. Each TV remembers this PC."));}
+        else{label(Title,t("Settings"));label(Subtitle,"");}
+        label(StartStop,screen.startStop);
+        if(view.running)RemovePropW(node(StartStop),L"VibeLightPrimary");else SetPropW(node(StartStop),L"VibeLightPrimary",reinterpret_cast<HANDLE>(1));
+        const auto status=working?t("Working..."):!view.startupWarning.empty()?t(view.startupWarning):!notice.empty()?notice:t(view.status);
+        label(Notice,status);
+        // Overview
+        label(SetupLabel,t("SETUP"));
+        for(int i=0;i<static_cast<int>(screen.steps.size())&&i<3;++i){
+            const auto& step=screen.steps[i];label(StepTitle+i,step.title);label(StepDetail+i,step.detail);label(StepChip+i,step.chip);
+            winui::Style::setChip(node(StepChip+i),step.kind==Chip::Ok?winui::Style::ChipOk:step.kind==Chip::Warning?winui::Style::ChipWarning:
+                step.kind==Chip::Error?winui::Style::ChipError:winui::Style::ChipIdle);
+            label(StepButton+i,step.actionLabel);EnableWindow(node(StepButton+i),!working);
         }
-        label(Certificate,view.fingerprint.empty()?L"Start the gateway to create this PC's private identity.":winui::certificate(view.fingerprint));
-        label(AddressPort,L"Gateway port: "+std::to_wstring(view.gatewayPort));
-        label(SunshineHost,wide(view.host.empty()?"localhost":view.host));
-        label(SunshineState,wide(view.sunshineState.empty()?"Not checked":view.sunshineState));
-        label(TvCount,wide(std::to_string(view.devices.size())+(view.devices.size()==1?" TV paired":" TVs paired")));
-        if(view.devices!=shownDevices){
-            std::string selected;const auto index=SendMessageW(node(Devices),LB_GETCURSEL,0,0);
-            if(index!=LB_ERR&&static_cast<std::size_t>(index)<shownDevices.size())selected=shownDevices[index];
-            SendMessageW(node(Devices),LB_RESETCONTENT,0,0);shownDevices=view.devices;int restore=0;
-            for(std::size_t i=0;i<view.devices.size();++i){
-                const auto value=wide("TV "+view.devices[i].substr(0,8));
-                SendMessageW(node(Devices),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(value.c_str()));
-                if(view.devices[i]==selected)restore=static_cast<int>(i);
-            }
-            if(!view.devices.empty())SendMessageW(node(Devices),LB_SETCURSEL,restore,0);
+        label(PinText,screen.pin);
+        if(screen.stream){
+            label(StreamLabel,t("NOW STREAMING"));label(StreamGame,screen.stream->game);label(StreamTv,screen.stream->tv);
+            winui::Style::setChip(node(StreamTv),winui::Style::ChipOk);
+            const std::string names[]={"Video","Bitrate","Duration"};const std::string values[]={screen.stream->video,screen.stream->bitrate,screen.stream->duration};
+            for(int i=0;i<3;++i){label(KpiLabel+i,t(names[i]));label(KpiValue+i,values[i]);}
         }
-        label(Title,page==TvAccess?L"TV access":page==Settings?L"Settings":!view.running?L"Start your gateway":L"Connect your TV");
-        label(Subtitle,page==TvAccess?L"Approve access once. Your TV remembers this PC.":
-            page==Settings?L"Sunshine connection and private setup.":L"Connect Sunshine, then approve your TV.");
-        label(PairState,view.pairingRemainingMs?L"Pairing is open":L"Pairing is closed");
-        for(int id:{Overview,TvAccess,Settings}){
-            if(id==page)SetPropW(node(id),L"VibeLightSelected",reinterpret_cast<HANDLE>(1));
-            else RemovePropW(node(id),L"VibeLightSelected");
+        label(AddressLabel,t("ADDRESS FOR THE TV"));
+        label(Address,pc.hasLanAddress?pc.primary:wide(t("No LAN address")));label(PortText,screen.port);
+        label(CopyAddress,t("Copy"));label(OtherAddresses,t("Other addresses"));EnableWindow(node(CopyAddress),pc.hasLanAddress);
+        // TVs
+        label(PairingLabel,t(screen.pairingOpen?"PAIRING OPEN":"PAIRING CLOSED"));
+        label(PairingText,screen.pairingOpen?hosttext::format(t("On the TV: open VibeLight and choose {0}. Approve the request that appears here."),{winui::utf8(pc.name)})
+            :t("Pairing opens for 15 minutes."));
+        label(Countdown,screen.countdown);label(PairingButton,t(screen.pairingOpen?"Close":"Pair a TV"));
+        EnableWindow(node(PairingButton),!working&&view.running);
+        label(TvHeader,screen.tvHeader);label(EmptyTvs,t("No TV authorized yet"));label(TvsPrevious,"<");label(TvsNext,">");
+        for(int i=0;i<16;++i){
+            const bool present=i<static_cast<int>(screen.tvRows.size());
+            if(!present)continue;const auto& row=screen.tvRows[i];
+            label(RowTitle+i,row.title);label(RowDetail+i,row.detail);label(RowChip+i,t("Streaming"));
+            winui::Style::setChip(node(RowChip+i),winui::Style::ChipOk);
+            label(RowRename+i,t("Rename"));label(RowRevoke+i,t("Revoke"));
+            EnableWindow(node(RowRename+i),!working&&view.running);EnableWindow(node(RowRevoke+i),!working&&view.running);
         }
-        for(int id:{Start,Stop,OpenTv,CloseTv,List,Revoke,SaveHost,PairSunshine,TestSunshine,PairStatus,Host,Devices,RecoverSetup}){
-            bool enabled=!busy&&((id==Start||id==RecoverSetup)?!view.running:view.running);
-            if(id==Revoke&&view.devices.empty())enabled=false;
-            if(id==CloseTv&&!view.pairingRemainingMs)enabled=false;EnableWindow(node(id),enabled);
-        }
-        KillTimer(window,PairingExpired);
-        for(int id:{StartWithWindows,StartMinimized,SaveStartup})EnableWindow(node(id),!busy&&view.startupEditable);
-        EnableWindow(node(FinishSetup),!busy&&view.startupEditable&&view.running);
+        label(RenameSave,t("Save"));label(RenameCancel,t("Cancel"));
+        label(CertificateLabel,t("PC certificate (SHA-256): compare it on the TV while pairing"));
+        label(CertificateToggle,t(showCertificate?"Hide":"Show"));
+        label(CertificateText,view.fingerprint.empty()?wide(t("Start the gateway to create this PC's private identity.")):winui::certificate(view.fingerprint));
+        // Settings
+        label(SettingsNote,t("Changes apply at once."));label(WindowsLabel,t("WINDOWS"));
+        label(StartupText,t("Start with Windows"));label(StartupHint,t("The gateway waits in the tray, ready for the TV."));
+        label(MinimizedText,t("Start minimized to tray"));label(TrayHint,t("Closing the window keeps the gateway in the tray. Use Exit to close it."));
+        winui::Style::setToggle(node(StartupToggle),view.startWithWindows);winui::Style::setToggle(node(MinimizedToggle),view.startMinimized);
+        for(int id:{StartupToggle,MinimizedToggle})EnableWindow(node(id),!working&&view.startupEditable);
+        label(LanguageText,t("Language"));EnableWindow(node(LanguageList),!working);
+        label(SunshineLabel,t("SUNSHINE"));label(HostHint,t("Use localhost when Sunshine runs on this PC. Press Enter to save."));
+        if(GetFocus()!=node(HostEdit))label(HostEdit,view.host.empty()?std::string("localhost"):view.host);
+        EnableWindow(node(HostEdit),!working&&view.running);
+        if(!screen.steps.empty()){label(HostChip,screen.steps[0].chip);
+            winui::Style::setChip(node(HostChip),screen.steps[0].kind==Chip::Ok?winui::Style::ChipOk:screen.steps[0].kind==Chip::Warning?winui::Style::ChipWarning:
+                screen.steps[0].kind==Chip::Error?winui::Style::ChipError:winui::Style::ChipIdle);}
+        label(UpdatesLabel,t("UPDATES AND SUPPORT"));label(UpdateText,t("Check for new versions"));label(UpdateStatus,screen.updateStatus);
+        winui::Style::setToggle(node(UpdateToggle),view.preferences.checkUpdates);EnableWindow(node(UpdateToggle),!working);
+        label(LogsText,t("Logs"));label(LogsHint,t("Copy the log folder path for a bug report. Nothing is sent."));label(CopyLogs,t("Copy path"));
+        label(AdvancedToggle,(showAdvanced?L"\x25BE ":L"\x25B8 ")+wide(t("ADVANCED")));
+        label(AdvancedHint,t("Recover an interrupted first-time setup. Existing identities and TV access are preserved."));
+        label(Recover,t("Recover setup"));EnableWindow(node(Recover),!working&&!view.running);
+        EnableWindow(node(StartStop),!working);
         tray.update(view.running);
         if(tray.available())SetPropW(window,L"VibeLightTrayAvailable",reinterpret_cast<HANDLE>(1));else RemovePropW(window,L"VibeLightTrayAvailable");
         if(view.setupComplete)SetPropW(window,L"VibeLightSetupComplete",reinterpret_cast<HANDLE>(1));else RemovePropW(window,L"VibeLightSetupComplete");
-        EnableWindow(node(Copy),pc.hasLanAddress);
-        if(view.pairingRemainingMs)SetTimer(window,PairingExpired,static_cast<UINT>(std::min<std::uint64_t>(view.pairingRemainingMs,900000)),nullptr);
-        layout();
+        // Controls move only when what is shown changes, not on every one-second refresh.
+        std::string next=std::to_string(page)+"|"+(screen.stream?"s":"")+"|"+(screen.pin.empty()?"":"p")+"|"+(screen.pairingOpen?"o":"")+"|"+
+            std::to_string(screen.tvRows.size())+"|"+renaming+"|"+(showCertificate?"c":"")+(showAdvanced?"a":"")+"|"+screen.port+"|"+
+            std::to_string(tvPage)+"|"+(notice.empty()&&!working?"":"n")+"|"+(pc.multipleAddresses?"m":"");
+        for(const auto& step:screen.steps)next+=std::to_string(static_cast<int>(step.action))+(step.done?"d":"");
+        for(const auto& row:screen.tvRows)next+=row.streaming?"S":"-";
+        if(next!=shape){shape=next;layout();}
     }
-    void select(int next){page=next;render();}
-    void copy(){
-        if(!OpenClipboard(window)){label(Status,L"Clipboard unavailable. Select and copy the address instead.");return;}
-        const auto target=pc.primary+(view.gatewayPort==8000?L"":L":"+std::to_wstring(view.gatewayPort));
-        const auto bytes=(target.size()+1)*sizeof(wchar_t);
+    void select(int next){page=next;renaming.clear();notice.clear();render();}
+    bool copy(const std::wstring& target){
+        if(!OpenClipboard(window))return false;
+        const auto bytes=(target.size()+1)*sizeof(wchar_t);bool done=false;
         HGLOBAL memory=GlobalAlloc(GMEM_MOVEABLE,bytes);
         if(memory){void* data=GlobalLock(memory);if(data){memcpy(data,target.c_str(),bytes);GlobalUnlock(memory);
-            if(EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,memory))memory=nullptr;}
+            if(EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,memory)){memory=nullptr;done=true;}}
             if(memory)GlobalFree(memory);}
-        CloseClipboard();
+        CloseClipboard();return done;
     }
-    void run(HostAction action,std::string argument={}){
-        if(!busy&&(action==HostAction::Start||action==HostAction::List)){
-            pc=localPcInfo();label(PcName,pc.name);label(Addresses,pc.primary);
-        }
-        if(busy)return;busy=true;active=action;render();const auto previous=view;const auto previousDeadline=enrollmentDeadline;
+    void say(const std::string& text){notice=text;render();}
+    std::string preferencesArgument(const std::string& languageValue,bool checkUpdates)const{
+        return nlohmann::json{{"language",languageValue},{"checkUpdates",checkUpdates}}.dump();}
+    void run(HostAction action,std::string argument={},bool silent=false){
+        if(busy){if(!silent)queued=std::make_pair(action,std::move(argument));return;}
+        if(action==HostAction::Start||action==HostAction::List){pc=localPcInfo();label(Address,pc.primary);}
+        busy=true;quiet=silent;active=action;if(!silent)notice.clear();render();
+        const auto previous=view;const auto previousDeadline=enrollmentDeadline;
         worker=std::thread([this,action,argument=std::move(argument),previous,previousDeadline]{
             HostView result;
             try{result=operation(action,argument);}
@@ -235,7 +348,7 @@ struct Ui{
                 result.status=action==HostAction::SaveStartup||action==HostAction::FinishSetup?
                     "Windows options were not saved. Check permissions and use a shorter application path.":
                     action==HostAction::StartSaved?"Saved setup could not start. Check the private setup, then press Start gateway.":
-                    "Operation failed. Private files were preserved. Check the gateway setup.";}
+                    action==HostAction::Poll?previous.status:"Operation failed. Private files were preserved. Check the gateway setup.";}
             {const std::lock_guard lock(mutex);completed=std::move(result);}PostMessageW(window,Completed,0,0);
         });
     }
@@ -243,26 +356,100 @@ struct Ui{
         if(worker.joinable())worker.join();
         {const std::lock_guard lock(mutex);if(completed){view=std::move(*completed);completed.reset();}}
         enrollmentDeadline=view.pairingRemainingMs?GetTickCount64()+view.pairingRemainingMs:0;
-        busy=false;
-        if(active==HostAction::SaveStartup&&view.startWithWindows==(SendMessageW(node(StartWithWindows),BM_GETCHECK,0,0)==BST_CHECKED)&&
-            view.startMinimized==(SendMessageW(node(StartMinimized),BM_GETCHECK,0,0)==BST_CHECKED))startupDirty=false;
+        busy=false;quiet=false;
+        if(active==HostAction::Stop||active==HostAction::Start||active==HostAction::StartSaved){checkedSunshine=false;finishedSetup=false;}
+        if(active==HostAction::RenameTv&&view.status=="TV renamed.")renaming.clear();
+        if(active==HostAction::SaveWindowPreferences)fillLanguages();
         if(closing){if(view.running&&active==HostAction::Stop){closing=false;render();}
-            else if(view.running)run(HostAction::Stop);else DestroyWindow(window);}
-        else{
-            render();
-            if(active==HostAction::StartSaved){
-                if(backgroundStart&&view.running&&view.startupWarning.empty()&&tray.available())ShowWindow(window,SW_HIDE);
-                else restore();backgroundStart=false;
-            }else if(active==HostAction::FinishSetup&&view.setupComplete&&view.startMinimized&&tray.available())ShowWindow(window,SW_HIDE);
+            else if(view.running)run(HostAction::Stop);else DestroyWindow(window);return;}
+        render();
+        if(active==HostAction::StartSaved){
+            if(backgroundStart&&view.running&&view.startupWarning.empty()&&tray.available())ShowWindow(window,SW_HIDE);
+            else restore();backgroundStart=false;
         }
+        if(queued){auto next=std::move(*queued);queued.reset();run(next.first,std::move(next.second));return;}
+        automatic();
+    }
+    // What runs by itself: the first Sunshine check after a start, finishing setup once everything is paired.
+    void automatic(){
+        if(busy||closing)return;
+        if(screen.checkSunshine&&!checkedSunshine){checkedSunshine=true;run(HostAction::TestSunshine,{},true);return;}
+        if(screen.autoFinishSetup&&!finishedSetup){finishedSetup=true;run(HostAction::FinishSetup,{},true);return;}
+    }
+    void tick(){
+        if(!built||closing)return;render();
+        if(busy||!view.running)return;const auto now=GetTickCount64();
+        if(screen.pollPairing&&now-lastPairingPoll>=3000){lastPairingPoll=now;run(HostAction::PairStatus,{},true);return;}
+        if(IsWindowVisible(window)&&now-lastPoll>=3000){lastPoll=now;run(HostAction::Poll,{},true);return;}
+        automatic();
     }
     void restore(){backgroundStart=false;ShowWindow(window,SW_RESTORE);SetForegroundWindow(window);SetFocus(node(page));}
     void hide(){if(tray.available())ShowWindow(window,SW_HIDE);else ShowWindow(window,SW_MINIMIZE);}
+    int ask(const char* text,const char* title,UINT icon){
+        return MessageBoxW(window,wide(t(text)).c_str(),wide(t(title)).c_str(),MB_YESNO|icon|MB_DEFBUTTON2);}
     void requestExit(){
         if(closing)return;restore();
-        if(view.running&&MessageBoxW(window,L"Disconnect active streams and exit VibeLight? Games stay open on the PC.",
-            L"Exit VibeLight",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2|MB_TOPMOST)!=IDYES)return;
+        if(view.running&&ask("Disconnect active streams and exit VibeLight? Games stay open on the PC.","Exit VibeLight",MB_ICONQUESTION|MB_TOPMOST)!=IDYES)return;
         closing=true;if(!busy){if(view.running)run(HostAction::Stop);else DestroyWindow(window);}
+    }
+    void saveHost(){
+        const auto value=winui::text(node(HostEdit));
+        if(!busy&&view.running&&!value.empty()&&value!=(view.host.empty()?"localhost":view.host))run(HostAction::SaveHost,value);
+    }
+    void saveName(){
+        if(renaming.empty())return;
+        const auto name=winui::text(node(RenameEdit));
+        try{(void)TvLabels::validName(name);}catch(const std::exception& error){say(t(error.what()));return;}
+        run(HostAction::RenameTv,nlohmann::json{{"id",renaming},{"name",name}}.dump());
+    }
+    void command(int id){
+        if(id==hostui::Exit){requestExit();return;}
+        if(id==hostui::Restore){restore();return;}
+        if(id==hostui::Overview||id==hostui::TvAccess||id==hostui::Settings){restore();select(id);return;}
+        if(id==CopyAddress){const auto target=pc.primary+(view.gatewayPort==8000?L"":L":"+std::to_wstring(view.gatewayPort));
+            say(t(copy(target)?"Address copied.":"Clipboard unavailable. Select and copy the text instead."));return;}
+        if(id==CopyLogs){say(t(copy(wide(view.logFolder))?"Log folder path copied.":"Clipboard unavailable. Select and copy the text instead."));return;}
+        if(id==OtherAddresses){MessageBoxW(window,(wide(t("Enter a local IPv4, ULA IPv6 or LAN hostname on the TV. Use [IPv6]:port for a custom port."))+L"\r\n\r\n"+pc.addresses).c_str(),
+            L"VibeLight",MB_OK|MB_ICONINFORMATION);return;}
+        if(id==CertificateToggle){showCertificate=!showCertificate;render();return;}
+        if(id==AdvancedToggle){showAdvanced=!showAdvanced;render();return;}
+        if(id==TvsPrevious){tvPage=std::max(0,tvPage-1);renaming.clear();render();return;}
+        if(id==TvsNext){++tvPage;renaming.clear();render();return;}
+        if(id==RenameCancel){renaming.clear();render();return;}
+        if(id==RenameSave){saveName();return;}
+        if(id>=RowRename&&id<RowRename+16){
+            const auto index=static_cast<std::size_t>(id-RowRename);if(index>=screen.tvRows.size())return;
+            renaming=screen.tvRows[index].id;std::string current;
+            for(const auto& tv:view.tvs)if(tv.id==renaming)current=tv.name;
+            label(RenameEdit,current);render();SetFocus(node(RenameEdit));SendMessageW(node(RenameEdit),EM_SETSEL,0,-1);return;
+        }
+        if(id>=RowRevoke&&id<RowRevoke+16){
+            const auto index=static_cast<std::size_t>(id-RowRevoke);if(index>=screen.tvRows.size())return;
+            if(ask("Remove this TV's access and disconnect its active stream? Other TVs keep their access.","Revoke TV",MB_ICONWARNING)==IDYES)
+                run(HostAction::Revoke,screen.tvRows[index].id);
+            return;
+        }
+        if(id==StartupToggle||id==MinimizedToggle){
+            const bool startup=id==StartupToggle?!view.startWithWindows:view.startWithWindows,minimized=id==MinimizedToggle?!view.startMinimized:view.startMinimized;
+            run(HostAction::SaveStartup,nlohmann::json{{"startWithWindows",startup},{"startMinimized",minimized}}.dump());return;
+        }
+        if(id==UpdateToggle){run(HostAction::SaveWindowPreferences,preferencesArgument(view.preferences.language,!view.preferences.checkUpdates));return;}
+        if(id==hostui::Stop||id==hostui::Start||id==StartStop){
+            const bool stop=id==hostui::Stop||(id==StartStop&&view.running);
+            if(stop){restore();if(ask("Disconnect active streams? Games stay open on the PC.","Stop gateway",MB_ICONQUESTION)!=IDYES)return;run(HostAction::Stop);}
+            else run(HostAction::Start);
+            return;
+        }
+        if(id==Recover){if(ask("Recover an interrupted first-time setup? Incomplete files are preserved. Existing identities and pairings are never reset.","Recover setup",MB_ICONQUESTION)==IDYES)run(HostAction::RecoverSetup);return;}
+        if(id==hostui::OpenTv){restore();page=hostui::TvAccess;run(HostAction::OpenTv);return;}
+        if(id==PairingButton){run(screen.pairingOpen?HostAction::CloseTv:HostAction::OpenTv);return;}
+        if(id>=StepButton&&id<StepButton+3){
+            const auto& step=screen.steps[static_cast<std::size_t>(id-StepButton)];
+            if(step.action==StepAction::PairSunshine)run(HostAction::PairSunshine);
+            else if(step.action==StepAction::CheckSunshine)run(HostAction::TestSunshine);
+            else if(step.action==StepAction::PairTv){page=hostui::TvAccess;run(HostAction::OpenTv);}
+            return;
+        }
     }
 };
 LRESULT CALLBACK procedure(HWND window,UINT message,WPARAM wParam,LPARAM lParam){
@@ -285,61 +472,40 @@ LRESULT CALLBACK procedure(HWND window,UINT message,WPARAM wParam,LPARAM lParam)
     if(message==WM_PAINT){
         PAINTSTRUCT paint{};HDC dc=BeginPaint(window,&paint);RECT bounds{};GetClientRect(window,&bounds);
         FillRect(dc,&bounds,ui->style.background());bounds.right=ui->style.px(180);FillRect(dc,&bounds,ui->style.sidebar());
-        for(const auto& panel:ui->panels)ui->style.panel(dc,panel);EndPaint(window,&paint);return 0;
+        for(const auto& panel:ui->panels)ui->style.panel(dc,panel);
+        for(const auto& mark:ui->marks)ui->style.stepMark(dc,mark.bounds,mark.done,mark.number);
+        EndPaint(window,&paint);return 0;
     }
     if(message==WM_SIZE){
         if(wParam==SIZE_MINIMIZED&&ui->built&&ui->tray.available())ShowWindow(window,SW_HIDE);
-        else ui->layout();return 0;
+        else{ui->shape.clear();ui->layout();}return 0;
     }
     if(message==WM_GETMINMAXINFO){auto* sizes=reinterpret_cast<MINMAXINFO*>(lParam);
-        sizes->ptMinTrackSize={ui->style.px(900),ui->style.px(710)};return 0;}
+        sizes->ptMinTrackSize={ui->style.px(900),ui->style.px(740)};return 0;}
     if(message==WM_DPICHANGED){
         ui->style.setDpi(HIWORD(wParam));ui->style.fonts(window);const auto* rect=reinterpret_cast<RECT*>(lParam);
         SetWindowPos(window,nullptr,rect->left,rect->top,rect->right-rect->left,rect->bottom-rect->top,SWP_NOACTIVATE|SWP_NOZORDER);
-        ui->layout();return 0;
+        ui->shape.clear();ui->layout();return 0;
     }
-    if(message==WM_TIMER&&wParam==PairingExpired){
-        KillTimer(window,PairingExpired);ui->view.pairingRemainingMs=0;ui->render();return 0;
-    }
+    if(message==WM_TIMER&&wParam==Tick){ui->tick();return 0;}
     if(message==Completed){ui->finish();return 0;}
     if(message==WM_CLOSE){
         if(ui->tray.available())ui->hide();else ui->requestExit();return 0;
     }
     if(message==WM_QUERYENDSESSION)return TRUE;
     if(message==WM_ENDSESSION&&wParam){ui->closing=true;if(!ui->busy){if(ui->view.running)ui->run(HostAction::Stop);else DestroyWindow(window);}return 0;}
-    if(message==WM_DESTROY){ui->tray.remove();RemovePropW(window,ui->profileProperty.c_str());KillTimer(window,PairingExpired);PostQuitMessage(0);return 0;}
+    if(message==WM_DESTROY){ui->tray.remove();RemovePropW(window,ui->profileProperty.c_str());KillTimer(window,Tick);PostQuitMessage(0);return 0;}
     if(message==WM_COMMAND&&!ui->closing){
-        const auto id=LOWORD(wParam);
-        if(id==Exit){ui->requestExit();return 0;}
-        if(id==Restore){ui->restore();return 0;}
-        if(id==StartWithWindows||id==StartMinimized){ui->startupDirty=true;return 0;}
-        if(id==SaveStartup&&!ui->busy){
-            ui->run(HostAction::SaveStartup,nlohmann::json{{"startWithWindows",SendMessageW(ui->node(StartWithWindows),BM_GETCHECK,0,0)==BST_CHECKED},
-                {"startMinimized",SendMessageW(ui->node(StartMinimized),BM_GETCHECK,0,0)==BST_CHECKED}}.dump());return 0;}
-        if(id==FinishSetup&&!ui->busy){ui->run(HostAction::FinishSetup);return 0;}
-        if(id==Overview||id==TvAccess||id==Settings||id==ManageTvs){ui->restore();ui->select(id==ManageTvs?TvAccess:id);return 0;}
-        if(id==Copy){ui->copy();return 0;}
-        if(ui->busy)return 0;
-        if(id==Stop)ui->restore();
-        if(id==Stop&&MessageBoxW(window,L"Disconnect active streams? Games stay open on the PC.",L"Stop gateway",
-            MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return 0;
-        if(id==RecoverSetup&&MessageBoxW(window,L"Recover an interrupted first-time setup? Incomplete files are preserved. Existing identities and pairings are never reset.",
-            L"Recover setup",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return 0;
-        if(id==Revoke){
-            const auto index=SendMessageW(ui->node(Devices),LB_GETCURSEL,0,0);
-            if(index==LB_ERR||static_cast<std::size_t>(index)>=ui->view.devices.size())return 0;
-            if(MessageBoxW(window,L"Remove this TV's access and disconnect its active stream? Other TVs keep their access.",
-                L"Revoke TV",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)==IDYES)ui->run(HostAction::Revoke,ui->view.devices[index]);
+        const auto id=LOWORD(wParam),code=HIWORD(wParam);
+        if(id==LanguageList){
+            if(code==CBN_SELCHANGE){const auto index=SendMessageW(ui->node(LanguageList),CB_GETCURSEL,0,0);
+                if(index>=0&&index<4)ui->run(HostAction::SaveWindowPreferences,ui->preferencesArgument(Languages[index],ui->view.preferences.checkUpdates));}
             return 0;
         }
-        switch(id){
-        case Start:ui->run(HostAction::Start);break;case Stop:ui->run(HostAction::Stop);break;
-        case OtherAddresses:MessageBoxW(window,(L"Enter a local IPv4, ULA IPv6 or LAN hostname. Use [IPv6]:port for a custom port.\r\nGateway port: "+std::to_wstring(ui->view.gatewayPort)+L"\r\n\r\n"+ui->pc.addresses).c_str(),L"VibeLight - LAN addresses",MB_OK|MB_ICONINFORMATION);break;
-        case OpenTv:ui->restore();ui->page=TvAccess;ui->run(HostAction::OpenTv);break;case CloseTv:ui->run(HostAction::CloseTv);break;
-        case List:ui->run(HostAction::List);break;case SaveHost:ui->run(HostAction::SaveHost,winui::text(ui->node(Host)));break;
-        case PairSunshine:ui->run(HostAction::PairSunshine);break;case TestSunshine:ui->run(HostAction::TestSunshine);break;
-        case PairStatus:ui->run(HostAction::PairStatus);break;case RecoverSetup:ui->run(HostAction::RecoverSetup);break;
-        default:break;}return 0;
+        if(id==HostEdit){if(code==EN_KILLFOCUS)ui->saveHost();return 0;}
+        if(id==RenameEdit||id==Address)return 0;
+        if(code!=BN_CLICKED&&code!=0)return 0;
+        ui->command(id);return 0;
     }
     return DefWindowProcW(window,message,wParam,lParam);
 }
@@ -352,7 +518,7 @@ int runWindowsGatewayUi(HostOperation operation,const HostUiOptions& options){
     wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(VIBELIGHT_ICON_ID));
     if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)return 1;
     const auto window=CreateWindowExW(WS_EX_CONTROLPARENT,wc.lpszClassName,L"VibeLight WebRTC - Gateway",
-        WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,1000,740,nullptr,nullptr,instance,&ui);
+        WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,1000,780,nullptr,nullptr,instance,&ui);
     if(!window)return 1;
     const winui::WindowScope cleanup{window};
     SetPropW(window,ui.profileProperty.c_str(),reinterpret_cast<HANDLE>(1));
@@ -361,17 +527,23 @@ int runWindowsGatewayUi(HostOperation operation,const HostUiOptions& options){
     ui.style.setDpi(winui::windowDpi(window));
     RECT work{};SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
     const int width=work.right>work.left?std::min(ui.style.px(1000),static_cast<int>(work.right-work.left)):ui.style.px(1000);
-    const int height=work.bottom>work.top?std::min(ui.style.px(740),static_cast<int>(work.bottom-work.top)):ui.style.px(740);
+    const int height=work.bottom>work.top?std::min(ui.style.px(780),static_cast<int>(work.bottom-work.top)):ui.style.px(780);
     SetWindowPos(window,nullptr,0,0,width,height,SWP_NOMOVE|SWP_NOACTIVATE|SWP_NOZORDER);
     ui.tray.add(window);ui.build();
     if(options.startSaved){
         // A manual launch opens the window even when an older profile saved tray ON.
         ui.backgroundStart=options.startupLaunch&&ui.view.startMinimized&&ui.tray.available()&&ui.view.startupWarning.empty();
         if(!ui.backgroundStart)ui.restore();ui.run(HostAction::StartSaved);
-    }else{ui.restore();SetFocus(ui.node(Start));}
+    }else{ui.restore();SetFocus(ui.node(StartStop));}
     MSG message{};int read;
-    while((read=GetMessageW(&message,nullptr,0,0))>0)
+    while((read=GetMessageW(&message,nullptr,0,0))>0){
+        // Enter in the host field saves it; Enter while renaming a TV saves the name.
+        if(message.message==WM_KEYDOWN&&message.wParam==VK_RETURN){
+            if(message.hwnd==ui.node(HostEdit)){ui.saveHost();continue;}
+            if(message.hwnd==ui.node(RenameEdit)){ui.saveName();continue;}
+        }
         if(!IsDialogMessageW(window,&message)){TranslateMessage(&message);DispatchMessageW(&message);}
+    }
     if(ui.worker.joinable())ui.worker.join();if(IsWindow(window))DestroyWindow(window);return read<0?1:0;
 }
 }

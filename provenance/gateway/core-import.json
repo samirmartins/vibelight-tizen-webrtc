@@ -1510,7 +1510,7 @@
     {
       "destination": "gateway/src/main.cpp",
       "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared factory and apply the negotiated playout-delay; keep the process out of Windows background throttling during a Moonlight session; no diagnostic-only profile logging.",
-      "sha256": "8e1b2776d4fc1d5e9bed22e22f4018f702fd3b8f5d83a96fb01fc423a1a00fca"
+      "sha256": "f8054e6f671b119adc65c7088355fa32073dba7bfa1b9272ef059e1a067824db"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -1629,12 +1629,12 @@
     },
     {
       "destination": "gateway/src/gateway/WindowsGatewayUi.cpp",
-      "sha256": "a5abd358c3e175142d4770a20ca7a6e4798d70961b07dc83133b88f8766eb801",
+      "sha256": "bd0b22cd3e15dc6d1d8f1992afbda2e1ff6d95093cb2e2aaf836679741f6c130",
       "reason": "Display ULA IPv6 as bracketed addresses, retain IPv4 preference, show the actual gateway port and copy the full endpoint for custom ports."
     },
     {
       "destination": "gateway/src/gateway/WindowsGatewayUi.h",
-      "sha256": "ae96af6c51205ef62aef43a48cc242c33ac572d5ae1e264a4d07e92abc228fd1",
+      "sha256": "8cb5cca49d83a1771b3b3a13de771754db8c24cbf1452bb8519f25bd876a9703",
       "reason": "Carry the effective listener port into the Windows view without resetting the default."
     },
     {
@@ -1716,6 +1716,31 @@
       "destination": "gateway/src/media/OpusLayout.h",
       "reason": "Define the stereo 10 ms packetization audit value used by the gateway SDP.",
       "sha256": "a7ef3d178cf2e26cc35ea2c964f34e0749b735d3f7fc6953802ea788617aeea1"
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsTray.cpp",
+      "reason": "Tray tooltip and menu follow the window language (English, Brazilian Portuguese, Spanish).",
+      "sha256": "293350a3c5a9c1c42312a2c91da2e403c47af366acdbfe7fb5389f213888e714"
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsTvApproval.cpp",
+      "reason": "The approval window shows the request code in large boxes, a pairing countdown and a collapsible certificate, in the window language.",
+      "sha256": "34553d530a20515c8841eb4bfb9571c1012879b16c541158a28f6fd28cfcdc26"
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsTvApproval.h",
+      "reason": "The approval window receives the remaining pairing time for its countdown.",
+      "sha256": "09d962bf838b7bb1a43a001aa207655dd1e396f56159618c2e8b0f31c7df2207"
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsUiStyle.cpp",
+      "reason": "Status chips, on/off switches, step markers and the semibold and large fonts of the redesigned window.",
+      "sha256": "29ab05f0b6003a5a4e6e365fa34219e80d260da9a2362de13dc0f9459eb2811e"
+    },
+    {
+      "destination": "gateway/src/gateway/WindowsUiStyle.h",
+      "reason": "Status chips, on/off switches, step markers and the semibold and large fonts of the redesigned window.",
+      "sha256": "98115eab68a996fca3dfc3a262a702de04033f0152e5db64d6ad4bb39e419f9a"
     }
   ],
   "local_files": [
@@ -2265,7 +2290,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "04afffa523f5ae43b86fcf9f5d15f36506214bca4bd5556a48c4b1b08570375d",
+      "sha256": "5df30762e7ca10f8aeafc5351fc4067c64e3b8e9e9641c3151c4f05df9d3b649",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references Register opt-in native tests using the actual pinned RTC transports."
     },
     {
