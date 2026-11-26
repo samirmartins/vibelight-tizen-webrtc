@@ -14,7 +14,7 @@ function harness(){
     contentWindow:{postMessage(message){sent.push(message);}}};return node;},body:{appendChild(node){nodes.push(node);}}};
   vm.runInNewContext(bridge,scope);
 
-  return {scope,nodes,sent,timers,helpers,load(){scope.vibelightCreateWakeModule=callbacks=>{const helper={callbacks,disposed:false,wake(id,mac){sent.push({id,mac});},dispose(){this.disposed=true;}};helpers.push(helper);return helper;};nodes[0].onload();},fire(type){for(const fn of [...(listeners.get(type)??[])])fn({});},
+  return {scope,nodes,sent,timers,helpers,load(){scope.vibelightCreateWakeModule=callbacks=>{const helper={callbacks,disposed:false,wake(id,mac,broadcast){sent.push({id,mac,broadcast});},dispose(){this.disposed=true;}};helpers.push(helper);return helper;};nodes[0].onload();},fire(type){for(const fn of [...(listeners.get(type)??[])])fn({});},
     expire(ms){for(const [id,timer] of [...timers])if(timer.ms===ms){timers.delete(id);timer.fn();}},
     assertClean(){assert.equal(nodes.length,0);assert.equal(timers.size,0);for(const set of listeners.values())assert.equal(set.size,0);},
     assertGlobals(){assert.equal(scope.Module,originalModule);assert.equal(scope.handleMessage,originalMessage);assert.equal(scope.handlePromiseMessage,originalPromise);}};
@@ -69,4 +69,17 @@ test('a missing operation response and a page exit release every pending operati
 test('bad MAC and gameplay are rejected without creating any runtime',async()=>{
  const h=harness();await assert.rejects(h.scope.vibelightWake('invalid'),/MAC/i);h.assertClean();
  h.scope.isInGame=true;await assert.rejects(h.scope.vibelightWake(mac),/stream|menu/i);h.assertClean();
+});
+
+test('the TV subnet broadcast travels with the request to the helper, and a bad one is refused',async()=>{
+ const h=harness();
+ await assert.rejects(h.scope.vibelightWake(mac,'not an address'),/broadcast/i);
+ const wake=h.scope.vibelightWake(mac,'192.168.3.255');await Promise.resolve();
+ h.load();h.helpers[0].callbacks.ready();await Promise.resolve();
+ assert.equal(h.sent[0].broadcast,'192.168.3.255');
+ h.helpers[0].callbacks.result(h.sent[0].id,true,'Wake packet sent');await wake;
+ const plain=h.scope.vibelightWake(mac);await Promise.resolve();
+ h.load();h.helpers[h.helpers.length-1].callbacks.ready();await Promise.resolve();
+ assert.equal(h.sent.at(-1).broadcast,'','without it the global broadcast is used');
+ h.helpers[h.helpers.length-1].callbacks.result(h.sent.at(-1).id,true,'ok');await plain;
 });

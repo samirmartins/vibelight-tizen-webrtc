@@ -98,6 +98,7 @@
       const { NativeWebSocketNetwork } = __require2("client/gateway/src/native-websocket.mjs");
       const { NativeGatewayDiscovery } = __require2("client/gateway/src/lan-discovery.mjs");
       const { tvNetworkInfo } = __require2("client/gateway/src/tv-platform.mjs");
+      const { wakeTransport } = __require2("client/gateway/src/wake-broadcast.mjs");
       const { MappingMenu } = __require2("client/gateway/ui/controller-mapping-menu.mjs");
       const { QuickHelp } = __require2("client/gateway/ui/quick-help.mjs");
       const { createControllerIdentity } = __require2("client/gateway/src/controller-identity.mjs");
@@ -163,7 +164,7 @@
         const wake = new WakeDialog({
           document: document2,
           store: wakeStore,
-          transport: typeof scope.vibelightWake === "function" ? { wake: scope.vibelightWake } : null,
+          transport: wakeTransport(scope, tvNetworkInfo),
           currentEntry: () => library.isOpen() ? library.entry : null,
           detected: (entry) => {
             var _a2, _b2, _c2, _d2, _e2;
@@ -11818,6 +11819,34 @@
       }
       __exports.lanDiscoveryTargets = lanDiscoveryTargets;
       __exports.NativeGatewayDiscovery = NativeGatewayDiscovery;
+    });
+    __defs.set("client/gateway/src/wake-broadcast.mjs", function(__exports, __require2) {
+      function parse(value) {
+        const bytes = String(value).split(".");
+        if (bytes.length !== 4 || !bytes.every((b) => /^\d{1,3}$/.test(b) && Number(b) <= 255)) return null;
+        return bytes.reduce((n, b) => (n << 8 | Number(b)) >>> 0, 0);
+      }
+      function wakeBroadcastAddress(ipText, maskText) {
+        try {
+          const ip = parse(ipText), mask = parse(maskText);
+          if (ip === null || mask === null || !mask || !ip || mask === 4294967295) return "";
+          const inverse = ~mask >>> 0;
+          if ((inverse & inverse + 1) !== 0 || inverse < 3) return "";
+          const broadcast = (ip | inverse) >>> 0;
+          return [24, 16, 8, 0].map((shift) => broadcast >>> shift & 255).join(".");
+        } catch (_) {
+          return "";
+        }
+      }
+      function wakeSender(wake, networkInfo) {
+        return (mac) => Promise.resolve().then(networkInfo).then((info) => wakeBroadcastAddress(info == null ? void 0 : info.ip, info == null ? void 0 : info.mask), () => "").then((broadcast) => wake(mac, broadcast));
+      }
+      function wakeTransport(scope, networkInfo) {
+        return typeof (scope == null ? void 0 : scope.vibelightWake) === "function" ? { wake: wakeSender((mac, broadcast) => scope.vibelightWake(mac, broadcast), () => networkInfo(scope)) } : null;
+      }
+      __exports.wakeBroadcastAddress = wakeBroadcastAddress;
+      __exports.wakeSender = wakeSender;
+      __exports.wakeTransport = wakeTransport;
     });
     __defs.set("client/gateway/ui/controller-mapping-menu.mjs", function(__exports, __require2) {
       const { ControllerMapping, assignMapping } = __require2("client/gateway/src/controller-mapping.mjs");

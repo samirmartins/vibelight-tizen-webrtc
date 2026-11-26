@@ -28,7 +28,9 @@ test('factory keeps Module/message callbacks private and blocks legacy input reg
  const f=factory();f.check();assert.throws(()=>f.helper.wake(1,'12:34:56:78:9a:bc'),/not ready/);
  f.controls.complete();assert.equal(f.controls.main,1);assert.equal(f.controls.installed,0);assert.deepEqual(f.events,['ready']);
  f.helper.wake(7,'12:34:56:78:9a:bc');await Promise.resolve();
- assert.deepEqual(f.events[1],[7,true,'Wake packet sent']);assert.equal(f.controls.args.broadcast,'');
+ assert.deepEqual(f.events[1],[7,true,'Wake packet sent']);assert.equal(f.controls.args.broadcast,'','no subnet broadcast given: the global one only');
+ f.helper.wake(8,'12:34:56:78:9a:bc','192.168.3.255');await Promise.resolve();
+ assert.equal(f.controls.args.broadcast,'192.168.3.255','the TV subnet broadcast reaches the native call, as in WASM 4.0.7');
  assert.deepEqual({...f.controls.paths},{worker:'file:///package/moonlight-wasm.js',wasm:'file:///package/moonlight-wasm.wasm'});
  f.helper.dispose();assert.equal(f.controls.live,0);f.check();
 });

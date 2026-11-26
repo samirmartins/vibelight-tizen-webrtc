@@ -22,7 +22,7 @@
     if(window.isInGame){fail(run,'Wake is only available outside a stream');return;}
     op.sent=true;
     op.timer=setTimeout(function(){fail(run,'Wake request timed out');},5000);
-    try{run.helper.wake(Number(id),op.mac);}
+    try{run.helper.wake(Number(id),op.mac,op.broadcast);}
     catch(error){settle(run,Number(id),false,error.message||'Wake failed');}
   }
   function settle(run,id,ok,message){
@@ -61,13 +61,16 @@
     run.timer=setTimeout(function(){fail(run,'Wake helper did not initialize');},12000);
     return run;
   }
-  window.vibelightWake=function(mac){
+  window.vibelightWake=function(mac,broadcast){
     if(window.isInGame)return Promise.reject(new Error('Wake is only available outside a stream'));
     if(typeof mac!=='string'||!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(mac)||
         /^00(:00){5}$/i.test(mac)||(parseInt(mac.slice(0,2),16)&1))return Promise.reject(new Error('Invalid MAC'));
+    // The TV subnet broadcast: a dotted IPv4 address, or nothing for the global broadcast only.
+    if(broadcast===undefined||broadcast===null)broadcast='';
+    if(typeof broadcast!=='string'||(broadcast!==''&&!/^(\d{1,3}\.){3}\d{1,3}$/.test(broadcast)))return Promise.reject(new Error('Invalid broadcast address'));
     return new Promise(function(resolve,reject){
       var run=runtime||create(),id=seq++;
-      run.pending[id]={mac:mac,resolve:resolve,reject:reject,timer:null,sent:false};
+      run.pending[id]={mac:mac,broadcast:broadcast,resolve:resolve,reject:reject,timer:null,sent:false};
       if(run.ready)send(run,id);
       else if(!run.attached){run.attached=true;
         try{document.body.appendChild(run.script);}catch(_){fail(run,'Wake helper script could not load');}

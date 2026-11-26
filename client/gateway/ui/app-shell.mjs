@@ -36,6 +36,7 @@ import {PairingController} from '../src/pairing-controller.mjs';
 import {NativeWebSocketNetwork} from '../src/native-websocket.mjs';
 import {NativeGatewayDiscovery} from '../src/lan-discovery.mjs';
 import {tvNetworkInfo} from '../src/tv-platform.mjs';
+import {wakeTransport} from '../src/wake-broadcast.mjs';
 import {MappingMenu} from './controller-mapping-menu.mjs';
 import {QuickHelp} from './quick-help.mjs';
 import {createControllerIdentity} from '../src/controller-identity.mjs';
@@ -83,7 +84,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const guide=new GuideHelp({document,scope,identity}).mount();
   const wakeStore=new WakeStore(storage);
   const wake=new WakeDialog({document,store:wakeStore,
-    transport:typeof scope.vibelightWake==='function'?{wake:scope.vibelightWake}:null,
+    transport:wakeTransport(scope,tvNetworkInfo),
     currentEntry:()=>library.isOpen()?library.entry:null,
     detected:entry=>(entry?.fingerprint===library.entry?.fingerprint?library.client?.gatewayStatus?.hostMac??null:null)??(entry?wakeStore.reportedMac(entry.fingerprint):null),
     inGame:()=>game?.inGame===true}).mount();

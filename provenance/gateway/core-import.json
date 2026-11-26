@@ -2097,7 +2097,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "f67eac8926cb7c99cfe4e862af5f62b1962b888c966c2dfabb01354a8393da3d"
+      "sha256": "f8791183601f992ee34de28e0d1a1fdc142bff0035eb0d1e433f7747f7498c2a"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",
@@ -2212,7 +2212,7 @@
     {
       "destination": "tools/package_wgt.py",
       "note": "Hash-verified canonical wake glue wrapped in a private factory; preserve canonical WASM and worker files, validate lazy helper assets without generating a product during checks. Package the distinct WebRTC launcher icon.",
-      "sha256": "15a8571c2395b82d2b3dbe2306dcc7e351e82f7c443f3fdb81d7c234456fff39",
+      "sha256": "f1edd8121f5fe98bb92aecdcff55bb860ea1424007cc96e98e6921a3b74c6ac9",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
     {
@@ -2251,7 +2251,7 @@
     {
       "destination": "test/package-assets.test.py",
       "note": "Existing package assets, independent release channel, classic-app rejection and lazy wake bridge order tests updated for VibeLightR.WebRTC. Verify app icon separation from the frozen Wake helper.",
-      "sha256": "be719030b69be75e39f694be213ccfb540da1e6863656dafb47a7584222f2648"
+      "sha256": "f44c37a037efb7049ce22e5fda762ee07eaf88edd9ec117c6b191ba101cd454e"
     },
     {
       "destination": "test/controller-mapping.fixture.html",
@@ -2261,12 +2261,12 @@
     {
       "destination": "packaging/wol-bridge.js",
       "note": "Lazy Wake bridge with per-runtime ownership, bounded requests, retry and worker cleanup; no legacy globals or event callbacks exposed to WebRTC.",
-      "sha256": "1a915a486f769eaf434f2b51300ff39eadcaf3aece0d13081c21ab5c0952653f"
+      "sha256": "d5016d070dfc5ff4aa8abcf22f352337e0b8eafab45d9c19c545886c5b913669"
     },
     {
       "destination": "packaging/wol-module.template.js",
       "note": "GPL-3.0-only local wrapper for the pinned 4.0.4 glue; lexical globals, pre-main JSEvents suppression, post-main readiness, original pthread URL and deterministic disposal.",
-      "sha256": "7417122b9f22fd5bae464a035def2a041c78d483051ce16c796af6f0c0ce2429"
+      "sha256": "56761cd2f5ba946b89b804da995bf7a4e5b99f31a23b2aa3a593430e08b274f0"
     },
     {
       "destination": "gateway/CMakeLists.txt",

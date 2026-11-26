@@ -31,9 +31,9 @@
     try{
 /* @CANONICAL_GLUE@ */
     }catch(error){dispose();throw error;}
-    return {wake:function(id,mac){
+    return {wake:function(id,mac,broadcast){
       if(disposed||!ready)throw new Error('Wake helper is not ready');
-      Module.wakeOnLan(id,mac,'');
+      Module.wakeOnLan(id,mac,typeof broadcast==='string'?broadcast:'');
     },dispose:dispose};
   };
 })();
