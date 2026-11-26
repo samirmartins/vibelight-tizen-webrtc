@@ -37,7 +37,7 @@ target_include_directories(vg_input PUBLIC src)
 target_link_libraries(vg_input PUBLIC vg_core moonlight-common-c)
 
 if(BUILD_TESTING)
-    foreach(name IN ITEMS MediaFormats CorePolicies SessionRecovery HostIdentity HostMac TvPairing
+    foreach(name IN ITEMS MediaFormats CorePolicies SessionRecovery HostIdentity HostMac LogRedaction TvPairing
             DiagnosticsOff GatewayLifecycle GatewayProtocol MoonlightMediaBridge MoonlightInputBridgeV2
             ConfigurationRejection ConfigurationParity ControllerTuning Av1SequenceHeader GatewayServices VideoBufferOwnership ForwardingBackpressure HdrColorValidation StreamingProcessPolicy NetworkPriority)
         add_executable(${name}Test tests/${name}Test.cpp)

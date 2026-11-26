@@ -47,6 +47,7 @@ CASES={
  'NetworkPriority':['gateway/src/platform/NetworkPriority.cpp'],
  'ControllerTuning':[],
  'HostMac':[],
+ 'LogRedaction':[],
  'MoonlightInputBridgeV2':['gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp'],
  'ProtocolBridgeProbe':COMMON+CONFIG,
 }
