@@ -16,7 +16,7 @@ if OUT_DIR == ROOT or ROOT in OUT_DIR.parents:
     raise ValueError('Installer output must stay outside the source checkout')
 RESOURCE_DIR = ROOT / 'resources/wake'
 WOL = ['moonlight-wasm.js','moonlight-wasm.js.mem','moonlight-wasm.wasm','moonlight-wasm.worker.js']
-WOL_GLUE_SHA256 = '0962e5131d3d4bf8eea847516144ecd68a98466f80b016b8b980512163e6994b'
+WOL_GLUE_SHA256 = 'd1c9c6eb272ed464e90d27916c135cc63a494c7f9e5db4bf1e5451dab37b2dee'
 UI = ROOT / 'ui'
 BUNDLE = ROOT / 'client/gateway/ui/app.bundle.js'
 PACKAGE_ID = 'VibeLightR'

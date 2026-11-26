@@ -1,15 +1,15 @@
 {
-  "version": "4.0.4",
-  "source_url": "https://github.com/samirmartins/vibelight-tizen/releases/tag/v4.0.4",
-  "source_widget_sha256": "5cd4e55d52a6af402a5f6dc0dfbdfa425a82df9bfb5b7c622c8fa63a06690e5d",
+  "version": "4.0.7",
+  "source_url": "https://github.com/samirmartins/vibelight-tizen/releases/tag/v4.0.7",
+  "source_widget_sha256": "a180eaccd4bb8557747912fb7ced0b81f7c8ee3916f6c9b7063a7b55bb0b4a3e",
   "license": "GPL-3.0",
   "purpose": "Canonical Wake-on-LAN assets; no package signature or private identity imported",
   "files": {
     "moonlight-wasm.worker.js": "13e1cfdfe912007c6c4ee43d0c11fe348db6830d4fa4c73f8c6b1b7d9324e902",
-    "moonlight-wasm.js": "0962e5131d3d4bf8eea847516144ecd68a98466f80b016b8b980512163e6994b",
+    "moonlight-wasm.js": "d1c9c6eb272ed464e90d27916c135cc63a494c7f9e5db4bf1e5451dab37b2dee",
     "icon.png": "bd24ceeab8b87f7f9e738d1eabd8fa34778981323474e45311fbd54079179e8f",
-    "moonlight-wasm.js.mem": "f310726056e280f1254bb3be3c879b0e78fa97710889be8d8087c9c0213ff7a1",
-    "moonlight-wasm.wasm": "f0fe44c0bbf99544d8ddb2910f26c6d1b099b74f2a7138325615f1f480a1158a",
-    "source-config.xml": "15577089e1f38ab802b9542b0433b360449dd65d6718a5ba2b263456cb92171a"
+    "moonlight-wasm.js.mem": "1a54c1e0593cd1d2a237e5f32813cc17bb3b078a646601aa93b9e7c09078c3eb",
+    "moonlight-wasm.wasm": "60d89a1b5535078d6e9e7d525fd9a19f89ceed5305c6f126894c8140e426ebe4",
+    "source-config.xml": "b4b0d2f9fdf27829428f3f3c0060b449e0fbd1d009c80cbd46982b58fa255d28"
   }
 }

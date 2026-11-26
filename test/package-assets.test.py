@@ -87,4 +87,13 @@ class PackageAssets(unittest.TestCase):
             with self.assertRaises(ValueError):module.wake_module(glue+b' ')
             (stage/'wol-module.js').unlink()
             with self.assertRaises(ValueError):module.validate_assets(stage)
+    def test_wake_helper_is_the_release_whose_wake_the_user_runs_on_the_tv(self):
+        import json
+        spec=importlib.util.spec_from_file_location('package_wgt',ROOT/'tools/package_wgt.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        manifest=json.loads((ROOT/'resources/wake/manifest.json').read_text())
+        self.assertEqual(manifest['version'],'4.0.7')
+        self.assertTrue(manifest['source_url'].endswith('/v4.0.7'))
+        self.assertEqual(manifest['files']['moonlight-wasm.js'],module.WOL_GLUE_SHA256)
+        for name in module.WOL:self.assertIn(name,manifest['files'])
 if __name__=='__main__':unittest.main()

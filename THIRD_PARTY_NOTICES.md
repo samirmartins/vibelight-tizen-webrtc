@@ -48,13 +48,13 @@ is an API reference, not copied code.
   `ControllerTuning.h` and the client helper; the cadence estimator (`display.js`) in `display-refresh.mjs`; and the stream menu
   (`stream-overlay.js`, `stream-session.js`, focus helper) in `stream-overlay.mjs`, `stream-menu.mjs` and `focus-manager.mjs`.
   DOM, i18n bindings, TV-volume calls and telemetry were not imported; services take injected dependencies.
-- **Wake-on-LAN helper:** the canonical 4.0.4 `moonlight-wasm.js`, memory, WASM and pthread worker from the reference WGT
+- **Wake-on-LAN helper:** the canonical 4.0.7 `moonlight-wasm.js`, memory, WASM and pthread worker from the reference WGT
   (GPL-3.0; Emscripten MIT/UIUC notices kept in the worker) in `resources/wake/` with a content manifest and no signatures.
   `wol-module.js` encloses that exact glue in `packaging/wol-module.template.js`; its SHA-256 is pinned in `tools/package_wgt.py`.
-- The helper binary is the whole 4.0.4 module, although only its Wake-on-LAN export is called. It statically includes, among
+- The helper binary is the whole 4.0.7 module, although only its Wake-on-LAN export is called. It statically includes, among
   the reference sources, OpenSSL 1.1.1d ([OpenSSL and SSLeay licenses](licenses/wake-helper/OpenSSL-1.1.1-LICENSE.txt)) and
   libcurl 7.68.0 ([curl license](licenses/wake-helper/curl-LICENSE.txt)); both are old releases. Corresponding source: the
-  [4.0.4 release](https://github.com/samirmartins/vibelight-tizen/releases/tag/v4.0.4). This product includes software
+  [4.0.7 release](https://github.com/samirmartins/vibelight-tizen/releases/tag/v4.0.7). This product includes software
   developed by the OpenSSL Project for use in the OpenSSL Toolkit (http://www.openssl.org/). This product includes
   cryptographic software written by Eric Young.
 
