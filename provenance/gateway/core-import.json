@@ -2142,7 +2142,7 @@
     {
       "destination": "test/batch-one.fixture.html",
       "note": "Production bundle with synthetic WebSocket class, preferred boot/Home/open/refresh routes and explicit other-PC Wake; no real wake packet or external connection.",
-      "sha256": "e0635e3e86399e8b8b20f74ef33eccd5b7572b263818789f3667539006af3cab"
+      "sha256": "3e0004ffcbdf92247f48442a2a0cd308c98975f17b515312908717ff862e29bb"
     },
     {
       "destination": "client/gateway/ui/stream-menu.mjs",
