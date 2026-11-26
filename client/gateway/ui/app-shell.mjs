@@ -190,7 +190,10 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   hosts.onRefresh=hosts.onOpen;
   const restoreMenu=()=>{
     if(library.isOpen()){
-      library.show();library.resumeCovers();library.render();library.loadCovers(library.epoch);
+      library.show();library.resumeCovers();library.render();
+      // As in the release (console-library.js, resume): coming back checks the PC again. Opening Settings dropped the
+      // check in flight, and without a new one the status stayed on "Checking PC...".
+      library.refresh();
       if(library.focusId)library.focusCard();
       else {library.zone='actions';library.paintActions();}
     }else hosts.open();

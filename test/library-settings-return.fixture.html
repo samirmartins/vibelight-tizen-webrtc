@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Leaving Settings while the PC is being checked</title></head>
+<body style="margin:0"><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+// WASM checks the PC again every time the library comes back (console-library.js: resume, open). Opening Settings drops the
+// check in flight; without a new one the status stayed on "Checking PC..." for good.
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function assert(ok,message){if(!ok)throw Error(message);}
+(async()=>{const result={status:'FAIL',checks};try{
+  const frame=document.getElementById('ui');
+  await new Promise(resolve=>{frame.onload=resolve;});
+  const w=frame.contentWindow,d=frame.contentDocument;
+  for(let i=0;i<60&&!w.__vibelightShell;i++)await wait(50);
+  const shell=w.__vibelightShell;assert(shell,'actual product bundle did not boot');
+  const FP='a'.repeat(64),status=()=>d.getElementById('libraryStatus').textContent;
+  shell.trust.save({host:'192.168.50.10',port:8000,fingerprint:FP,deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+  shell.hosts.render();
+  let release=null,connects=0;
+  shell.library.clientFactory=()=>({ready:false,gatewayStatus:{},
+    connect(){connects++;return connects===1?new Promise(resolve=>{release=resolve;}).then(()=>{this.ready=true;}):Promise.resolve().then(()=>{this.ready=true;});},
+    listApps:async()=>({version:1,type:'apps',apps:[{id:'7',title:'Alpha'}]}),artwork:async()=>({available:false}),cancelArtwork(){},send:async()=>{},close(){}});
+  shell.hosts.onOpen({host:'192.168.50.10',port:8000,fingerprint:FP,deviceId:'b'.repeat(32),token:'c'.repeat(64)});
+  await wait(60);
+  assert(status()==='Checking PC...','the first check is running: '+status());
+  // Settings opens while the check is still in flight, then the check answers behind it.
+  shell.open();await wait(80);
+  release();await wait(80);
+  // Back from Settings: the library checks again and leaves "Checking PC...".
+  shell.navigation.back();await wait(500);
+  assert(status()!=='Checking PC...','the status left "Checking PC...": '+status());
+  assert(status()==='PC online · 1 games','the PC was found again: '+status());
+  checks.push('leaving Settings during the check');
+  // Back from Settings with the check already done: it is repeated as well, and ends the same way.
+  shell.open();await wait(80);shell.navigation.back();await wait(500);
+  assert(status()==='PC online · 1 games','a finished check is refreshed on return: '+status());
+  checks.push('leaving Settings after the check');
+  result.status='PASS';result.code='LIBRARY_SETTINGS_RETURN_OK';
+}catch(error){result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);}
+fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});})();
+</script></body></html>

@@ -420,7 +420,7 @@
             library.show();
             library.resumeCovers();
             library.render();
-            library.loadCovers(library.epoch);
+            library.refresh();
             if (library.focusId) library.focusCard();
             else {
               library.zone = "actions";
