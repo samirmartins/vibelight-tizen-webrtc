@@ -1435,7 +1435,7 @@
     {
       "destination": "client/gateway/src/gateway-client.mjs",
       "reason": "Await terminal host-stop status instead of socket send; single flight, failed/message and protocol/send/close failures, bounded unknown-outcome deadline and late confirmation without automatic retry.",
-      "sha256": "ecaeb0701819e6af783e0e403ba3ed684bd9b0351c8bce09e1905eaba88b10bc"
+      "sha256": "da4e5cc8c489303214140aedbd757de602780ac001f13edf1995d2f30dee3da4"
     },
     {
       "destination": "client/gateway/src/library-store.mjs",
@@ -1465,7 +1465,7 @@
     {
       "destination": "client/gateway/src/session-controller.mjs",
       "reason": "Retain host-stop confirmation ownership after media closure; success releases resources, failures keep healthy media or show a cancellable failed-stop panel; generation guards prevent late results affecting another play. Preserve menu-owned refresh samples across session construction and leave restart ownership to menus.",
-      "sha256": "1b1fe1692e56366cea1b3b250140b32364bddf81e210aee46d5c3996aecc9a67"
+      "sha256": "d6d03b4d54ca88b8c65ed7bbb0b1cc55a4365eca7a3e6ba12b0f783dc5d5a8c7"
     },
     {
       "destination": "client/gateway/src/trust-store.mjs",
@@ -1530,7 +1530,7 @@
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.cpp",
       "reason": "Reuse the original launch/resume decision through a tested policy; recovery requires the same running application and can never choose launch.",
-      "sha256": "3dd0f7bacb430ea8c1c6e17e852153ef784e23eda315da4c7fdfd3d2a41f2c95"
+      "sha256": "5f638a4eaec227013c518184c258c016d0aa99045955672a80b4389b7bc2b6b8"
     },
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.h",
@@ -1855,7 +1855,7 @@
     },
     {
       "destination": "tools/run_gateway_checks.py",
-      "sha256": "e6bcc48ec298bd568b013afc64c97382d0d1fe31fee6a02c98c9ac46c6785422",
+      "sha256": "9a5740afd88468388be000416f659e2047cf80622c6a6026484db8ad7cc70e4e",
       "note": "Source-verified native-unit/JS check orchestrator including batch-one and batch-two regressions; JS-only uses a verified unchanged protocol probe, never builds the product.",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
@@ -1889,7 +1889,7 @@
     },
     {
       "destination": "client/gateway/ui/stream-startup.mjs",
-      "sha256": "3fe24c831bf96bd36716fca74ef223dda8352640ea157c27ba1ed5cd38b3f3ea",
+      "sha256": "f29d6ede402327040c3eab11e6252a1cd1c8ad507c092c0c0ca350787b889041",
       "note": "Canonical startup panel: visible stages, Cancel and localized failure advice; drives the imported 4.0.4 markup/translations without polling or extra network work.",
       "reference_source": "wasm/platform/stream-startup.js"
     },
@@ -1932,8 +1932,8 @@
     },
     {
       "destination": "test/gateway-network-local.test.cjs",
-      "sha256": "3603f6aeae0e7d897f4b6dbe9299a71cfa518b9135c97ffd6ca62c12b2960a84",
-      "note": "Four real localhost WebSocket integrations: library envelopes, IPv4/IPv6/hostname auth, bounded recovery and host-stop terminal confirmation/failure/media-idle ownership."
+      "sha256": "8ac9eb3c20937940039ccbe2ffe237319db1443dfa1585cab194f0cb3e971db6",
+      "note": "Four real localhost WebSocket integrations: library envelopes, IPv4/IPv6/hostname auth, a dropped socket ending a streaming game without reconnecting and host-stop terminal confirmation/failure/media-idle ownership."
     },
     {
       "destination": "gateway/src/gateway/GatewayArguments.h",
@@ -1941,9 +1941,9 @@
       "note": "Shared managed/console invocation policy for Windows entry and actual parser; a custom port never changes the selected host mode."
     },
     {
-      "destination": "client/gateway/tests/session-recovery.test.mjs",
-      "sha256": "7c4c26186a40d9ec1cf5760040e14840d6d1fdb59f1e4e5e9074fd8464165567",
-      "note": "Clocked consumer tests of bounded live-session recovery, frozen settings, unsupported/changed/closed host, late auth, cancellation/visibility, input gating and explicit End game."
+      "destination": "client/gateway/tests/session-lost.test.mjs",
+      "sha256": "b0659e12354641751333a7fd1e89a283c65e728cdee1684ea0d207c569ad70bb",
+      "note": "Clocked consumer tests: a connection lost while streaming ends the stream once with no reconnection or resume; startup failures, End game, disposal and gateway media facts."
     },
     {
       "destination": "gateway/src/moonlight/control/HostSessionPolicy.h",
@@ -1954,11 +1954,6 @@
       "destination": "gateway/tests/SessionRecoveryTest.cpp",
       "sha256": "d67db4993713041ad11c11bbeddadcb10c8ba56cb74c256eb94d09298b6303f7",
       "note": "Native resume-only host policy, protocol settings and capability tests; no service, sockets or host."
-    },
-    {
-      "destination": "test/session-recovery.fixture.html",
-      "sha256": "3efc37f633eb03da9803ff54f2fcd5a4bcaecc0aeb370196210c5e37cce1aa85",
-      "note": "Synthetic native WebRTC and production media/input/controller, recovery/off guarantees plus actual GatewayClient end-game success, failed after peer closure, enabled Disconnect and late replies."
     },
     {
       "destination": "client/gateway/src/release-update.mjs",
@@ -2009,7 +2004,7 @@
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "33eb41e9d4e19a54bb4f6a3ceb31d9d6decb2b6ead046a7361ce351d9d335fc8",
+      "sha256": "638abf725536a812bfaece99580c1f845508ed397de3a5cfdbd2c81622c3fa71",
       "note": "Compact opt-in live summary, complete local records and recovery observer lifecycle; hiding keeps recording."
     },
     {
@@ -2019,7 +2014,7 @@
     },
     {
       "destination": "client/gateway/ui/game-screen.mjs",
-      "sha256": "f31df20217378138c07e7e021c937810001487fcbefa3dd59418ec3c2d50958c",
+      "sha256": "3f8b5d146d5738529b94f7ea06532906c1d3d0fa5c3ec745b8516209d5c09b1e",
       "note": "Record successful play once per logical session, preserve PC client identity, and reuse the localized cancellable panel after a failed host stop with media lost."
     },
     {
@@ -2029,7 +2024,7 @@
     },
     {
       "destination": "test/diagnostic-sources.fixture.html",
-      "sha256": "9a82782c1a00da2f14e4cc077333c9be468d1d66f87ecc1f8cad465a9214a9ea",
+      "sha256": "89bd1c4aad4e4c46657bd24fe4939f6c44365d364543861c51e1484d7b39c28c",
       "note": "Native synthetic Chromium media proves OFF, composition/RTP/trend, hidden recording/recovery/finish and current summary visible in a pre-existing history store; optional encoded source limits remain explicit."
     },
     {
@@ -2054,7 +2049,7 @@
     },
     {
       "destination": "test/game-screen.fixture.html",
-      "sha256": "64e6c34c5f13035592c22100d56ab06c2d0c9cf48c1d30d714b031a676ac2ca7",
+      "sha256": "8ece2f37c468fafbef2a5a5b140c25146f56131f534a2582bbb3a12d4df03b6f",
       "note": "Canonical gameplay/recovery/Recent consumers plus long-lived history created before play, actual fresh Last diagnosis and hidden-recording label."
     },
     {
@@ -2097,7 +2092,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "9f47f36e832ec3a627aff8fa6caf119174d72276c235797c9b69f3b0c016a2c1"
+      "sha256": "090046ec6311baa0753972f8e0eb99223607ee352a9268d044af5789d6f92aee"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",
@@ -2156,7 +2151,7 @@
     },
     {
       "destination": "client/gateway/tests/batch-two.test.mjs",
-      "sha256": "0108d921c55cae5e58368084834c7787a24ceab6086dd269938d440f7f853f9e",
+      "sha256": "a0a6577c7b48154e40748389c393b56940f33118e4a11d78c8a58ca1af858379",
       "note": "Ten behavioral consumers for independent stale stores, real opt-in sessions, last-ten retention, comparison, quota/security/read failures, compatible save, retryable deletion and OFF/visible/hidden recording labels without extra work."
     },
     {
@@ -2270,7 +2265,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "908cea05b2f05efa3fee957bc6309bad189ee8d168f981820281ba324b320950",
+      "sha256": "fe0afd41217de4fb4b8794b98245106800324df09988b1d2ca54e4e25f48e54f",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references Register opt-in native tests using the actual pinned RTC transports."
     },
     {

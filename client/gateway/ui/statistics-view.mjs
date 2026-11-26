@@ -75,16 +75,6 @@ export class GameDiagnostics {
     return this.session;
   }
   isRecording(){return this.session?.isActive()===true;}
-  beforeRecovery(){
-    if(!this.isRecording())return;
-    this.recoverVisible??=this.isVisible();this.view.hide();this.sampler.resetTransport?.(true);
-  }
-  afterRecovery(){
-    if(!this.isRecording()||this.recoverVisible===undefined)return;
-    this.sampler?.resetTransport?.(false);
-    if(this.recoverVisible)this.view.show(this.sampler.snapshot(),this.session.context.settings);
-    this.recoverVisible=undefined;
-  }
   isVisible(){return this.view.isVisible();}
   statistics(){return this.view.isVisible();}
   toggle(){
@@ -99,7 +89,6 @@ export class GameDiagnostics {
     try{const facts=this.facts?.();if(typeof facts==='string'&&facts)this.lastFacts=facts;}catch(_){/* Optional. */}
   }
   finish(){
-    this.recoverVisible=undefined;
     this.view.destroy();
     if(!this.session)return null;
     const session=this.session;this.session=null;

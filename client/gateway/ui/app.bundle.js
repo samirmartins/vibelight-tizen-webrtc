@@ -198,12 +198,6 @@
           },
           onPlayed: (id, gateway) => {
             if (library.client === gateway && library.record) library.store.played(library.record, id);
-          },
-          reconnect: (gateway) => {
-            const entry = library.entry;
-            if (!entry) return null;
-            const saved = trust.load(entry.fingerprint);
-            return saved ? () => gateway.connect(saved) : null;
           }
         });
         let quit = null;
@@ -399,7 +393,7 @@
             if (libraryAvailable()) library.page(delta);
           },
           onPress: () => pressAction(),
-          active: () => (game.inGame !== true || game.recoveryUi) && !mappingMenu.testing && document2.visibilityState !== "hidden"
+          active: () => (game.inGame !== true || game.startupUi) && !mappingMenu.testing && document2.visibilityState !== "hidden"
         });
         hosts.onOpen = (entry) => {
           if (entry) {
@@ -623,7 +617,7 @@
             }
           }
         });
-        (_k = scope.addEventListener) == null ? void 0 : _k.call(scope, "vibelight-recovery-state", (event) => {
+        (_k = scope.addEventListener) == null ? void 0 : _k.call(scope, "vibelight-startup-ui", (event) => {
           var _a2;
           if (((_a2 = event == null ? void 0 : event.detail) == null ? void 0 : _a2.active) && !document2.hidden) menuGamepad.start();
           else if (game.inGame) menuGamepad.stop();
@@ -638,7 +632,7 @@
             quickHelp.close();
             menuGamepad.stop();
             (_b2 = (_a2 = scope.MenuI18n) == null ? void 0 : _a2.pause) == null ? void 0 : _b2.call(_a2);
-          } else if (!game.inGame || game.recoveryUi) {
+          } else if (!game.inGame || game.startupUi) {
             (_d2 = (_c2 = scope.MenuI18n) == null ? void 0 : _c2.start) == null ? void 0 : _d2.call(_c2);
             menuGamepad.start();
             if (hosts.isOpen() && !nav.navigation.isRunning() && !modalOpen()) hosts.discover();
@@ -4052,11 +4046,6 @@
           request.type = "switch-session";
           return this.send(request);
         }
-        resume(appId, settings) {
-          var _a;
-          if (((_a = this.capabilities) == null ? void 0 : _a.sessionRecovery) !== "resume-v1") return Promise.reject(new Error("Gateway recovery is unavailable"));
-          return this.send({ ...streamRequest(appId, settings), type: "resume-session" });
-        }
         disconnectStream() {
           return this.send({ version: 1, type: "stop-session" });
         }
@@ -6625,7 +6614,6 @@
           },
           factories = {},
           warnings = null,
-          reconnect = null,
           profiles = null,
           hostUid = () => null,
           limits = {},
@@ -6633,14 +6621,15 @@
           }
         } = {}) {
           var _a, _b;
-          Object.assign(this, { document: document2, storage, preferences, gateway, scope, onExit, onStart, onPlayed, factories, warnings, reconnect, profiles, hostUid, limits, toast });
+          Object.assign(this, { document: document2, storage, preferences, gateway, scope, onExit, onStart, onPlayed, factories, warnings, profiles, hostUid, limits, toast });
           this.inGame = false;
           this.session = null;
           this.input = null;
           this.overlay = null;
           this.menu = null;
           this.startupFailed = false;
-          this.recoveryUi = false;
+          this.startupUi = false;
+          this.terminated = false;
           this.refresh = new DisplayRefresh({ raf: (_a = scope.requestAnimationFrame) == null ? void 0 : _a.bind(scope), cancel: (_b = scope.cancelAnimationFrame) == null ? void 0 : _b.bind(scope) });
           if (!document2.hidden) this.refresh.start();
           this.startup = new StreamStartup({ document: document2, scope, i18n: scope.MenuI18n, onCancel: () => this.cancelStartup() });
@@ -6713,7 +6702,7 @@
           return true;
         }
         play(app, { switching = false } = {}) {
-          var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+          var _a, _b, _c, _d, _e, _f, _g, _h;
           const appId = typeof app === "string" ? app : app == null ? void 0 : app.id;
           const title = typeof app === "string" ? "" : (_a = app == null ? void 0 : app.title) != null ? _a : "";
           if (this.inGame || this.session || !((_b = this.gateway) == null ? void 0 : _b.ready) || !appId) return false;
@@ -6738,22 +6727,12 @@
           this.startup.suffix = suffix;
           this.startup.begin();
           const media = ((_c = this.factories.media) != null ? _c : ((v, gw) => new WebRtcMedia(v, (message) => gw.send(message), (channel) => this.input.channel(channel))))(video, this.gateway);
-          let reconnect = null;
-          try {
-            reconnect = (_e = (_d = this.reconnect) == null ? void 0 : _d.call(this, this.gateway)) != null ? _e : null;
-          } catch (_) {
-          }
-          const factory = (_f = this.factories.session) != null ? _f : ((gw, md, inp, state) => new SessionController(
-            gw,
-            md,
-            inp,
-            state,
-            this.scope,
-            this.refresh,
-            { reconnect, canRecover: () => !this.document.hidden }
-          ));
+          const factory = (_d = this.factories.session) != null ? _d : ((gw, md, inp, state) => new SessionController(gw, md, inp, state, this.scope, this.refresh));
           this.session = factory(this.gateway, media, this.input, (state) => this.state(state));
-          this.session.onProgress = (state) => this.recoveryUi ? this.startup.reconnecting() : this.startup.progress(state);
+          this.session.onProgress = (state) => this.startup.progress(state);
+          this.session.onTerminated = () => {
+            this.terminated = true;
+          };
           this.session.onError = (message, context) => this.failStartup(message, context);
           this.overlay.session = this.session;
           this.diagnostics = new GameDiagnostics({
@@ -6763,7 +6742,7 @@
             scope: this.scope,
             overlay: this.overlay,
             factories: void 0,
-            samplerFactory: (_g = this.factories.sampler) != null ? _g : null
+            samplerFactory: (_e = this.factories.sampler) != null ? _e : null
           });
           this.diagnostics.bind({
             title,
@@ -6781,7 +6760,7 @@
               return describeMediaFacts({ userAgent: (_c2 = this.scope.navigator) == null ? void 0 : _c2.userAgent, hints: engine.hints, extension: engine.extension, gateway: (_d2 = this.session) == null ? void 0 : _d2.mediaFacts });
             }
           });
-          (_h = this.warnings) == null ? void 0 : _h.bindSession(this.session);
+          (_f = this.warnings) == null ? void 0 : _f.bindSession(this.session);
           try {
             this.overlay.terminate();
             this.status("Starting stream…");
@@ -6793,10 +6772,10 @@
             return true;
           } catch (error) {
             this.lastError = error;
-            if (this.session) this.failStartup(String((_i = error == null ? void 0 : error.message) != null ? _i : error));
+            if (this.session) this.failStartup(String((_g = error == null ? void 0 : error.message) != null ? _g : error));
             else {
               this.startup.finish();
-              this.status(String((_j = error == null ? void 0 : error.message) != null ? _j : error));
+              this.status(String((_h = error == null ? void 0 : error.message) != null ? _h : error));
             }
             return false;
           }
@@ -6809,7 +6788,7 @@
           (_b = this.diagnostics) == null ? void 0 : _b.finish();
           (_c = this.warnings) == null ? void 0 : _c.reset();
           this.startup.begin();
-          this.setRecoveryUi(true);
+          this.setStartupUi(true);
           if (hostStop) {
             this.startup.stage("Could not close the game on the PC.");
           } else this.startup.failure(message != null ? message : "Could not start the stream");
@@ -6833,33 +6812,22 @@
           return true;
         }
         state(state) {
-          var _a, _b, _c, _d;
-          if (state === "reconnecting") {
-            (_a = this.overlay) == null ? void 0 : _a.terminate();
-            (_b = this.diagnostics) == null ? void 0 : _b.beforeRecovery();
-            (_c = this.warnings) == null ? void 0 : _c.reset();
-            this.startup.begin();
-            this.startup.reconnecting();
-            this.setRecoveryUi(true);
-            return;
-          }
           if (state === "starting" || state === "connecting") {
-            if (this.recoveryUi) this.startup.reconnecting();
-            else this.startup.progress(state);
+            this.startup.progress(state);
           }
           if (state === "starting" || state === "connecting") this.status("Starting stream…");
           else if (state === "streaming") {
             this.startup.finish(false);
-            this.setRecoveryUi(false);
-            (_d = this.diagnostics) == null ? void 0 : _d.afterRecovery();
+            this.setStartupUi(false);
             this.enter();
           } else if (state === "idle" && !this.startupFailed) this.exit();
         }
-        setRecoveryUi(active) {
+        // The startup panel (progress or failure) is on screen: the controller works the menus there, as in the menus.
+        setStartupUi(active) {
           var _a, _b;
-          if (this.recoveryUi === active) return;
-          this.recoveryUi = active;
-          (_b = (_a = this.scope).dispatchEvent) == null ? void 0 : _b.call(_a, new CustomEvent("vibelight-recovery-state", { detail: { active } }));
+          if (this.startupUi === active) return;
+          this.startupUi = active;
+          (_b = (_a = this.scope).dispatchEvent) == null ? void 0 : _b.call(_a, new CustomEvent("vibelight-startup-ui", { detail: { active } }));
         }
         enter() {
           var _a, _b, _c;
@@ -6885,7 +6853,7 @@
         }
         exit() {
           var _a, _b, _c, _d, _e, _f, _g, _h;
-          this.setRecoveryUi(false);
+          this.setStartupUi(false);
           this.startup.finish();
           this.startupFailed = false;
           if (!this.inGame && !this.session) return false;
@@ -6912,6 +6880,10 @@
           this.status("");
           if (!this.document.hidden) this.refresh.start();
           this.onExit();
+          if (this.terminated) {
+            this.terminated = false;
+            this.toast("Connection terminated", 5e3);
+          }
           return true;
         }
         status(text) {
@@ -6944,7 +6916,7 @@
       const { validMediaFacts } = __require2("client/gateway/src/media-facts.mjs");
       class SessionController {
         constructor(gateway, media, input, onState = () => {
-        }, clock = globalThis, refresh = null, { reconnect = null, canRecover = () => true } = {}) {
+        }, clock = globalThis, refresh = null) {
           var _a, _b;
           this.gateway = gateway;
           this.media = media;
@@ -6973,15 +6945,9 @@
           };
           this.onError = () => {
           };
-          Object.assign(this, { reconnect, canRecover });
-          this.recovering = false;
-          this.recoveryPhase = null;
-          this.recoveryAttempts = 0;
+          this.onTerminated = () => {
+          };
           this.everStreaming = false;
-          this.retryTimer = null;
-          this.attemptTimer = null;
-          this.recoveryTimer = null;
-          this.silenceClose = false;
           media.onFailure = (reason) => {
             if (!this.disposed) {
               if (this.ending) this.transportLost(reason);
@@ -7015,11 +6981,8 @@
             const generation = this.generation;
             this.handle(message, generation).catch(() => {
               if (generation === this.generation) {
-                if (this.recovering) this.queueRecovery();
-                else {
-                  this.onError("Media negotiation failed.");
-                  this.disconnect();
-                }
+                this.onError("Media negotiation failed.");
+                this.disconnect();
               }
             });
           });
@@ -7039,16 +7002,12 @@
           if (this.disposed || this.state === "idle" || this.state === "stopping" || this.state === "streaming" || !this.hostStreaming || !this.playbackReady) return;
           this.clock.clearTimeout(this.startTimer);
           this.startTimer = null;
-          this.clearRecoveryTimers();
-          this.recovering = false;
-          this.recoveryRun = null;
-          this.recoveryPhase = null;
           this.everStreaming = true;
           this.setState("streaming");
           this.input.start();
         }
         async start(appId, settings, { switching = false } = {}) {
-          var _a, _b, _c, _d, _e, _f, _g;
+          var _a, _b, _c, _d, _e, _f;
           if (this.disposed) throw new Error("Session controller is disposed");
           if (this.state !== "idle") throw new Error("A stream is already starting or active");
           this.mediaFacts = null;
@@ -7058,10 +7017,7 @@
           streamRequest(appId, measured);
           if (switching && typeof this.gateway.switchSession !== "function") throw new Error("Gateway does not support switching");
           const generation = ++this.generation;
-          this.savedSettings = { ...measured };
           this.everStreaming = false;
-          this.recoveryAttempts = 0;
-          this.recoverySupported = ((_e = this.gateway.capabilities) == null ? void 0 : _e.sessionRecovery) === "resume-v1";
           this.appId = appId;
           this.sessionId = 0;
           this.offerReceived = false;
@@ -7077,7 +7033,7 @@
             }
           }, 3e4);
           try {
-            (_g = (_f = this.media).prepare) == null ? void 0 : _g.call(_f, settings);
+            (_f = (_e = this.media).prepare) == null ? void 0 : _f.call(_e, settings);
             this.input.prepare(settings);
             await (switching ? this.gateway.switchSession(appId, measured) : this.gateway.start(appId, measured));
           } catch (error) {
@@ -7088,7 +7044,6 @@
         async handle(message, generation) {
           var _a;
           if (this.disposed || generation !== this.generation) return;
-          if (this.silenceClose || this.recovering && this.recoveryPhase !== "negotiating") return;
           if (message.type === "connection-closed") {
             if (this.state === "stopping") this.localClose();
             else this.transportLost();
@@ -7116,11 +7071,7 @@
             this.onConnectionStatus(message.state);
             return;
           }
-          if (message.type === "error" && ["start-session", "switch-session", "resume-session"].includes(message.requestType)) {
-            if (this.recovering) {
-              this.queueRecovery();
-              return;
-            }
+          if (message.type === "error" && ["start-session", "switch-session"].includes(message.requestType)) {
             this.onError((_a = message.message) != null ? _a : "Could not start the stream");
             this.localClose();
             return;
@@ -7132,10 +7083,6 @@
             if (message.state === "error" || message.state === "idle") {
               if (this.ending) {
                 this.transportLost();
-                return;
-              }
-              if (message.state === "error" && this.recovering) {
-                this.queueRecovery();
                 return;
               }
               if (message.state === "error" && this.everStreaming && !this.ending) {
@@ -7165,20 +7112,6 @@
             else throw new Error("Too many pending ICE candidates");
           }
         }
-        clearRecoveryTimers() {
-          for (const key of ["retryTimer", "attemptTimer", "recoveryTimer"]) {
-            this.clock.clearTimeout(this[key]);
-            this[key] = null;
-          }
-        }
-        closeRecoveryTransport() {
-          this.silenceClose = true;
-          try {
-            this.gateway.close();
-          } finally {
-            this.silenceClose = false;
-          }
-        }
         transportLost(reason) {
           var _a, _b;
           if (this.disposed || this.state === "idle" || this.state === "stopping") return;
@@ -7187,93 +7120,12 @@
             (_b = (_a = this.input).suppress) == null ? void 0 : _b.call(_a, true);
             return;
           }
-          if (this.recovering) {
-            if (this.recoveryPhase === "negotiating") this.queueRecovery();
-            return;
-          }
-          if (!this.everStreaming || this.ending || !this.reconnect || !this.recoverySupported || !this.canRecover()) {
-            if (reason) this.onError(reason);
+          if (this.everStreaming) {
             this.localClose();
+            this.onTerminated();
             return;
           }
-          this.recovering = true;
-          const run = {};
-          this.recoveryRun = run;
-          this.recoveryTimer = this.clock.setTimeout(() => {
-            if (this.recovering && this.recoveryRun === run) this.failRecovery();
-          }, 45e3);
-          this.queueRecovery();
-        }
-        queueRecovery() {
-          if (!this.recovering || this.disposed || this.recoveryPhase === "waiting") return;
-          if (!this.canRecover() || this.recoveryAttempts >= 3) {
-            this.failRecovery();
-            return;
-          }
-          ++this.generation;
-          this.recoveryPhase = "waiting";
-          this.clock.clearTimeout(this.startTimer);
-          this.startTimer = null;
-          this.clock.clearTimeout(this.attemptTimer);
-          this.attemptTimer = null;
-          this.input.stop();
-          this.media.close();
-          this.ice.length = 0;
-          this.sessionId = 0;
-          this.offerReceived = false;
-          this.hostStreaming = false;
-          this.playbackReady = false;
-          this.connection = null;
-          this.closeRecoveryTransport();
-          this.setState("reconnecting");
-          const generation = this.generation;
-          this.retryTimer = this.clock.setTimeout(() => {
-            this.retryTimer = null;
-            if (generation === this.generation) this.recoverAttempt();
-          }, [500, 1500, 3e3][this.recoveryAttempts]);
-        }
-        async recoverAttempt() {
-          var _a, _b, _c, _d, _e, _f;
-          if (!this.recovering || this.disposed || !this.canRecover()) {
-            this.localClose();
-            return;
-          }
-          const generation = this.generation;
-          ++this.recoveryAttempts;
-          this.recoveryPhase = "authenticating";
-          this.attemptTimer = this.clock.setTimeout(() => {
-            if (generation === this.generation && this.recovering) this.queueRecovery();
-          }, 15e3);
-          try {
-            await this.reconnect();
-            if (this.disposed || generation !== this.generation || !this.recovering) return;
-            if (!this.canRecover() || ((_a = this.gateway.capabilities) == null ? void 0 : _a.sessionRecovery) !== "resume-v1") {
-              this.failRecovery();
-              return;
-            }
-            const status = this.gateway.gatewayStatus;
-            if ((status == null ? void 0 : status.sunshineDetected) === false || (status == null ? void 0 : status.sunshinePaired) === false) {
-              this.queueRecovery();
-              return;
-            }
-            if (String((_b = status == null ? void 0 : status.runningAppId) != null ? _b : "") !== this.appId) {
-              this.failRecovery();
-              return;
-            }
-            this.recoveryPhase = "negotiating";
-            this.input.prepare(this.savedSettings);
-            (_d = (_c = this.input).waitForNeutral) == null ? void 0 : _d.call(_c);
-            (_f = (_e = this.media).prepare) == null ? void 0 : _f.call(_e, this.savedSettings);
-            await this.gateway.resume(this.appId, this.savedSettings);
-          } catch (_) {
-            if (generation === this.generation && this.recovering) this.queueRecovery();
-          }
-        }
-        failRecovery() {
-          if (this.disposed) return;
-          this.clearRecoveryTimers();
-          this.closeRecoveryTransport();
-          this.onError("Could not reconnect to the same game. Check the PC and network, then try Play again.");
+          if (reason) this.onError(reason);
           this.localClose();
         }
         localClose() {
@@ -7286,10 +7138,6 @@
           this.ending = false;
           this.endTransportLost = false;
           this.connection = null;
-          this.clearRecoveryTimers();
-          this.recovering = false;
-          this.recoveryRun = null;
-          this.recoveryPhase = null;
           this.everStreaming = false;
           this.input.stop();
           this.media.close();
@@ -7302,7 +7150,7 @@
           if (!this.disposed && this.ownsRefresh) (_b = (_a = this.refresh) == null ? void 0 : _a.start) == null ? void 0 : _b.call(_a);
         }
         isPending() {
-          return this.recovering || this.state === "starting" || this.state === "stopping" || this.ending;
+          return this.state === "starting" || this.state === "stopping" || this.ending;
         }
         isEndingHostGame() {
           return this.ending;
@@ -7338,10 +7186,8 @@
         }
         disconnect() {
           if (this.state === "idle" || this.state === "stopping") return false;
-          const recovering = this.recovering;
-          if (recovering) this.closeRecoveryTransport();
           this.localClose();
-          if (recovering || !this.gateway.ready) return true;
+          if (!this.gateway.ready) return true;
           if (this.disposed) {
             try {
               Promise.resolve(this.gateway.disconnectStream()).catch(() => {
@@ -7369,13 +7215,11 @@
           var _a, _b;
           if (this.disposed) return;
           const active = this.state !== "idle" && this.state !== "stopping";
-          const recovering = this.recovering;
           this.disposed = true;
           (_b = (_a = this.refresh) == null ? void 0 : _a.stop) == null ? void 0 : _b.call(_a);
           this.unsubscribe();
-          if (recovering) this.closeRecoveryTransport();
           this.localClose();
-          if (active && !recovering && this.gateway.ready) {
+          if (active && this.gateway.ready) {
             try {
               Promise.resolve(this.gateway.disconnectStream()).catch(() => {
               });
@@ -9698,11 +9542,6 @@
           else if (state === "starting-webrtc" || state === "offer" || state === "connecting") this.stage(STAGES.player);
           return this.activeState;
         }
-        reconnecting() {
-          var _a, _b, _c;
-          const messages = { "pt-BR": "Reconectando ao jogo…", "es": "Reconectando al juego…", "en": "Reconnecting to the game…" };
-          return this.stage((_c = messages[(_b = (_a = this.i18n) == null ? void 0 : _a.locale) == null ? void 0 : _b.call(_a)]) != null ? _c : messages.en);
-        }
         failure(message) {
           var _a, _b;
           if (!this.activeState) return false;
@@ -9887,20 +9726,6 @@
           var _a;
           return ((_a = this.session) == null ? void 0 : _a.isActive()) === true;
         }
-        beforeRecovery() {
-          var _a, _b, _c;
-          if (!this.isRecording()) return;
-          (_a = this.recoverVisible) != null ? _a : this.recoverVisible = this.isVisible();
-          this.view.hide();
-          (_c = (_b = this.sampler).resetTransport) == null ? void 0 : _c.call(_b, true);
-        }
-        afterRecovery() {
-          var _a, _b;
-          if (!this.isRecording() || this.recoverVisible === void 0) return;
-          (_b = (_a = this.sampler) == null ? void 0 : _a.resetTransport) == null ? void 0 : _b.call(_a, false);
-          if (this.recoverVisible) this.view.show(this.sampler.snapshot(), this.session.context.settings);
-          this.recoverVisible = void 0;
-        }
         isVisible() {
           return this.view.isVisible();
         }
@@ -9928,7 +9753,6 @@
         }
         finish() {
           var _a, _b, _c;
-          this.recoverVisible = void 0;
           this.view.destroy();
           if (!this.session) return null;
           const session = this.session;

@@ -36,7 +36,7 @@ function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
   verify(el('streamStartupMessage').textContent.length>0&&d.activeElement===el('streamStartupCancel'),'error and focused exit '+mode);
   verify(el('streamOverlay').hidden&&!game.diagnostics.isVisible(),'no overlapping menu/statistics '+mode);
   verify(game.session.disposed&&!game.input.running,'failed media/input disposed '+mode);
-  verify(shell.menuGamepad.timer!==null&&game.recoveryUi,'controller can leave failed stream '+mode);
+  verify(shell.menuGamepad.timer!==null&&game.startupUi,'controller can leave failed stream '+mode);
   verify(!game.diagnostics.isVisible()&&!game.diagnostics.isRecording(),'diagnosis stopped immediately '+mode);
   verify(stops===previousStops+(mode==='media-off'?0:1),'only opted-in diagnosis finalized '+mode);
   if(mode==='pointer')d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'GoBack',keyCode:10009,bubbles:true,cancelable:true}));
@@ -45,7 +45,7 @@ function verify(ok,label){if(!ok)throw Error(label);checks.push(label);}
    await wait(80);pad.buttons[1]={pressed:true,value:1};await wait(100);pad=null;
   }else el('streamStartupCancel').click();
   await wait(60);
-  verify(!game.inGame&&!game.session&&!game.recoveryUi&&!game.startup.active(),'exit restores local state '+mode);
+  verify(!game.inGame&&!game.session&&!game.startupUi&&!game.startup.active(),'exit restores local state '+mode);
   verify(el('main-header').style.display!=='none'&&el('wasm_module').style.display==='none','library visible after failure '+mode);
   verify(stops===previousStops+(mode==='media-off'?0:1),'exit does not duplicate diagnosis '+mode);
  }

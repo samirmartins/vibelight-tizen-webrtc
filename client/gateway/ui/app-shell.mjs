@@ -91,10 +91,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const game=new GameScreen({document,storage,preferences,scope,warnings,profiles:streamProfiles,limits,toast:(message,timeout)=>toast(message,timeout),hostUid:()=>library.entry?.fingerprint??null,
     gateway:null,onStart:()=>{updates?.cancel();library.pauseCovers();},
     onExit:()=>{if(library.isOpen())library.show();library.resumeCovers();return library.refresh();},
-    onPlayed:(id,gateway)=>{if(library.client===gateway&&library.record)library.store.played(library.record,id);},reconnect:gateway=>{
-      const entry=library.entry;if(!entry)return null;
-      const saved=trust.load(entry.fingerprint);return saved?()=>gateway.connect(saved):null;
-    }});
+    onPlayed:(id,gateway)=>{if(library.client===gateway&&library.record)library.store.played(library.record,id);}});
   let quit=null;
   // The release's snackbarLog: a message while a stream starts joins the startup steps, one while the warning dialog is
   // open is added to it once, and any other is a snackbar.
@@ -184,7 +181,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     onFilter:delta=>{if(libraryAvailable())library.filterStep(delta);},
     onPage:delta=>{if(libraryAvailable())library.page(delta);},
     onPress:()=>pressAction(),
-    active:()=>(game.inGame!==true||game.recoveryUi)&&!mappingMenu.testing&&document.visibilityState!=='hidden'});
+    active:()=>(game.inGame!==true||game.startupUi)&&!mappingMenu.testing&&document.visibilityState!=='hidden'});
   hosts.onOpen=entry=>{if(entry){hosts.openState=false;hosts.cancelDiscovery();library.open(entry);syncHeader();}};
   hosts.onDelete=entry=>maintenance.openHostDelete(entry);
   hosts.onProfile=entry=>profileMenu.open({scope:'host',uid:entry.fingerprint,title:entry.host,
@@ -285,14 +282,14 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
     if(event?.detail?.inGame){updates.cancel();quickHelp.close();menuGamepad.stop();scope.MenuI18n?.pause?.();}
     else{identity.refreshPlayers();if(!document.hidden){scope.MenuI18n?.start?.();menuGamepad.start();}}
   });
-  scope.addEventListener?.('vibelight-recovery-state',event=>{
+  scope.addEventListener?.('vibelight-startup-ui',event=>{
     if(event?.detail?.active&&!document.hidden)menuGamepad.start();
     else if(game.inGame)menuGamepad.stop();
   });
   document.addEventListener?.('visibilitychange',()=>{
     game.visibility(document.hidden);
     if(document.hidden){quit.close();hosts.cancelDiscovery();updates.cancel();quickHelp.close();menuGamepad.stop();scope.MenuI18n?.pause?.();}
-    else if(!game.inGame||game.recoveryUi){
+    else if(!game.inGame||game.startupUi){
       scope.MenuI18n?.start?.();
       menuGamepad.start();
       if(hosts.isOpen()&&!nav.navigation.isRunning()&&!modalOpen())hosts.discover();

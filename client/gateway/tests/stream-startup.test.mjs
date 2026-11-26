@@ -90,10 +90,7 @@ test('begin is idempotent and finish before begin is inert',()=>{
   document.getElementById('streamStartupCancel').listeners.get('click')();
   assert.equal(cancels,1);
 });
-test('recovery uses the existing panel and a compact message in English, Portuguese and Spanish',()=>{
-  for(const [locale,message] of [['en','Reconnecting to the game…'],['pt-BR','Reconectando ao jogo…'],['es','Reconectando al juego…']]){
-    const document=new Document(),startup=new StreamStartup({document,i18n:{locale:()=>locale,text:value=>value}});
-    startup.begin();startup.reconnecting();assert.equal(document.getElementById('streamStartupMessage').textContent,message);
-    assert.equal(document.getElementById('streamStartupPanel').hidden,false);startup.finish();
-  }
+test('there is no reconnecting message: a lost connection returns to the library as in the release',()=>{
+  const startup=new StreamStartup({document:new Document(),i18n:{locale:()=>'en',text:value=>value}});
+  assert.equal(startup.reconnecting,undefined);
 });

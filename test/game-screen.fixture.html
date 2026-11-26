@@ -118,18 +118,6 @@ function check(name,value){checks.push({name,value});}
     assert(shell.game.diagnostics.isVisible()===true,'panel toggles back');
     check('statistics','activate/hide/record');
 
-    stateCb('reconnecting');await wait(20);
-    assert(shell.game.inGame&&shell.game.recoveryUi,'recovery keeps the gameplay session');
-    assert(!byId('streamStartupPanel').hidden&&byId('streamStartupMessage').textContent.includes('Reconnecting'),'existing panel explains recovery');
-    assert(byId('streamOverlay').hidden&&shell.game.diagnostics.isVisible()===false,'overlay and statistics cannot overlap recovery');
-    assert(shell.menuGamepad.timer!==null,'controller can cancel the recovery screen');
-    stateCb('streaming');await wait(20);
-    assert(byId('streamStartupPanel').hidden&&shell.menuGamepad.timer===null,'recovery UI and menu polling stop after playback returns');
-    assert(shell.game.diagnostics.isVisible()&&samplerStarts===1,'one opt-in diagnosis survives recovery');
-    assert(shell.library.record.recent.join(',')==='7','recovery does not duplicate Recent');
-    assert(shell.game.overlay.open(),'stream menu reopens after recovery');
-    check('recovery','one panel, no overlaps, controller cancel, one diagnosis');
-
     shell.game.overlay.select(shell.game.overlay.actionIds().indexOf('disconnect'));shell.game.overlay.accept();await wait(20);
     assert(disconnects===1,'menu Disconnect reaches the session');
     stateCb('idle');await wait(40);
@@ -196,7 +184,19 @@ function check(name,value){checks.push({name,value});}
     stateCb('idle');await wait(40);
     const cached=JSON.parse(w.localStorage.getItem('vibelight.webrtc.library.v1'));
     assert(cached.records.find(r=>r.fingerprint===shell.library.entry.fingerprint).recent.join(',')==='7,8','Recent order persists for the same PC');
-    check('recent','success/resume/switch/recovery/cancel/failure/persistence');
+    check('recent','success/resume/switch/cancel/failure/persistence');
+
+    // A connection lost while streaming ends the stream and returns to the library with the release's message; there is no reconnecting screen.
+    const shown=[],bar=d.querySelector('#snackbar').MaterialSnackbar,showSnackbar=bar.showSnackbar.bind(bar);
+    bar.showSnackbar=data=>{shown.push(data.message);return showSnackbar(data);};
+    shell.library.select('8');byId('libraryPlay').click();await wait(20);stateCb('streaming');await wait(20);
+    assert(shell.game.inGame===true,'streaming before the loss');
+    shell.game.session.onTerminated();stateCb('idle');await wait(80);
+    assert(shell.game.inGame===false&&byId('main-header').style.display!=='none','a lost connection returns to the library');
+    assert(byId('streamStartupPanel').hidden===true,'no startup or reconnecting panel is left on screen');
+    assert(!/Reconnect/i.test(d.body.textContent),'no reconnecting text anywhere');
+    assert(shown.includes('Connection terminated'),'the release message is shown: '+JSON.stringify(shown));
+    check('connection-lost','returns to the library, Connection terminated');
 
     result.status='PASS';result.code='GAME_SCREEN_OK';
   }catch(error){

@@ -3,7 +3,7 @@ import {DisplayRefresh} from './display-refresh.mjs';
 import {validMediaFacts} from './media-facts.mjs';
 
 export class SessionController {
-  constructor(gateway,media,input,onState=()=>{},clock=globalThis,refresh=null,{reconnect=null,canRecover=()=>true}={}) {
+  constructor(gateway,media,input,onState=()=>{},clock=globalThis,refresh=null) {
     this.gateway=gateway;this.media=media;this.input=input;this.onState=onState;
     // An injected menu sampler already contains samples; do not restart it here.
     this.ownsRefresh=refresh===null;
@@ -16,9 +16,8 @@ export class SessionController {
     this.mediaFacts=null;this.onMediaFacts=()=>{};
     this.onProgress=()=>{};
     this.onError=()=>{};
-    Object.assign(this,{reconnect,canRecover});
-    this.recovering=false;this.recoveryPhase=null;this.recoveryAttempts=0;this.everStreaming=false;
-    this.retryTimer=null;this.attemptTimer=null;this.recoveryTimer=null;this.silenceClose=false;
+    // A connection that drops while the game is streaming ends the stream; the screen returns to the library, as WASM does.
+    this.onTerminated=()=>{};this.everStreaming=false;
     media.onFailure=reason=>{if(!this.disposed){if(this.ending)this.transportLost(reason);else{this.onError(reason);this.disconnect();}}};
     input.onFailure=reason=>{if(!this.disposed){if(this.ending)this.transportLost(reason);else{this.onError(reason);this.disconnect();}}};
     media.onConnectionLost=reason=>this.transportLost(reason);
@@ -31,8 +30,7 @@ export class SessionController {
     this.clock=clock;this.stopTimer=null;this.startTimer=null;
     this.unsubscribe=gateway.subscribe(message=>{
       const generation=this.generation;
-      this.handle(message,generation).catch(()=>{if(generation===this.generation){
-        if(this.recovering)this.queueRecovery();else{this.onError('Media negotiation failed.');this.disconnect();}}});
+      this.handle(message,generation).catch(()=>{if(generation===this.generation){this.onError('Media negotiation failed.');this.disconnect();}});
     });
   }
   setState(state){this.state=state;this.onState(state);}
@@ -40,7 +38,7 @@ export class SessionController {
   finishStartup(){
     if(this.disposed||this.state==='idle'||this.state==='stopping'||this.state==='streaming'||!this.hostStreaming||!this.playbackReady)return;
     this.clock.clearTimeout(this.startTimer);this.startTimer=null;
-    this.clearRecoveryTimers();this.recovering=false;this.recoveryRun=null;this.recoveryPhase=null;this.everStreaming=true;
+    this.everStreaming=true;
     this.setState('streaming');this.input.start();
   }
   async start(appId,settings,{switching=false}={}){
@@ -53,8 +51,7 @@ export class SessionController {
     streamRequest(appId,measured); // Reject ignored options before media/timers/network.
     if(switching&&typeof this.gateway.switchSession!=='function')throw new Error('Gateway does not support switching');
     const generation=++this.generation;
-    this.savedSettings={...measured};this.everStreaming=false;this.recoveryAttempts=0;
-    this.recoverySupported=this.gateway.capabilities?.sessionRecovery==='resume-v1';
+    this.everStreaming=false;
     this.appId=appId;this.sessionId=0;this.offerReceived=false;this.hostStreaming=false;this.playbackReady=false;this.connection=null;this.setState('starting');
     this.reportProgress('starting');
     this.startTimer=this.clock.setTimeout(()=>{
@@ -65,11 +62,10 @@ export class SessionController {
   }
   async handle(message,generation){
     if(this.disposed||generation!==this.generation)return;
-    if(this.silenceClose||this.recovering&&this.recoveryPhase!=='negotiating')return;
     if(message.type==='connection-closed'){if(this.state==='stopping')this.localClose();else this.transportLost();return;}
     if(this.state==='idle')return;
     // The host announces teardown before closing WebRTC, whose close event can
-    // reach the browser after the terminal failure. Do not recover that stream.
+    // reach the browser after the terminal failure.
     if(this.ending&&message.type==='host-session-status'&&message.state==='stopping'){
       this.transportLost();return;
     }
@@ -85,8 +81,7 @@ export class SessionController {
       if(message.state!=='poor'&&message.state!=='okay')return;
       this.connection=message.state;this.onConnectionStatus(message.state);return;
     }
-    if(message.type==='error'&&['start-session','switch-session','resume-session'].includes(message.requestType)){
-      if(this.recovering){this.queueRecovery();return;}
+    if(message.type==='error'&&['start-session','switch-session'].includes(message.requestType)){
       this.onError(message.message??'Could not start the stream');this.localClose();return;
     }
     if(message.type==='session-status'){
@@ -95,7 +90,6 @@ export class SessionController {
         this.reportProgress(message.state);
       if(message.state==='error'||message.state==='idle'){
         if(this.ending){this.transportLost();return;}
-        if(message.state==='error'&&this.recovering){this.queueRecovery();return;}
         if(message.state==='error'&&this.everStreaming&&!this.ending){this.transportLost();return;}
         this.localClose();return;
       }
@@ -114,70 +108,24 @@ export class SessionController {
       else throw new Error('Too many pending ICE candidates');
     }
   }
-  clearRecoveryTimers(){
-    for(const key of ['retryTimer','attemptTimer','recoveryTimer']){this.clock.clearTimeout(this[key]);this[key]=null;}
-  }
-  closeRecoveryTransport(){this.silenceClose=true;try{this.gateway.close();}finally{this.silenceClose=false;}}
   transportLost(reason){
     if(this.disposed||this.state==='idle'||this.state==='stopping')return;
     // The gateway closes WebRTC before /cancel completes. Keep the masked menu
     // usable and let the signalling transaction decide success/failure.
     if(this.ending){this.endTransportLost=true;this.input.suppress?.(true);return;}
-    if(this.recovering){if(this.recoveryPhase==='negotiating')this.queueRecovery();return;}
-    if(!this.everStreaming||this.ending||!this.reconnect||!this.recoverySupported||!this.canRecover()){
-      if(reason)this.onError(reason);
-      this.localClose();return;
-    }
-    this.recovering=true;
-    const run={};this.recoveryRun=run;
-    this.recoveryTimer=this.clock.setTimeout(()=>{if(this.recovering&&this.recoveryRun===run)this.failRecovery();},45000);
-    this.queueRecovery();
-  }
-  queueRecovery(){
-    if(!this.recovering||this.disposed||this.recoveryPhase==='waiting')return;
-    if(!this.canRecover()||this.recoveryAttempts>=3){this.failRecovery();return;}
-    ++this.generation;this.recoveryPhase='waiting';
-    this.clock.clearTimeout(this.startTimer);this.startTimer=null;
-    this.clock.clearTimeout(this.attemptTimer);this.attemptTimer=null;
-    this.input.stop();this.media.close();this.ice.length=0;
-    this.sessionId=0;this.offerReceived=false;this.hostStreaming=false;this.playbackReady=false;this.connection=null;
-    this.closeRecoveryTransport();this.setState('reconnecting');
-    const generation=this.generation;
-    this.retryTimer=this.clock.setTimeout(()=>{
-      this.retryTimer=null;
-      if(generation===this.generation)this.recoverAttempt();
-    },[500,1500,3000][this.recoveryAttempts]);
-  }
-  async recoverAttempt(){
-    if(!this.recovering||this.disposed||!this.canRecover()){this.localClose();return;}
-    const generation=this.generation;++this.recoveryAttempts;this.recoveryPhase='authenticating';
-    this.attemptTimer=this.clock.setTimeout(()=>{if(generation===this.generation&&this.recovering)this.queueRecovery();},15000);
-    try{
-      await this.reconnect();
-      if(this.disposed||generation!==this.generation||!this.recovering)return;
-      if(!this.canRecover()||this.gateway.capabilities?.sessionRecovery!=='resume-v1'){this.failRecovery();return;}
-      const status=this.gateway.gatewayStatus;
-      if(status?.sunshineDetected===false||status?.sunshinePaired===false){this.queueRecovery();return;}
-      if(String(status?.runningAppId??'')!==this.appId){this.failRecovery();return;}
-      this.recoveryPhase='negotiating';this.input.prepare(this.savedSettings);this.input.waitForNeutral?.();
-      this.media.prepare?.(this.savedSettings);
-      await this.gateway.resume(this.appId,this.savedSettings);
-    }catch(_){if(generation===this.generation&&this.recovering)this.queueRecovery();}
-  }
-  failRecovery(){
-    if(this.disposed)return;
-    this.clearRecoveryTimers();this.closeRecoveryTransport();
-    this.onError('Could not reconnect to the same game. Check the PC and network, then try Play again.');
+    // A stream that was running ends here, like WASM's "Connection terminated"; one that never started is a startup failure.
+    if(this.everStreaming){this.localClose();this.onTerminated();return;}
+    if(reason)this.onError(reason);
     this.localClose();
   }
   localClose(){++this.generation;this.clock.clearTimeout(this.stopTimer);this.stopTimer=null;
     this.clock.clearTimeout(this.startTimer);this.startTimer=null;
     this.ending=false;this.endTransportLost=false;this.connection=null;
-    this.clearRecoveryTimers();this.recovering=false;this.recoveryRun=null;this.recoveryPhase=null;this.everStreaming=false;
+    this.everStreaming=false;
     this.input.stop();this.media.close();this.sessionId=0;
     this.offerReceived=false;this.hostStreaming=false;this.playbackReady=false;this.ice.length=0;this.setState('idle');
     if(!this.disposed&&this.ownsRefresh)this.refresh?.start?.();}
-  isPending(){return this.recovering||this.state==='starting'||this.state==='stopping'||this.ending;}
+  isPending(){return this.state==='starting'||this.state==='stopping'||this.ending;}
   isEndingHostGame(){return this.ending;}
   endHostGame(){
     if(this.disposed||this.state==='idle')return Promise.reject(new Error('No active stream'));
@@ -198,8 +146,7 @@ export class SessionController {
   }
   disconnect(){
     if(this.state==='idle'||this.state==='stopping')return false;
-    const recovering=this.recovering;if(recovering)this.closeRecoveryTransport();
-    this.localClose();if(recovering||!this.gateway.ready)return true;
+    this.localClose();if(!this.gateway.ready)return true;
     if(this.disposed){try{Promise.resolve(this.gateway.disconnectStream()).catch(()=>{});}catch(_){}return true;}
     const generation=this.generation;this.setState('stopping');
     const failed=()=>{if(generation!==this.generation)return;this.gateway.close();this.localClose();};
@@ -210,10 +157,8 @@ export class SessionController {
   dispose(){
     if(this.disposed)return;
     const active=this.state!=='idle'&&this.state!=='stopping';
-    const recovering=this.recovering;
     this.disposed=true;this.refresh?.stop?.();this.unsubscribe();
-    if(recovering)this.closeRecoveryTransport();
     this.localClose();
-    if(active&&!recovering&&this.gateway.ready){try{Promise.resolve(this.gateway.disconnectStream()).catch(()=>{});}catch(_){/* Local resources are already released. */}}
+    if(active&&this.gateway.ready){try{Promise.resolve(this.gateway.disconnectStream()).catch(()=>{});}catch(_){/* Local resources are already released. */}}
   }
 }

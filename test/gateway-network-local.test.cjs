@@ -89,7 +89,7 @@ test('one dual-stack local listener pairs and reconnects the real client over IP
     }
   });
 
-test('a dropped real signaling socket reauthenticates and sends only a resume request with the original settings',
+test('a dropped real signaling socket ends a streaming game without reconnecting or resuming',
   {timeout:15000},async()=>{
     const {NativeWebSocketNetwork}=await import('../client/gateway/src/native-websocket.mjs');
     const {GatewayClient}=await import('../client/gateway/src/gateway-client.mjs');
@@ -97,21 +97,20 @@ test('a dropped real signaling socket reauthenticates and sends only a resume re
     const {defaults}=await import('../client/gateway/src/preferences.mjs');
     const server=http.createServer(),ws=new WebSocketServer({server});
     const fingerprint='a'.repeat(64),token='b'.repeat(64),deviceId='c'.repeat(32),requests=[];
-    let socket,authenticated=0,id=0,controller,client,holdAuthentication=false;
-    const until=async predicate=>{for(let i=0;i<150;i++){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,25));}throw Error('Local recovery timeout');};
+    let socket,authenticated=0,id=0,controller,client;
+    const until=async predicate=>{for(let i=0;i<150;i++){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,25));}throw Error('Local timeout');};
     ws.on('connection',peer=>{
       socket=peer;const send=value=>peer.send(JSON.stringify({version:1,...value}));
       peer.on('message',raw=>{
         const message=JSON.parse(raw.toString());
         if(message.type==='authenticate'){
           assert.equal(message.token,token);assert.equal(message.deviceId,deviceId);authenticated++;
-          if(holdAuthentication)return;
           send({type:'gateway-status',runningAppId:'7'});send({type:'capabilities',sessionRecovery:'resume-v1'});send({type:'session-status',state:'idle'});
-        }else if(message.type==='start-session'||message.type==='resume-session'){
+        }else if(message.type==='start-session'){
           requests.push(message);const sessionId=++id;
           send({type:'session-status',state:'starting',sessionId});send({type:'offer',sessionId,sdp:'fixture'});send({type:'session-status',state:'streaming',sessionId});
         }else if(message.type==='stop-session')send({type:'session-status',state:'idle'});
-        else assert.fail('Unexpected recovery command');
+        else assert.fail('Unexpected command: '+message.type);
       });
       send({type:'authentication-required',transport:'lan-ws',fingerprint});
     });
@@ -120,17 +119,15 @@ test('a dropped real signaling socket reauthenticates and sends only a resume re
     try{
       client=new GatewayClient(new NativeWebSocketNetwork());await client.connect(trust);
       const media={prepare(){},close(){},async offer(){queueMicrotask(()=>media.onReady());}};
-      const input={prepare(){},start(){},stop(){},waitForNeutral(){this.neutral=true;}};
-      controller=new SessionController(client,media,input,()=>{},globalThis,null,{reconnect:()=>client.connect(trust)});
+      const input={prepare(){},start(){},stop(){},waitForNeutral(){}};
+      let terminated=0;
+      controller=new SessionController(client,media,input,()=>{},globalThis,null);controller.onTerminated=()=>{terminated++;};
       await controller.start('7',defaults);await until(()=>controller.state==='streaming');socket.terminate();
-      await until(()=>authenticated===2&&controller.state==='streaming');
-      assert.deepEqual(requests.map(request=>request.type),['start-session','resume-session']);
-      assert.deepEqual({...requests[1],type:'start-session'},requests[0]);assert.equal(input.neutral,true);
-      holdAuthentication=true;socket.terminate();await until(()=>authenticated===3);
-      controller.disconnect();await until(()=>controller.state==='idle');
-      assert.equal(client.connection,null,'Cancel releases the actual authentication deadline');
-      assert.equal(client.network.current,null,'Cancel closes the pending native socket');
-      assert.equal(client.ready,false);assert.equal(requests.length,2,'Cancel cannot send a late resume');
+      await until(()=>controller.state==='idle');
+      assert.equal(terminated,1,'the screen is told the connection ended');
+      await new Promise(resolve=>setTimeout(resolve,400));
+      assert.equal(authenticated,1,'no new authentication is attempted');
+      assert.deepEqual(requests.map(request=>request.type),['start-session'],'nothing is resumed or launched again');
     }finally{
       controller?.dispose();client?.close();ws.clients.forEach(peer=>peer.terminate());
       await new Promise(resolve=>ws.close(resolve));await new Promise(resolve=>server.close(resolve));

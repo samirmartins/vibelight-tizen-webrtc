@@ -1,5 +1,6 @@
 #include "moonlight/control/MoonlightSession.h"
 #include "moonlight/control/HostSessionPolicy.h"
+#include "moonlight/control/HostMacLookup.h"
 
 #include "moonlight/HdrMetadata.h"
 #include "moonlight/MoonlightVideoProfile.h"
@@ -183,11 +184,30 @@ DetectedSunshine MoonlightSession::detectSunshine(
                 }
             }
 
+            // Over loopback Sunshine has no adapter to report: learn the MAC through the PC's LAN addresses,
+            // so Wake-on-LAN works without typing it.
+            if (serverInfo.mac.empty() && pairedHost) {
+                auto addresses = candidates;
+                for (auto& lan : localIpv4Addresses()) {
+                    if (std::find(addresses.begin(), addresses.end(), lan) == addresses.end()) addresses.push_back(lan);
+                }
+                const auto learned = lookupHostMac(addresses, [&](const std::string& address) -> std::optional<std::string> {
+                    SunshineHttpClient lanClient(identity, address);
+                    lanClient.setHttpsPort(serverInfo.httpsPort);
+                    lanClient.setPinnedServerCertificate(pairedHost->serverCertificatePem);
+                    const auto lanInfo = lanClient.getServerInfo(true, RequestTimeout);
+                    if (lanInfo.uniqueId != serverInfo.uniqueId || lanInfo.mac.empty()) return std::nullopt;
+                    return lanInfo.mac;
+                });
+                if (learned) serverInfo.mac = *learned;
+            }
+
             if (logger) {
                 logger("Sunshine detected: " + candidate);
                 logger("Sunshine server name: " + serverInfo.hostname);
                 logger("Sunshine app version: " + serverInfo.appVersion);
                 logger("Sunshine state: " + serverInfo.state);
+                logger(std::string("Sunshine host MAC for Wake-on-LAN: ") + (serverInfo.mac.empty() ? "not reported" : "reported"));
             }
             return {candidate, std::move(serverInfo), std::move(pairedHost)};
         } catch (const std::exception& error) {

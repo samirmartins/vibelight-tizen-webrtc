@@ -17,11 +17,11 @@ import {globalValues,applyProfile,profileSuffix} from '../src/stream-profile-set
 
 export class GameScreen {
   constructor({document=globalThis.document,storage=globalThis.localStorage,preferences,gateway,scope=globalThis,
-    onExit=()=>{},onStart=()=>{},onPlayed=()=>{},factories={},warnings=null,reconnect=null,profiles=null,hostUid=()=>null,limits={},toast=()=>{}}={}){
-    Object.assign(this,{document,storage,preferences,gateway,scope,onExit,onStart,onPlayed,factories,warnings,reconnect,profiles,hostUid,limits,toast});
+    onExit=()=>{},onStart=()=>{},onPlayed=()=>{},factories={},warnings=null,profiles=null,hostUid=()=>null,limits={},toast=()=>{}}={}){
+    Object.assign(this,{document,storage,preferences,gateway,scope,onExit,onStart,onPlayed,factories,warnings,profiles,hostUid,limits,toast});
     this.inGame=false;this.session=null;this.input=null;this.overlay=null;this.menu=null;
     this.startupFailed=false;
-    this.recoveryUi=false;
+    this.startupUi=false;this.terminated=false;
     this.refresh=new DisplayRefresh({raf:scope.requestAnimationFrame?.bind(scope),cancel:scope.cancelAnimationFrame?.bind(scope)});
     if(!document.hidden)this.refresh.start();
     this.startup=new StreamStartup({document,scope,i18n:scope.MenuI18n,onCancel:()=>this.cancelStartup()});
@@ -84,11 +84,11 @@ export class GameScreen {
     this.startup.suffix=suffix;
     this.startup.begin();
     const media=(this.factories.media??((v,gw)=>new WebRtcMedia(v,message=>gw.send(message),channel=>this.input.channel(channel))))(video,this.gateway);
-    let reconnect=null;try{reconnect=this.reconnect?.(this.gateway)??null;}catch(_){/* Healthy Play remains available; recovery requires readable trust. */}
-    const factory=this.factories.session??((gw,md,inp,state)=>new SessionController(gw,md,inp,state,this.scope,this.refresh,
-      {reconnect,canRecover:()=>!this.document.hidden}));
+    const factory=this.factories.session??((gw,md,inp,state)=>new SessionController(gw,md,inp,state,this.scope,this.refresh));
     this.session=factory(this.gateway,media,this.input,state=>this.state(state));
-    this.session.onProgress=state=>this.recoveryUi?this.startup.reconnecting():this.startup.progress(state);
+    this.session.onProgress=state=>this.startup.progress(state);
+    // A stream that was running and lost its connection ends; the library comes back with the release's message.
+    this.session.onTerminated=()=>{this.terminated=true;};
     this.session.onError=(message,context)=>this.failStartup(message,context);
     this.overlay.session=this.session;
     this.diagnostics=new GameDiagnostics({document:this.document,storage:this.storage,clock:this.scope,scope:this.scope,
@@ -110,7 +110,7 @@ export class GameScreen {
     // Fatal input/media errors also arrive after the startup panel has closed.
     // Reuse its Cancel route and menu controller without leaving dead gameplay.
     this.overlay?.terminate();this.diagnostics?.finish();this.warnings?.reset();
-    this.startup.begin();this.setRecoveryUi(true);
+    this.startup.begin();this.setStartupUi(true);
     if(hostStop){
       this.startup.stage('Could not close the game on the PC.');
     }else this.startup.failure(message??'Could not start the stream');
@@ -127,20 +127,17 @@ export class GameScreen {
     return true;
   }
   state(state){
-    if(state==='reconnecting'){
-      this.overlay?.terminate();this.diagnostics?.beforeRecovery();this.warnings?.reset();this.startup.begin();this.startup.reconnecting();
-      this.setRecoveryUi(true);return;
-    }
     if(state==='starting'||state==='connecting'){
-      if(this.recoveryUi)this.startup.reconnecting();else this.startup.progress(state);
+      this.startup.progress(state);
     }
     if(state==='starting'||state==='connecting')this.status('Starting stream…');
-    else if(state==='streaming'){this.startup.finish(false);this.setRecoveryUi(false);this.diagnostics?.afterRecovery();this.enter();}
+    else if(state==='streaming'){this.startup.finish(false);this.setStartupUi(false);this.enter();}
     else if(state==='idle'&&!this.startupFailed)this.exit();
   }
-  setRecoveryUi(active){
-    if(this.recoveryUi===active)return;
-    this.recoveryUi=active;this.scope.dispatchEvent?.(new CustomEvent('vibelight-recovery-state',{detail:{active}}));
+  // The startup panel (progress or failure) is on screen: the controller works the menus there, as in the menus.
+  setStartupUi(active){
+    if(this.startupUi===active)return;
+    this.startupUi=active;this.scope.dispatchEvent?.(new CustomEvent('vibelight-startup-ui',{detail:{active}}));
   }
   enter(){
     if(this.inGame)return;
@@ -154,7 +151,7 @@ export class GameScreen {
     video.style.height='100vh';video.style.background='#000';video.style.zIndex='1';video.style.objectFit='contain';
   }
   exit(){
-    this.setRecoveryUi(false);
+    this.setStartupUi(false);
     this.startup.finish();
     this.startupFailed=false;
     if(!this.inGame&&!this.session)return false;
@@ -175,6 +172,7 @@ export class GameScreen {
     this.status('');
     if(!this.document.hidden)this.refresh.start();
     this.onExit();
+    if(this.terminated){this.terminated=false;this.toast('Connection terminated',5000);}
     return true;
   }
   status(text){const node=this.el('libraryStatus');if(node)node.textContent=text;}

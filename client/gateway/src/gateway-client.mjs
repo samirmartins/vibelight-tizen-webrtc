@@ -138,10 +138,6 @@ export class GatewayClient {
     request.type='switch-session';
     return this.send(request);
   }
-  resume(appId,settings){
-    if(this.capabilities?.sessionRecovery!=='resume-v1')return Promise.reject(new Error('Gateway recovery is unavailable'));
-    return this.send({...streamRequest(appId,settings),type:'resume-session'});
-  }
   disconnectStream() { return this.send({version:1,type:'stop-session'}); }
   finishHostStop(error=null,message=null,{uncertain=false}={}){
     const operation=this.hostStop;if(!operation)return;

@@ -48,10 +48,6 @@ export class StreamStartup {
     else if(state==='starting-webrtc'||state==='offer'||state==='connecting')this.stage(STAGES.player);
     return this.activeState;
   }
-  reconnecting(){
-    const messages={'pt-BR':'Reconectando ao jogo…','es':'Reconectando al juego…','en':'Reconnecting to the game…'};
-    return this.stage(messages[this.i18n?.locale?.()]??messages.en);
-  }
   failure(message){
     if(!this.activeState)return false;
     const reason=String(message??'');

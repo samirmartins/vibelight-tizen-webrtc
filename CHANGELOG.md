@@ -23,7 +23,6 @@ This is a very experimental release. For a client that just works, use
 - Gamepads with rumble, with PlayStation, Xbox and Nintendo identification and button names, controller mapping and
   tuning, mouse emulation, and the TV remote, Magic Remote and on-screen text input.
 - Wake-on-LAN and wake and play: when the PC is off, Play can turn it on and start the game once it answers.
-- Recovery of the same game after a short network drop.
 - Statistics on the TV that stay on the TV, a diagnosis history with comparison between sessions, and connection
   warnings. Nothing is sent anywhere.
 - Two widgets: Normal, and ForceGM, which also requests the TV panel Game Mode. Both install beside VibeLight (WASM).

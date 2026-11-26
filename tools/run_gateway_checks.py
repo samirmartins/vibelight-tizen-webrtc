@@ -46,10 +46,11 @@ CASES={
  'Av1SequenceHeader':['gateway/src/media/Av1SequenceHeader.cpp'],
  'NetworkPriority':['gateway/src/platform/NetworkPriority.cpp'],
  'ControllerTuning':[],
+ 'HostMac':[],
  'MoonlightInputBridgeV2':['gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp'],
  'ProtocolBridgeProbe':COMMON+CONFIG,
 }
-JS=['batch-two.test.mjs','batch-one.test.mjs','library-catalog.test.mjs','release-update.test.mjs','session-recovery.test.mjs','gateway-address.test.mjs','client.test.mjs','gameplay.test.mjs','transition-regressions.test.mjs',
+JS=['batch-two.test.mjs','batch-one.test.mjs','library-catalog.test.mjs','release-update.test.mjs','session-lost.test.mjs','gateway-address.test.mjs','client.test.mjs','gameplay.test.mjs','transition-regressions.test.mjs',
     'native-websocket.test.mjs','pairing.test.mjs','platform.test.mjs',
     'core-regressions.test.mjs','native-contract.test.mjs','configuration-parity.test.mjs',
     'codec-controls-parity.test.mjs','stream-overlay.test.mjs','display-refresh.test.mjs','diagnostics-store.test.mjs',

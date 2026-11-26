@@ -102,7 +102,6 @@ test('statistics label distinguishes OFF, visible and hidden-recording without a
   f.overlay.toggleStatistics();assert.equal(f.menu.statsLabel(),'Statistics: hidden · recording');assert.equal(f.game.isRecording(),true);assert.equal(f.timers.size,0);
   const snapshots=f.snapshots;f.sampler.onSample();
   for(let i=0;i<10;i++)f.menu.statsLabel();assert.equal(f.snapshots,snapshots);
-  f.game.beforeRecovery();f.game.afterRecovery();assert.equal(f.menu.statsLabel(),'Statistics: hidden · recording');assert.equal(f.timers.size,0);
   assert.equal(f.game.finish().saved,true);assert.equal(f.menu.statsLabel(),'Statistics: Off');assert.equal(f.stops,1);
   f.game.bind({appId:'8',title:'Next',settings:{fps:60}});assert.equal(f.menu.statsLabel(),'Statistics: Off');assert.equal(f.starts,1);assert.equal(f.timers.size,0);f.game.finish();
 });

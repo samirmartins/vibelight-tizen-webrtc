@@ -94,12 +94,8 @@ function samsungOffer(sdp){
     diagnostics.toggle();const beforeHidden=statsCalls;
     await delay(1200);
     verify(statsCalls>beforeHidden,'hidden_overlay_keeps_recording');
-    diagnostics.beforeRecovery();const callsPaused=statsCalls,callbacksPaused=callbackCalls;
-    verify(media.peer.getReceivers().every(r=>!r.transform),'pause_removes_transform');
-    await delay(1100);
-    verify(statsCalls===callsPaused&&callbackCalls===callbacksPaused,'recovery_pauses_observers');
-    diagnostics.afterRecovery();await delay(2300);
-    verify(!diagnostics.isVisible(),'recovery_preserves_hidden_overlay');
+    await delay(2300);
+    verify(!diagnostics.isVisible(),'hidden_overlay_stays_hidden');
     const live=sampler.snapshot();
     verify(live&&live.samples>=3,'sampler_collected_samples');
     verify(live.failures===0,'sampler_no_failed_samples');
