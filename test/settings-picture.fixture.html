@@ -45,7 +45,7 @@ function check(name,value){checks.push({name,value});}
     assert(value().fps===30&&byId('selectFramerate').textContent==='30 FPS','framerate persisted');
     assert(value().bitrateKbps===4000&&byId('bitrateSlider').value==='4','choosing 30 FPS applies the default bitrate (4 Mbps) and moves the slider');
     click('.videoResolutionMenu .mdl-menu__item[data-value="3840:2160"]');
-    assert(value().bitrateKbps===60000,'4K at 30 FPS applies 60 Mbps');
+    assert(value().bitrateKbps===40000,'4K at 30 FPS applies the WebRTC default of 40 Mbps');
     click('.videoResolutionMenu .mdl-menu__item[data-value="854:480"]');
     assert(value().bitrateKbps===4000,'back to 480p at 30 FPS applies 4 Mbps');
     click('.videoCodecMenu .mdl-menu__item[data-value="AV1"]');
