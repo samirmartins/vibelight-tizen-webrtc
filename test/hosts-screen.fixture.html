@@ -182,6 +182,7 @@ function check(name,value){checks.push({name,value});}
     const ids=shell.hosts.cardIds();
     assert(ids.length>=2,'cards available for navigation');
     shell.hosts.focusId=ids[0];shell.hosts.paint();
+    await wait(2100); // The list opens one PC per two seconds, as the release does.
     shell.onKey({key:'Enter'});await wait(20);
     assert(opened?.host==='192.168.50.20','Enter opens the focused PC');
     shell.onKey({key:'ArrowRight'});await wait(20);
