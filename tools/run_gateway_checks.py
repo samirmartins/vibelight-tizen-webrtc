@@ -52,6 +52,7 @@ CASES={
  'TvLabels':PRIVATE+['gateway/src/gateway/TvLabels.cpp'],
  'ReleaseCheck':['gateway/src/gateway/ReleaseCheck.cpp'],
  'HostText':['gateway/src/gateway/HostText.cpp'],
+ 'HostViewModel':['gateway/src/gateway/HostText.cpp','gateway/src/gateway/HostViewModel.cpp'],
  'MoonlightInputBridgeV2':['gateway/src/moonlight/input/MoonlightInputBridgeV2.cpp'],
  'ProtocolBridgeProbe':COMMON+CONFIG,
 }

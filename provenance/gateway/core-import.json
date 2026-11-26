@@ -1634,7 +1634,7 @@
     },
     {
       "destination": "gateway/src/gateway/WindowsGatewayUi.h",
-      "sha256": "1bc0d8fac6e1c06d062d4f52767e6e1ac7f56ec4b397cd52fb19905800b34e2a",
+      "sha256": "ae96af6c51205ef62aef43a48cc242c33ac572d5ae1e264a4d07e92abc228fd1",
       "reason": "Carry the effective listener port into the Windows view without resetting the default."
     },
     {
@@ -1855,7 +1855,7 @@
     },
     {
       "destination": "tools/run_gateway_checks.py",
-      "sha256": "8c38d8e34d965d4a9deb94931910b4d58c321ae06f91f1a40871b25112994326",
+      "sha256": "3a62fa9ae3f6e8a6dd2854f2d76b8ee6b467f13820909212876efc04984f79b8",
       "note": "Source-verified native-unit/JS check orchestrator including batch-one and batch-two regressions; JS-only uses a verified unchanged protocol probe, never builds the product.",
       "layout_note": "Build/test paths moved outside source checkout; runtime unchanged"
     },
@@ -2265,7 +2265,7 @@
     },
     {
       "destination": "gateway/CMakeLists.txt",
-      "sha256": "a4aaea6f9fff6cfa769ca7c9572106e0780404d78901e290e66ecd910b3ad946",
+      "sha256": "04afffa523f5ae43b86fcf9f5d15f36506214bca4bd5556a48c4b1b08570375d",
       "note": "Existing local CMake integration; dependency paths relocated outside source checkout; register maintained native/protocol tests and remove absent legacy test/driver references Register opt-in native tests using the actual pinned RTC transports."
     },
     {

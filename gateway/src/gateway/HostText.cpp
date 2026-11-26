@@ -35,6 +35,7 @@ constexpr Row Rows[] = {
     {"Pairing...", "Pareando...", "Emparejando..."},
     {"Not checked", "Não verificado", "Sin comprobar"},
     {"Pair with Sunshine", "Parear com o Sunshine", "Emparejar con Sunshine"},
+    {"Check again", "Verificar de novo", "Comprobar de nuevo"},
     {"Enter this PIN in Sunshine: {0}", "Digite este PIN no Sunshine: {0}", "Introduce este PIN en Sunshine: {0}"},
     {"TV", "TV", "TV"},
     {"No TV authorized yet", "Nenhuma TV autorizada ainda", "Aún no hay ninguna TV autorizada"},
