@@ -4216,7 +4216,7 @@
           }).join(" · ");
         }
         button(id, label, handler, disabled) {
-          const button = this.node("button", this.tr(label), "mdl-button mdl-js-button mdl-button--raised diagnosis-button");
+          const button = this.node("button", this.tr(label), "diagnosis-button");
           button.type = "button";
           button.id = id;
           button.disabled = !!disabled;

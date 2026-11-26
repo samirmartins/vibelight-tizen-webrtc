@@ -2009,7 +2009,7 @@
     },
     {
       "destination": "client/gateway/ui/statistics-history.mjs",
-      "sha256": "21c28e6b5b41afb50f6968fd6dde32cd68ac2c83d0f2e21b237bd572e1cb042b",
+      "sha256": "f11ecb48798ca972449a50bca54a348534ddedff729969d21c9cb72469269c4b",
       "note": "Refresh long-lived history and A/B selections; failed deletion keeps the target/confirmation, renders the existing localized error footer and supports retry/Cancel without deleting unseen sessions."
     },
     {
