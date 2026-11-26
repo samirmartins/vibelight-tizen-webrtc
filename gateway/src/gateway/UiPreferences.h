@@ -8,11 +8,11 @@
 
 namespace gateway {
 
-// What the gateway window remembers that is not a Windows startup option: its language and the opt-in check for a
-// newer release (off by default; nothing is requested while it is off).
+// What the gateway window remembers that is not a Windows startup option: its language and the check for a
+// newer release (on by default, once a day, public release data only; nothing is requested while it is off).
 struct UiPreferences {
     std::string language = "auto"; // auto, en, pt-BR or es
-    bool checkUpdates = false;
+    bool checkUpdates = true;
     std::int64_t lastUpdateCheck = 0; // Unix seconds of the last finished check
     std::string latestVersion;        // the newer release that check found, if any
     bool operator==(const UiPreferences&) const = default;

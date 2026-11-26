@@ -16,8 +16,8 @@ int main() {
     using namespace gateway;
     try {
         const UiPreferences defaults;
-        require(defaults.language == "auto" && !defaults.checkUpdates && defaults.lastUpdateCheck == 0 && defaults.latestVersion.empty(),
-                "Defaults: automatic language, update check off");
+        require(defaults.language == "auto" && defaults.checkUpdates && defaults.lastUpdateCheck == 0 && defaults.latestVersion.empty(),
+                "Defaults: automatic language, update check on");
         UiPreferences value{"pt-BR", true, 1764100000, "0.2.0"};
         require(decodeUiPreferences(encodeUiPreferences(value)) == value, "Round trip");
         for (const char* bad : {
