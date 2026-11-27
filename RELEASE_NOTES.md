@@ -10,6 +10,7 @@
 - Lower default bitrates for 1440p and 4K, within what Samsung documents for WebRTC; 1440p is marked Experimental.
 - Lighter statistics, and the diagnosis now shows the decoder, the screen size and the stream ciphers.
 - The library no longer stays on "Checking PC" after Settings; the gateway checks for new versions by default.
+- Pairing a PC: the certificate dialog now works with the remote and the gamepad D-pad.
 
 ## Downloads
 

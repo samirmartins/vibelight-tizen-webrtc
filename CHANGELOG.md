@@ -32,6 +32,8 @@ Released 2026-11-26. Changes since v0.1.1. See the [release notes](RELEASE_NOTES
 - Coming back from Settings, the PC library no longer stays on "Checking PC".
 - The Wake-on-LAN step in the gateway window no longer warns while the PC's network adapter is simply not known yet,
   also after the gateway is stopped and started.
+- Pairing a PC from the TV: the remote arrows, the gamepad D-pad and OK now reach the certificate dialog's buttons;
+  before, only a mouse could. After a cancelled attempt, the certificate can be confirmed again.
 
 ## v0.1.1
 
