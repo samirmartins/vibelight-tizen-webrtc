@@ -42,7 +42,7 @@ import {MappingMenu} from './controller-mapping-menu.mjs';
 import {QuickHelp} from './quick-help.mjs';
 import {createControllerIdentity} from '../src/controller-identity.mjs';
 import {MenuGamepad} from './menu-gamepad.mjs';
-import {dispatchMenuKey,dialogKey,focusIsEditable} from './menu-keys.mjs';
+import {dispatchMenuKey,dialogKey,focusIsEditable,topDialog} from './menu-keys.mjs';
 import {ReleaseUpdate} from '../src/release-update.mjs';
 import {ReleaseNotice} from './release-notice.mjs';
 
@@ -173,7 +173,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const pressAction=()=>{if(modalOpen()||quickHelp.isOpen())return;
     if(libraryAvailable())library.toggleFavorite();else if(!nav.navigation.isRunning()&&hosts.isOpen())hosts.press();else input('press');};
   const menuGamepad=new MenuGamepad({pads:()=>scope.navigator?.getGamepads?.()??[],clock:scope,
-    context:()=>quickHelp.isOpen()?'quick-help':game.startup.activeState?'startup':document.querySelector('dialog[open]')?.id??
+    context:()=>quickHelp.isOpen()?'quick-help':game.startup.activeState?'startup':topDialog(document)?.id??
       (nav.navigation.isRunning()?nav.navigation.current():headerFocus?'header':library.isOpen()?'library:'+library.zone:'hosts'),
     onStart:index=>{if(quickHelp.isOpen())quickHelp.close();else if(!modalOpen())quickHelp.open(index);},
     onGuide:index=>{if(!modalOpen()&&!quickHelp.isOpen())guide.openNavigation(index);},

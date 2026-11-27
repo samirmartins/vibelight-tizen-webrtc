@@ -1937,7 +1937,7 @@
     },
     {
       "destination": "client/gateway/ui/menu-keys.mjs",
-      "sha256": "f1239ca6b274bd963584403a6535c6fc19aa065e8f79240f8b569c6532f41f54",
+      "sha256": "28d729e0c0d87252c6e547b2d31da1cd7f2be175922efbed6a3aa563c67f114a",
       "note": "Keyboard event bridge for gamepad menu actions and focused dialog navigation; reuses the existing handlers instead of duplicating focus logic."
     },
     {
@@ -2122,7 +2122,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "4555af976e24afe187831655288e0a6b62bca70069bd1993053c21d2d4788e9c"
+      "sha256": "764c8c4f751cc66f144121d620cf2f4dd89c863959854a6e6e740fc1e2ac0bd8"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",

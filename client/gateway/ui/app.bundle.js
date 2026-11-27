@@ -104,7 +104,7 @@
       const { QuickHelp } = __require2("client/gateway/ui/quick-help.mjs");
       const { createControllerIdentity } = __require2("client/gateway/src/controller-identity.mjs");
       const { MenuGamepad } = __require2("client/gateway/ui/menu-gamepad.mjs");
-      const { dispatchMenuKey, dialogKey, focusIsEditable } = __require2("client/gateway/ui/menu-keys.mjs");
+      const { dispatchMenuKey, dialogKey, focusIsEditable, topDialog } = __require2("client/gateway/ui/menu-keys.mjs");
       const { ReleaseUpdate } = __require2("client/gateway/src/release-update.mjs");
       const { ReleaseNotice } = __require2("client/gateway/ui/release-notice.mjs");
       const keys = {
@@ -372,7 +372,7 @@
           clock: scope,
           context: () => {
             var _a2, _b2;
-            return quickHelp.isOpen() ? "quick-help" : game.startup.activeState ? "startup" : (_b2 = (_a2 = document2.querySelector("dialog[open]")) == null ? void 0 : _a2.id) != null ? _b2 : nav.navigation.isRunning() ? nav.navigation.current() : headerFocus ? "header" : library.isOpen() ? "library:" + library.zone : "hosts";
+            return quickHelp.isOpen() ? "quick-help" : game.startup.activeState ? "startup" : (_b2 = (_a2 = topDialog(document2)) == null ? void 0 : _a2.id) != null ? _b2 : nav.navigation.isRunning() ? nav.navigation.current() : headerFocus ? "header" : library.isOpen() ? "library:" + library.zone : "hosts";
           },
           onStart: (index) => {
             if (quickHelp.isOpen()) quickHelp.close();
@@ -13009,11 +13009,17 @@
         if (tag !== "INPUT") return false;
         return !["checkbox", "radio", "range", "button", "submit", "reset", "image", "file", "color"].includes(String(active.type || "").toLowerCase());
       }
+      function topDialog(document2) {
+        var _a, _b;
+        const open = [...document2.querySelectorAll("dialog[open]")];
+        const active = document2.activeElement;
+        return (_b = (_a = open.find((dialog) => active && dialog.contains(active))) != null ? _a : open[open.length - 1]) != null ? _b : null;
+      }
       function dispatchMenuKey(document2, scope, action, repeat = false) {
         var _a, _b;
         const key = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", accept: "Enter", back: "Escape" }[action];
         if (!key) return false;
-        const dialog = document2.querySelector("dialog[open]");
+        const dialog = topDialog(document2);
         let target = document2.activeElement;
         if (dialog && !dialog.contains(target)) target = (_a = dialog.querySelector("button:not([disabled]),input:not([disabled]),select:not([disabled])")) != null ? _a : dialog;
         target != null ? target : target = document2;
@@ -13044,7 +13050,7 @@
       }
       function dialogKey(event, document2, scope) {
         var _a, _b, _c, _d, _e;
-        const dialog = document2.querySelector("dialog[open]");
+        const dialog = topDialog(document2);
         if (!dialog || event.defaultPrevented) return false;
         const action = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
         if (event.key === "Escape" || event.keyCode === 10009) {
@@ -13088,6 +13094,7 @@
         return true;
       }
       __exports.focusIsEditable = focusIsEditable;
+      __exports.topDialog = topDialog;
       __exports.dispatchMenuKey = dispatchMenuKey;
       __exports.dialogKey = dialogKey;
     });

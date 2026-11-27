@@ -11,11 +11,20 @@ export function focusIsEditable(document){
     .includes(String(active.type||'').toLowerCase());
 }
 
+// The dialog the keys belong to: the open one that holds the focus, otherwise the last open one. A dialog can stay
+// open under another (Add PC under the certificate check while pairing); the first open one in the page is not
+// necessarily the one in front.
+export function topDialog(document){
+  const open=[...document.querySelectorAll('dialog[open]')];
+  const active=document.activeElement;
+  return open.find(dialog=>active&&dialog.contains(active))??open[open.length-1]??null;
+}
+
 // Dispatch to the same focused controls and dialog handlers as the keyboard.
 export function dispatchMenuKey(document,scope,action,repeat=false){
   const key={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',accept:'Enter',back:'Escape'}[action];
   if(!key)return false;
-  const dialog=document.querySelector('dialog[open]');
+  const dialog=topDialog(document);
   let target=document.activeElement;
   if(dialog&&!dialog.contains(target))target=dialog.querySelector('button:not([disabled]),input:not([disabled]),select:not([disabled])')??dialog;
   target??=document;
@@ -48,7 +57,7 @@ function addHostKey(key,document,scope){
 }
 
 export function dialogKey(event,document,scope){
-  const dialog=document.querySelector('dialog[open]');
+  const dialog=topDialog(document);
   if(!dialog||event.defaultPrevented)return false;
   const action={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[event.key];
   if(event.key==='Escape'||event.keyCode===10009){

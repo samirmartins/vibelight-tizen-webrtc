@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Pairing dialog with the D-pad</title></head>
+<body style="margin:0"><iframe id="ui" src="/ui/index.html" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+// Pairing a PC from the TV: "Add PC" stays open under the certificate dialog ("Certificate matches" / "Cancel"). The
+// D-pad, the remote arrows and OK must act on that dialog, the one in front, as the mouse does.
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),checks=[];
+function assert(ok,message){if(!ok)throw Error(message);}
+(async()=>{const result={status:'FAIL',checks};try{
+  const frame=document.getElementById('ui');
+  await new Promise(resolve=>{frame.onload=resolve;});
+  const w=frame.contentWindow,d=frame.contentDocument;
+  for(let i=0;i<60&&!w.__vibelightShell;i++)await wait(50);
+  const shell=w.__vibelightShell;assert(shell,'actual product bundle did not boot');
+  const pad={index:0,id:'Fixture DualSense',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  w.navigator.getGamepads=()=>[pad];
+  let time=0,poll=null;
+  shell.menuGamepad.stop();shell.menuGamepad.pads=()=>[pad];shell.menuGamepad.now=()=>time;
+  shell.menuGamepad.clock={setInterval(fn){poll=fn;return 1;},clearInterval(){poll=null;}};shell.menuGamepad.start();
+  const tick=(ms=80)=>{time+=ms;poll?.();};
+  async function press(index){tick();pad.buttons[index].pressed=true;tick();await wait(20);pad.buttons[index].pressed=false;tick();await wait(40);}
+  const UP=12,DOWN=13,LEFT=14,RIGHT=15,ACCEPT=0,BACK=1;
+  const key=async name=>{d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:name,code:name,bubbles:true,cancelable:true}));await wait(40);};
+  const calls={confirm:0,cancel:0};
+  shell.hosts.pairingFactory=()=>({probe:async()=>({fingerprint:'ab'.repeat(32)}),
+    confirm:()=>{calls.confirm++;return new Promise(()=>{});},cancel:()=>{calls.cancel++;}});
+  async function openCertificate(){
+    shell.hosts.openAdd();await wait(150);
+    d.getElementById('ipAddressTextInput').value='192.168.0.7:8000';
+    shell.hosts.probe();await wait(150);
+    assert(d.getElementById('pairingDialog').open&&!d.getElementById('confirmPairing').hidden,'the certificate dialog is shown');
+    assert(d.activeElement.id==='confirmPairing','it opens on Certificate matches: '+d.activeElement.id);
+  }
+  const focused=()=>d.activeElement?.id;
+
+  await openCertificate();
+  await press(RIGHT);assert(focused()==='cancelPairing','D-pad right reaches Cancel: '+focused());
+  await press(LEFT);assert(focused()==='confirmPairing','D-pad left returns to Certificate matches: '+focused());
+  await press(DOWN);assert(focused()==='cancelPairing','D-pad down reaches Cancel: '+focused());
+  await press(UP);assert(focused()==='confirmPairing','D-pad up returns to Certificate matches: '+focused());
+  await key('ArrowRight');assert(focused()==='cancelPairing','the remote right arrow reaches Cancel: '+focused());
+  await key('ArrowLeft');assert(focused()==='confirmPairing','the remote left arrow returns: '+focused());
+  checks.push('D-pad and remote arrows move between the two buttons');
+
+  await press(ACCEPT);
+  assert(calls.confirm===1,'OK on Certificate matches confirms the certificate: '+calls.confirm);
+  assert(calls.cancel===0,'and does not cancel');
+  checks.push('OK confirms');
+
+  await press(BACK);
+  assert(!d.getElementById('pairingDialog').open&&!d.getElementById('addHostDialog').open,'Back closes both dialogs');
+  checks.push('Back closes the pairing');
+  result.status='PASS';result.code='PAIRING_NAVIGATION_OK';
+}catch(error){result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);}
+fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});})();
+</script></body></html>
