@@ -21,6 +21,10 @@
 
 ## Installation
 
-Download the gateway and the `.wgt` file below. Install the widget on the TV as described in the
-[VibeLight installation guide](https://github.com/samirmartins/vibelight-tizen/blob/master/INSTALLATION.md), then pair the TV
-in the gateway.
+To work, it needs both parts:
+
+1. **TV:** install the `.wgt` file as described in the
+   [VibeLight installation guide](https://github.com/samirmartins/vibelight-tizen/blob/master/INSTALLATION.md).
+2. **PC:** also run the gateway (`.exe`) on the Windows PC with VibeShine, and keep it running while you play.
+
+Then pair the TV in the gateway.
