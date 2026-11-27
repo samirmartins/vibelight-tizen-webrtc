@@ -4,15 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## v0.1.2
 
-Released 2026-11-26. Changes since v0.1.1. See the [release notes](RELEASE_NOTES.md) for the concise summary.
+Released 2026-11-27. Changes since v0.1.1. See the [release notes](RELEASE_NOTES.md) for the concise summary.
 
 ### Changed
 
-- One widget instead of two. It asks the TV for Samsung's WebRTC game mode, as the ForceGM widget did, and replaces
-  either widget of v0.1.0 or v0.1.1. In a TV test at 1440p, game mode lowered the TV CPU from 93% to 70% on average and
-  dropped about 78% fewer frames.
-- Smoother video: the TV now uses the browser's low-latency video renderer, made for game streaming. Each frame is
-  shown as soon as it is ready, and frames that arrive together wait a moment instead of being dropped.
+- One widget instead of two. It asks the TV for Samsung's WebRTC game mode, as the ForceGM widget did, for lower TV CPU
+  use and fewer dropped frames, and replaces either widget of v0.1.0 or v0.1.1.
+- The TV now uses the browser's low-latency video renderer, made for game streaming. Each frame is shown as soon as it
+  is ready, and frames that arrive together wait a moment instead of being dropped.
 - HEVC is the default codec for new installs and after Restore defaults: better picture for the same bitrate. Saved
   settings keep their codec. A PC that cannot encode HEVC streams in H.264, and the TV says so once.
 - H.264 below 4K is offered as High at the level of the resolution, as VibeLight (WASM) declares it, with the former
