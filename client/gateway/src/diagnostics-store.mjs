@@ -37,6 +37,7 @@ export function validDiagnostic(value){
   if(!context||typeof context!=='object'||Array.isArray(context))return false;
   if(!['version','build','variant','title'].every(name=>typeof context[name]==='string'&&context[name].length<=512))return false;
   if(context.facts!==undefined&&(typeof context.facts!=='string'||context.facts.length>512))return false;
+  if(context.engine!==undefined&&(typeof context.engine!=='string'||context.engine.length>512))return false;
   if(typeof context.appId!=='string'||context.appId.length>256)return false;
   if(!Number.isInteger(context.durationMs)||context.durationMs<0)return false;
   if(!Number.isInteger(context.recordedMs)||context.recordedMs<0)return false;

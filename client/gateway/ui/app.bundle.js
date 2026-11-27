@@ -4966,6 +4966,9 @@
         };
         const facts = typeof context.facts === "string" && context.facts.length <= 512 ? context.facts : null;
         if (facts) config.facts = facts;
+        const engine = typeof context.engine === "string" && context.engine && context.engine.length <= 512 ? context.engine : null;
+        const decodeMs = value(groups, "Video", "decodeMsPerFrame");
+        const engineRow = engine ? [["Decoder and screen", engine + (decodeMs !== null ? ` · decode ${fmt(decodeMs, 2)} ms/frame` : "")]] : [];
         const nativeMs = value(groups, "Coverage", "durationMs");
         return {
           version: 2,
@@ -4980,7 +4983,7 @@
           metrics: m,
           device: `${config.tv} · Tizen ${config.tizen}` + (config.build ? ` · build ${config.build.slice(0, 12)}` : ""),
           rows: summaryRows(config, m),
-          details: [...detailRows(groups, m), ...facts ? [["Playout and engine", facts]] : []],
+          details: [...detailRows(groups, m), ...facts ? [["Playout and engine", facts]] : [], ...engineRow],
           finding: "Stopped",
           peak: "",
           foot: FOOT
@@ -9799,7 +9802,7 @@
           }
         }
         finish() {
-          var _a, _b, _c;
+          var _a, _b, _c, _d, _e;
           this.view.destroy();
           if (!this.session) return null;
           const session = this.session;
@@ -9809,6 +9812,11 @@
           const facts = this.lastFacts;
           this.lastFacts = null;
           if (typeof facts === "string" && facts && facts.length <= 512) session.context.facts = facts;
+          try {
+            const engine = (_e = (_d = this.sampler).engineFacts) == null ? void 0 : _e.call(_d);
+            if (typeof engine === "string" && engine && engine.length <= 512) session.context.engine = engine;
+          } catch (_) {
+          }
           const result = session.finish();
           if (result) this.notifyUser(result.saved ? "Saved on this TV. Settings → Diagnosis → History." : "Could not save diagnosis. Previous history was preserved.");
           if (this.overlay && this.overlay.diagnostics === this) this.overlay.diagnostics = null;
@@ -9855,6 +9863,7 @@
         if (!context || typeof context !== "object" || Array.isArray(context)) return false;
         if (!["version", "build", "variant", "title"].every((name) => typeof context[name] === "string" && context[name].length <= 512)) return false;
         if (context.facts !== void 0 && (typeof context.facts !== "string" || context.facts.length > 512)) return false;
+        if (context.engine !== void 0 && (typeof context.engine !== "string" || context.engine.length > 512)) return false;
         if (typeof context.appId !== "string" || context.appId.length > 256) return false;
         if (!Number.isInteger(context.durationMs) || context.durationMs < 0) return false;
         if (!Number.isInteger(context.recordedMs) || context.recordedMs < 0) return false;
@@ -10089,6 +10098,20 @@
       const delta = (now, before, name) => finite(now == null ? void 0 : now[name]) && finite(before == null ? void 0 : before[name]) && now[name] >= before[name] ? now[name] - before[name] : null;
       const field = (value, unit, coverage) => ({ value, unit, coverage });
       const dimension = (value) => Number.isInteger(value) && value > 0 && value <= 16384;
+      const plain = (value) => typeof value === "string" ? value.replace(/[^A-Za-z0-9 _.\-\/()+:,]/g, "").trim().slice(0, 120) : "";
+      const size = (w, h) => dimension(w) && dimension(h) ? `${w}×${h}` : "";
+      function engineFactsText(e = {}) {
+        const parts = [];
+        if (plain(e.decoder)) parts.push("decoder " + plain(e.decoder));
+        if (typeof e.powerEfficient === "boolean") parts.push("power efficient " + (e.powerEfficient ? "yes" : "no"));
+        if (plain(e.codec)) parts.push("codec " + plain(e.codec));
+        if (size(e.screenWidth, e.screenHeight)) parts.push("screen " + size(e.screenWidth, e.screenHeight));
+        if (size(e.pageWidth, e.pageHeight)) parts.push("page " + size(e.pageWidth, e.pageHeight));
+        if (finite(e.pixelRatio) && e.pixelRatio > 0 && e.pixelRatio <= 16) parts.push("pixel ratio " + Math.round(e.pixelRatio * 100) / 100);
+        if (plain(e.srtp)) parts.push("SRTP " + plain(e.srtp));
+        if (plain(e.dtls)) parts.push("DTLS " + plain(e.dtls));
+        return parts.length ? parts.join(" · ").slice(0, 512) : null;
+      }
       class WebRtcDiagnosticsSampler {
         constructor({ peer = null, getPeer = null, getStats = null, video = null, clock = globalThis, interval = 1e3, fps = 60, frameDetails = false } = {}) {
           this.clock = clock;
@@ -10178,6 +10201,7 @@
           this.encoded = new EncodedDiagnostics({ getPeer: this.getPeer, scope: this.clock, fps: this.fps });
           this.presentation.start();
           if (this.frameDetails) this.encoded.start();
+          this.readScreen();
           this.readResources();
           this.schedule();
           return true;
@@ -10352,6 +10376,7 @@
           });
           const transport = reports.find((row) => (row == null ? void 0 : row.type) === "transport" && row.selectedCandidatePairId);
           const pair = transport ? reports.find((row) => row.id === transport.selectedCandidatePairId) : reports.find((row) => (row == null ? void 0 : row.type) === "candidate-pair" && row.nominated && row.state === "succeeded");
+          this.observeEngine(videoStats, transport, reports);
           const beforeVideo = videoStats ? this.previous.get(videoStats.id) : null;
           const beforeAudio = audioStats ? this.previous.get(audioStats.id) : null;
           const quality = this.quality();
@@ -10510,6 +10535,39 @@
           } catch (_) {
             return null;
           }
+        }
+        // The screen and the page as the web engine reports them (a UHD TV usually lays web apps out at 1920×1080).
+        readScreen() {
+          var _a, _b;
+          this.engine = {};
+          try {
+            const c = this.clock;
+            Object.assign(this.engine, {
+              screenWidth: (_a = c.screen) == null ? void 0 : _a.width,
+              screenHeight: (_b = c.screen) == null ? void 0 : _b.height,
+              pageWidth: c.innerWidth,
+              pageHeight: c.innerHeight,
+              pixelRatio: c.devicePixelRatio
+            });
+          } catch (_) {
+          }
+        }
+        observeEngine(videoStats, transport, reports) {
+          var _a;
+          try {
+            const e = (_a = this.engine) != null ? _a : this.engine = {};
+            if (typeof (videoStats == null ? void 0 : videoStats.decoderImplementation) === "string") e.decoder = videoStats.decoderImplementation;
+            if (typeof (videoStats == null ? void 0 : videoStats.powerEfficientDecoder) === "boolean") e.powerEfficient = videoStats.powerEfficientDecoder;
+            const codec = (videoStats == null ? void 0 : videoStats.codecId) ? reports.find((row) => (row == null ? void 0 : row.id) === videoStats.codecId) : null;
+            if (typeof (codec == null ? void 0 : codec.mimeType) === "string") e.codec = codec.mimeType.replace(/^video\//i, "");
+            if (typeof (transport == null ? void 0 : transport.srtpCipher) === "string") e.srtp = transport.srtpCipher;
+            if (typeof (transport == null ? void 0 : transport.dtlsCipher) === "string") e.dtls = transport.dtlsCipher;
+          } catch (_) {
+          }
+        }
+        engineFacts() {
+          var _a;
+          return engineFactsText((_a = this.engine) != null ? _a : {});
         }
         readHeap() {
           var _a, _b, _c, _d, _e;
@@ -10693,6 +10751,7 @@
           return summary;
         }
       }
+      __exports.engineFactsText = engineFactsText;
       __exports.WebRtcDiagnosticsSampler = WebRtcDiagnosticsSampler;
     });
     __defs.set("client/gateway/src/diagnostic-frames.mjs", function(__exports, __require2) {

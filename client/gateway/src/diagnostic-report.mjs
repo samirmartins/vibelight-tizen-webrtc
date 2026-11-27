@@ -95,12 +95,16 @@ export function reportFromRecord(record,{tv='TV',tizen='',notes={}}={}){
   // What the engine and the gateway reported about the playout mechanisms (media-facts.mjs); absent on older records.
   const facts=typeof context.facts==='string'&&context.facts.length<=512?context.facts:null;
   if(facts)config.facts=facts;
+  // Decoder, screen and ciphers (0.1.2), with the decode time per frame; absent on older records.
+  const engine=typeof context.engine==='string'&&context.engine&&context.engine.length<=512?context.engine:null;
+  const decodeMs=value(groups,'Video','decodeMsPerFrame');
+  const engineRow=engine?[['Decoder and screen',engine+(decodeMs!==null?` · decode ${fmt(decodeMs,2)} ms/frame`:'')]]:[];
   const nativeMs=value(groups,'Coverage','durationMs');
   return {version:2,id:record.id,createdAt:record.savedAt,durationMs:Math.max(context.durationMs,context.recordedMs),
     recordedMs:context.recordedMs,nativeMs:nativeMs??context.recordedMs,game:String(context.title??'').slice(0,120),
     title:`Diagnosis · ${context.version} ${context.variant}`,config,metrics:m,
     device:`${config.tv} · Tizen ${config.tizen}`+(config.build?` · build ${config.build.slice(0,12)}`:''),
-    rows:summaryRows(config,m),details:[...detailRows(groups,m),...(facts?[['Playout and engine',facts]]:[])],finding:'Stopped',peak:'',foot:FOOT};
+    rows:summaryRows(config,m),details:[...detailRows(groups,m),...(facts?[['Playout and engine',facts]]:[]),...engineRow],finding:'Stopped',peak:'',foot:FOOT};
 }
 
 // The in-game statistics panel: the same nine rows, from the latest window where one exists.

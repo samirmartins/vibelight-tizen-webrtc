@@ -1896,7 +1896,7 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-sampler.mjs",
-      "sha256": "045360e6adff87fe1aa2987e3fa6638b9777abeed14daa7c3c3c1802082b4bce",
+      "sha256": "1fed75d303de29d48ba8aeb6e672e6b997bd3923648d995c68460575100e0b60",
       "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines and conditional encoded source. Adds decoded-frame cadence spread, engine drops, NACK/PLI, audio time stretch and legacy goog delays only when the standard counters are absent; missing counters stay unavailable. No raw stats/payload/addresses stored; not input-to-photon latency.",
       "reference_source": "client/src/diagnostics.mjs",
       "derived_from": [
@@ -1914,7 +1914,7 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-store.mjs",
-      "sha256": "4ec42ee7b703b9729b45617ff0b8d07047641928d0488376db37186aba256c8f",
+      "sha256": "6a5aef376b3272d96cbb0e6e2dc8aa6f5a61177f0071575b7d8d31c2d575390f",
       "note": "Read current persisted diagnostics before list/get/compare and mutations; preserve only explicit unsaved additions, keep ten records, never overwrite unreadable history, and commit deletion only after successful persistence. Existing v1 schema and saved=false in-memory additions preserved."
     },
     {
@@ -2034,7 +2034,7 @@
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "5024ce65d6fb5377b5a9e22687bd0ebc7a5eedf8e3737903aa676632436e88cd",
+      "sha256": "962da94028d52b00b47ed79c22f3e60fd067a14c2beb89b1a5f3d166e4aa49cc",
       "note": "Compact opt-in live summary, complete local records and recovery observer lifecycle; hiding keeps recording."
     },
     {

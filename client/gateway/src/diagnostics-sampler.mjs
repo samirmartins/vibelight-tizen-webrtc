@@ -31,6 +31,23 @@ const delta=(now,before,name)=>finite(now?.[name])&&finite(before?.[name])&&now[
 const field=(value,unit,coverage)=>({value,unit,coverage});
 const dimension=value=>Number.isInteger(value)&&value>0&&value<=16384;
 
+// One short line about the TV browser's video path (0.1.2, F1–F3): decoder, codec, screen and page size, SRTP and DTLS
+// ciphers. Unknown parts are left out; engine strings keep only plain characters.
+const plain=value=>typeof value==='string'?value.replace(/[^A-Za-z0-9 _.\-\/()+:,]/g,'').trim().slice(0,120):'';
+const size=(w,h)=>dimension(w)&&dimension(h)?`${w}×${h}`:'';
+export function engineFactsText(e={}){
+  const parts=[];
+  if(plain(e.decoder))parts.push('decoder '+plain(e.decoder));
+  if(typeof e.powerEfficient==='boolean')parts.push('power efficient '+(e.powerEfficient?'yes':'no'));
+  if(plain(e.codec))parts.push('codec '+plain(e.codec));
+  if(size(e.screenWidth,e.screenHeight))parts.push('screen '+size(e.screenWidth,e.screenHeight));
+  if(size(e.pageWidth,e.pageHeight))parts.push('page '+size(e.pageWidth,e.pageHeight));
+  if(finite(e.pixelRatio)&&e.pixelRatio>0&&e.pixelRatio<=16)parts.push('pixel ratio '+Math.round(e.pixelRatio*100)/100);
+  if(plain(e.srtp))parts.push('SRTP '+plain(e.srtp));
+  if(plain(e.dtls))parts.push('DTLS '+plain(e.dtls));
+  return parts.length?parts.join(' · ').slice(0,512):null;
+}
+
 export class WebRtcDiagnosticsSampler {
   constructor({peer=null,getPeer=null,getStats=null,video=null,clock=globalThis,interval=1000,fps=60,frameDetails=false}={}){
     this.clock=clock;this.interval=interval;this.video=video;
@@ -61,6 +78,7 @@ export class WebRtcDiagnosticsSampler {
     this.presentation=new PresentationDiagnostics(this.video,this.fps);
     this.encoded=new EncodedDiagnostics({getPeer:this.getPeer,scope:this.clock,fps:this.fps});
     this.presentation.start();if(this.frameDetails)this.encoded.start();
+    this.readScreen();
     this.readResources();
     this.schedule();
     return true;
@@ -180,6 +198,7 @@ export class WebRtcDiagnosticsSampler {
     const transport=reports.find(row=>row?.type==='transport'&&row.selectedCandidatePairId);
     const pair=transport?reports.find(row=>row.id===transport.selectedCandidatePairId):
       reports.find(row=>row?.type==='candidate-pair'&&row.nominated&&row.state==='succeeded');
+    this.observeEngine(videoStats,transport,reports);
     const beforeVideo=videoStats?this.previous.get(videoStats.id):null;
     const beforeAudio=audioStats?this.previous.get(audioStats.id):null;
     const quality=this.quality();
@@ -298,6 +317,27 @@ export class WebRtcDiagnosticsSampler {
   readDimension(name){
     try{const value=this.video?.[name];return dimension(value)?value:null;}catch(_){return null;}
   }
+  // The screen and the page as the web engine reports them (a UHD TV usually lays web apps out at 1920×1080).
+  readScreen(){
+    this.engine={};
+    try{
+      const c=this.clock;
+      Object.assign(this.engine,{screenWidth:c.screen?.width,screenHeight:c.screen?.height,pageWidth:c.innerWidth,
+        pageHeight:c.innerHeight,pixelRatio:c.devicePixelRatio});
+    }catch(_){/* Optional. */}
+  }
+  observeEngine(videoStats,transport,reports){
+    try{
+      const e=this.engine??(this.engine={});
+      if(typeof videoStats?.decoderImplementation==='string')e.decoder=videoStats.decoderImplementation;
+      if(typeof videoStats?.powerEfficientDecoder==='boolean')e.powerEfficient=videoStats.powerEfficientDecoder;
+      const codec=videoStats?.codecId?reports.find(row=>row?.id===videoStats.codecId):null;
+      if(typeof codec?.mimeType==='string')e.codec=codec.mimeType.replace(/^video\//i,'');
+      if(typeof transport?.srtpCipher==='string')e.srtp=transport.srtpCipher;
+      if(typeof transport?.dtlsCipher==='string')e.dtls=transport.dtlsCipher;
+    }catch(_){/* Optional. */}
+  }
+  engineFacts(){return engineFactsText(this.engine??{});}
   readHeap(){
     try{
       const bytes=this.clock.performance?.memory?.usedJSHeapSize;

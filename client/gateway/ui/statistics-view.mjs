@@ -98,6 +98,8 @@ export class GameDiagnostics {
     // The playout mechanisms are read once, when the record is closed; a failing provider never loses the record.
     const facts=this.lastFacts;this.lastFacts=null;
     if(typeof facts==='string'&&facts&&facts.length<=512)session.context.facts=facts;
+    // Decoder, screen and ciphers seen during the session (0.1.2); a failing sampler never loses the record.
+    try{const engine=this.sampler.engineFacts?.();if(typeof engine==='string'&&engine&&engine.length<=512)session.context.engine=engine;}catch(_){}
     const result=session.finish();
     if(result)this.notifyUser(result.saved?'Saved on this TV. Settings → Diagnosis → History.':'Could not save diagnosis. Previous history was preserved.');
     if(this.overlay&&this.overlay.diagnostics===this)this.overlay.diagnostics=null;
