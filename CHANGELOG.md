@@ -14,8 +14,7 @@ Released 2026-11-27. Changes since v0.1.1. See the [release notes](RELEASE_NOTES
   is ready, and frames that arrive together wait a moment instead of being dropped.
 - HEVC is the default codec for new installs and after Restore defaults: better picture for the same bitrate. Saved
   settings keep their codec. A PC that cannot encode HEVC streams in H.264, and the TV says so once.
-- H.264 below 4K is offered as High at the level of the resolution, as VibeLight (WASM) declares it, with the former
-  profile as a fallback.
+- H.264 below 4K is offered as High at the level of the resolution, with the former profile as a fallback.
 - 1440p and 4K start at lower bitrates: 30/40 Mbps and 40/50 Mbps at 30/60 FPS, within the about 50 Mbps Samsung
   documents for WebRTC game streaming. Other resolutions and manual values are unchanged.
 - 1440p is marked Experimental: Samsung does not list it for WebRTC. Choosing it says so once.
@@ -31,7 +30,7 @@ Released 2026-11-27. Changes since v0.1.1. See the [release notes](RELEASE_NOTES
   are on.
 - The diagnosis records the TV browser's decoder, the screen and page size and the stream ciphers, under Decoder and
   screen.
-- The diagnosis and the in-game statistics show the PC's encode time per frame (PC row), as VibeLight (WASM) does.
+- The diagnosis and the in-game statistics show the PC's encode time per frame (PC row).
 
 ### Fixed
 
@@ -57,22 +56,20 @@ Released 2026-11-26. Changes since v0.1.0. See the [release notes](RELEASE_NOTES
 
 ### Dependencies
 
-- Wake helper built with Samsung's Emscripten SDK 1.39.4.7 from the unchanged VibeLight (WASM) 4.0.7 sender.
+- Wake helper built with Samsung's Emscripten SDK 1.39.4.7.
 
 ## v0.1.0
 
 Released 2026-11-26. First release. See the [release notes](RELEASE_NOTES.md) for the concise summary.
 
-This is a very experimental release. For a client that just works, use
-[VibeLight (WASM)](https://github.com/samirmartins/vibelight-tizen).
+This is a very experimental release.
 
 ### Added
 
 - Game streaming from a Windows PC running VibeShine (or Sunshine) to a Samsung TV over WebRTC. The VibeLight gateway,
   a Windows program, sits between the PC and the TV; the host is not modified.
-- The VibeLight interface in English, Brazilian Portuguese and Spanish, with the menus, navigation and wording of
-  VibeLight (WASM) 4.0.7: PC list, game library, settings, stream menu and guide. Controls with no WebRTC equivalent
-  (frame pacing, ultra-low video latency, audio jitter buffer) are not offered.
+- The VibeLight interface in English, Brazilian Portuguese and Spanish: PC list, game library, settings, stream menu
+  and guide.
 - Pairing with Sunshine by PIN, and approval of each TV in the gateway. The TV finds the gateway on the local network or
   takes its address and port.
 - A gateway window in the same three languages, following Windows or your choice: guided setup, the stream being served,
@@ -90,7 +87,7 @@ This is a very experimental release. For a client that just works, use
 - New release notices: on the TV in the PC library, and on the PC once a day only if you turn it on. Both read public
   GitHub release data; nothing is downloaded or installed.
 - A small log on the PC, with addresses and identifiers removed.
-- Two widgets: Normal, and ForceGM, which also requests the TV panel Game Mode. Both install beside VibeLight (WASM).
+- Two widgets: Normal, and ForceGM, which also requests the TV panel Game Mode.
 
 ### Improved
 

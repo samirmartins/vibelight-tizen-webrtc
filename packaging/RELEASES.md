@@ -9,7 +9,7 @@ A stable release is recognized when it is tagged `vX.Y.Z` (not draft, not prerel
 `candidateLabel`). Since 0.1.2 there is one widget (game mode on) and it looks for that WGT plus the EXE. Installed
 0.1.0/0.1.1 widgets keep their own rule: Normal looks for the `.wgt`, ForceGM for `VibeLight-WebRTC-<label>-X.Y.Z-ForceGM.wgt`;
 releases carry only the single WGT (user decision 26/11/2026), so a ForceGM install sees no notice: install the new
-widget by hand once. Unsigned staging WGTs, WASM assets, equal or older
+widget by hand once. Unsigned staging WGTs, other products' assets, equal or older
 versions and prereleases show no notice, and no binary is downloaded or inspected.
 
 The localized notice appears once per version in the PC library: one public GET, 5 s timeout, at least 60 s between menu

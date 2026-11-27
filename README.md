@@ -1,19 +1,22 @@
 # VibeLight WebRTC for Samsung Tizen
 
-> **Very experimental.** For a client that just works, use
-> **[VibeLight (WASM)](https://github.com/samirmartins/vibelight-tizen)**.
+> **Very experimental.** Expect bugs.
 
-Game streaming to Samsung TVs with the VibeLight interface (English, Brazilian Portuguese, Spanish) over WebRTC:
+Game streaming from a Windows PC to a Samsung TV over WebRTC, with an interface in English, Brazilian Portuguese
+and Spanish:
 
 ```text
 Unmodified VibeShine on Windows → VibeLight gateway → WebRTC → Samsung TV
 ```
 
-## Status
+## Getting started
 
-- Target: Tizen 5.5 / Chromium 69.
-- WASM-only controls with no WebRTC equivalent are absent.
-- Installs beside the WASM app.
+You need a Samsung TV with Tizen 5.5 or newer and a Windows PC with VibeShine (or Sunshine) on the same network.
+Download both files from the [latest release](https://github.com/samirmartins/vibelight-tizen-webrtc/releases/latest):
+
+1. **TV:** install the `.wgt` file, as in the [installation guide](INSTALLATION.md).
+2. **PC:** also run the gateway (`.exe`), and keep it running while you play.
+3. Pair the TV in the gateway.
 
 ## Build
 

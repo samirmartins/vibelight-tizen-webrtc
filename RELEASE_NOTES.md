@@ -1,7 +1,6 @@
 # VibeLight WebRTC v0.1.2
 
-**Very experimental.** For a client that just works, use
-[VibeLight (WASM)](https://github.com/samirmartins/vibelight-tizen).
+**Very experimental.** Expect bugs.
 
 ## What's new
 
@@ -24,7 +23,7 @@
 To work, it needs both parts:
 
 1. **TV:** install the `.wgt` file as described in the
-   [VibeLight installation guide](https://github.com/samirmartins/vibelight-tizen/blob/master/INSTALLATION.md).
+   [installation guide](https://github.com/samirmartins/vibelight-tizen-webrtc/blob/main/INSTALLATION.md).
 2. **PC:** also run the gateway (`.exe`) on the Windows PC with VibeShine, and keep it running while you play.
 
 Then pair the TV in the gateway.

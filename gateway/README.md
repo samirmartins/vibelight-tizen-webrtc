@@ -15,6 +15,6 @@ state or signing input is reused.
 
 Checks: `python3 tools/verify_gateway_import.py` and `python3 tools/run_gateway_checks.py` (Linux UBSan runner; never builds
 the Windows product); build guidance in [BUILD.md](../docs/BUILD.md). The EXE has been cross-compiled and linked, but service,
-DPAPI/ACL, HTTPS pinning, pairing and media still need Windows and TV acceptance ([limits](../README.md#status)).
+DPAPI/ACL, HTTPS pinning, pairing and media still need Windows and TV acceptance.
 
 [Dependencies](DEPENDENCIES.json) · [Upstream](UPSTREAM.json) · [Notices](THIRD_PARTY_NOTICES.md)

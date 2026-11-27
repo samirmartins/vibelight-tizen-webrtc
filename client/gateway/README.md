@@ -16,7 +16,7 @@ Services that connect the VibeLight interface (`ui/app-shell.mjs`, bundled as a 
 | Endpoints | Private IPv4, local IPv6 and LAN names, ports 1–65535 (default 8000, e.g. `[fd12:3456::10]:8123`); discovery scans the IPv4 subnet at port 8000 plus saved ports, anything else is entered by hand |
 | Diagnostics | Opt-in per session; OFF adds no instrumentation; ten summaries stay on the TV, no upload; RTT/buffer/decode are not input-to-photon |
 | Updates | Menu-only metadata check, see [RELEASES.md](../../packaging/RELEASES.md) |
-| Wake-on-LAN | A private factory over the hash-verified WASM helper; real Tizen UDP still needs acceptance |
+| Wake-on-LAN | A private factory over the hash-verified Wake helper; real Tizen UDP still needs acceptance |
 
 Build and tests are in [BUILD.md](../../docs/BUILD.md); the other side is the [gateway](../../gateway/README.md).
 Browser fixtures use synthetic media, so they do not prove Samsung media, Windows service behavior, audio quality or latency.

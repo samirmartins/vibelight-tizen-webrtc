@@ -16,8 +16,8 @@ workspace/
 
 Candidates are named `VibeLight-WebRTC-<label>-<version>.wgt` and `.exe` (`python3 tools/candidate_name.py wgt|exe`);
 the label is `candidateLabel` in `packaging/release-channel.json` and the version is in `packaging/config.xml`. The update
-notice looks for exactly these names ([RELEASES.md](../packaging/RELEASES.md)), so publish them unrenamed. Neither the WASM
-checkout nor the old prototype is needed to package this client; `resources/wake/` holds the hash-verified Wake helper.
+notice looks for exactly these names ([RELEASES.md](../packaging/RELEASES.md)), so publish them unrenamed. No other
+checkout is needed to package this client; `resources/wake/` holds the hash-verified Wake helper.
 The helper is rebuilt only when its source changes, with [tools/wake/build.sh](../tools/wake/build.sh); then update
 `resources/wake/manifest.json` and the glue hash in `tools/package_wgt.py`, and run `test/wol-helper-browser.cjs`.
 
@@ -84,8 +84,8 @@ Traps: a compile error in the Windows code only appears in step 3, so fix it in 
 
 ## Regression coverage
 
-The parity tests read pinned commits of [VibeLight WASM](https://github.com/samirmartins/vibelight-tizen) from
-`VIBELIGHT_WASM_REPOSITORY` (default: a `vibelight-tizen` checkout beside the workspace); without it they report skipped.
+The parity tests read pinned commits of the reference interface (see [provenance](../provenance/README.md)) from the
+checkout named by `VIBELIGHT_WASM_REPOSITORY` (by default one beside the workspace); without it they report skipped.
 `test/tizen-compatibility.fixture.html` needs `VIBELIGHT_LEGACY_RUNTIME=1`.
 
 ```sh
