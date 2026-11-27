@@ -1,6 +1,11 @@
+<p align="center">
+  <img src="packaging/webrtc-icon.png" alt="VibeLight WebRTC" width="240">
+</p>
+
 # VibeLight WebRTC for Samsung Tizen
 
-> **Very experimental.** Expect bugs.
+> **Very experimental.** For a client that just works, use
+> **[VibeLight (WASM)](https://github.com/samirmartins/vibelight-tizen)**.
 
 Game streaming from a Windows PC to a Samsung TV over WebRTC, with an interface in English, Brazilian Portuguese
 and Spanish:
