@@ -251,9 +251,9 @@
     {
       "destination": "ui/index.html",
       "base_sha256": "4efd9f9e8697455a5a9ccea2074724f8e6cd6fbc9ef0839f0af180e3fa6e32cd",
-      "sha256": "c0249d5dd9def913b874d5ed8eee1a2e9baeb51fa1f710fa19b73114c0508022",
+      "sha256": "1eb61e4a57360bfe8f896e715681bc201ee6f38c5210827fce00ecb132b325c7",
       "insertion": "  <script type=\"text/javascript\" src=\"../client/gateway/ui/app.bundle.js\"></script>\n",
-      "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash. Mark 1440p Experimental in the resolution menu (WebRTC, user decision 26/11/2026: Samsung does not list 1440p for WebRTC game streaming).",
+      "reason": "Load the classic native-WebRTC shell, remove 30 unavailable legacy script references, and remove only the playback controls explicitly waived by user decision D1. Other canonical controls and languages remain. Add the approved WebRTC title, header caption and startup splash. Mark 1440p Experimental in the resolution menu (WebRTC, user decision 26/11/2026: Samsung does not list 1440p for WebRTC game streaming). Add the Frame details switch under Diagnosis → During the game (0.1.2 lighter statistics).",
       "wasm_4_0_7_ports": [
         {
           "item": "wake.setting",
@@ -285,8 +285,8 @@
     {
       "destination": "ui/platform/navigation.js",
       "base_sha256": "76c42dbecd3f9788ab960f7bd503487ed766ac3a75b041fc8081faf8786e9473",
-      "sha256": "9afbf666aea257a15084240602cbfc0187777e3a2e5ed82efd76d39cabd2e9e1",
-      "reason": "Remove focus entries for the playback controls deleted by user decision D1 (frame pacing, game mode, adaptive audio jitter).",
+      "sha256": "8db602b6228ece7b8ed0a5f7e5e1a124372c739b79710ac9ea55b405cc1aa1e3",
+      "reason": "Remove focus entries for the playback controls deleted by user decision D1 (frame pacing, game mode, adaptive audio jitter). Reach the Frame details switch in the Diagnosis list.",
       "wasm_4_0_7_ports": [
         {
           "item": "nav.settings-left-right",
@@ -328,8 +328,8 @@
     },
     {
       "destination": "ui/platform/menu-translations.js",
-      "reason": "Translate source-specific live WebRTC diagnostic rows, the WebRTC-only pairing, gateway and dialog texts and the fixed public error messages. Translate the experimental 1440p notice and label.",
-      "sha256": "f4cf42a1d618b4e4c4b6770a0a82629be122cc9f6669cfeb2fa448a82b0f9d65",
+      "reason": "Translate source-specific live WebRTC diagnostic rows, the WebRTC-only pairing, gateway and dialog texts and the fixed public error messages. Translate the experimental 1440p notice and label. Translate the Frame details setting.",
+      "sha256": "a4657ae09a91d709886ec673d309d6d2f884f77f2ec4d6642ee30fba1facc51a",
       "wasm_4_0_7_ports": [
         {
           "item": "text.wording-4.0.7",

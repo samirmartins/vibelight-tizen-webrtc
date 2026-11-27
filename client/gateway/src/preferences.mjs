@@ -1,7 +1,7 @@
 export const defaults = Object.freeze({width:1920,height:1080,fps:60,codec:'h264',
   bitrateKbps:30000,hdr:false,audioChannels:2,rumble:true,mouseByStart:false,diagnostics:false,
   fullRange:false,playHostAudio:false,optimizeGames:true,
-  ipAddressFieldMode:false,sortAppsDescending:false,disableWarnings:false});
+  ipAddressFieldMode:false,sortAppsDescending:false,disableWarnings:false,frameDetails:false});
 const key = 'vibelight.webrtc.preferences.v1';
 const supportedKeys=[...Object.keys(defaults),'refreshRateX100'];
 const supported=value=>value&&Object.keys(value).every(name=>supportedKeys.includes(name));
@@ -11,7 +11,7 @@ function valid(value) {
     ['h264','hevc','av1'].includes(value.codec) && Number.isInteger(value.bitrateKbps) &&
     value.bitrateKbps >= 500 && value.bitrateKbps <= 200000 && [2,6,8].includes(value.audioChannels) &&
     ['hdr','rumble','mouseByStart','diagnostics','fullRange','playHostAudio','optimizeGames',
-      'ipAddressFieldMode','sortAppsDescending','disableWarnings'].every(name => typeof value[name] === 'boolean');
+      'ipAddressFieldMode','sortAppsDescending','disableWarnings','frameDetails'].every(name => typeof value[name] === 'boolean');
 }
 export class Preferences {
   constructor(storage) { this.storage = storage; }
@@ -21,7 +21,7 @@ export class Preferences {
         // Only keys introduced after the first schema get a legacy default. A
         // stored record missing a core key stays invalid instead of being repaired.
         const value={fullRange:false,playHostAudio:false,optimizeGames:true,
-          ipAddressFieldMode:false,sortAppsDescending:false,disableWarnings:false,...record.value};
+          ipAddressFieldMode:false,sortAppsDescending:false,disableWarnings:false,frameDetails:false,...record.value};
         if(valid(value))return value;
       }
     } catch (_) { /* Invalid/unavailable storage uses this app's defaults. */ }

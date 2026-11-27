@@ -60,7 +60,8 @@ export class GameDiagnostics {
     this.facts=facts;this.lastFacts=null;
     this.startedAt=this.clock.now?.()??Date.now();
     this.sampler=this.samplerFactory?.()??new WebRtcDiagnosticsSampler({
-      getStats,getPeer,video,clock:this.clock,fps:settings?.fps??60});
+      // Every 2 s, as WASM samples (platform/diagnostics.js); per-frame details only when chosen in Settings → Diagnosis.
+      getStats,getPeer,video,clock:this.clock,fps:settings?.fps??60,interval:2000,frameDetails:settings?.frameDetails===true});
     this.sampler.onSample=()=>{
       if(this.isVisible()&&this.isRecording())this.view.render(this.sampler.snapshot());
     };

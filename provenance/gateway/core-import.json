@@ -1465,7 +1465,7 @@
     {
       "destination": "client/gateway/src/preferences.mjs",
       "reason": "Canonical settings plus refreshRateX100, local ipAddressFieldMode/sortAppsDescending/disableWarnings; legacy records gain every local default without losing stored choices.",
-      "sha256": "5c86b7ae57e21e6bba1dad84fdbefb3186410e2ef660d63fa304769e34219a81"
+      "sha256": "1410428937f33f82a1fb139775eeb653382bb22b76364e226e873a7649eb75f9"
     },
     {
       "destination": "client/gateway/src/session-controller.mjs",
@@ -1896,7 +1896,7 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-sampler.mjs",
-      "sha256": "0ad776c0d6c1a0e17560d308dca2fa2a47f0ef0bcaf3508d11de6c7f62fdc1f6",
+      "sha256": "045360e6adff87fe1aa2987e3fa6638b9777abeed14daa7c3c3c1802082b4bce",
       "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines and conditional encoded source. Adds decoded-frame cadence spread, engine drops, NACK/PLI, audio time stretch and legacy goog delays only when the standard counters are absent; missing counters stay unavailable. No raw stats/payload/addresses stored; not input-to-photon latency.",
       "reference_source": "client/src/diagnostics.mjs",
       "derived_from": [
@@ -2034,7 +2034,7 @@
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "638abf725536a812bfaece99580c1f845508ed397de3a5cfdbd2c81622c3fa71",
+      "sha256": "5024ce65d6fb5377b5a9e22687bd0ebc7a5eedf8e3737903aa676632436e88cd",
       "note": "Compact opt-in live summary, complete local records and recovery observer lifecycle; hiding keeps recording."
     },
     {
@@ -2054,7 +2054,7 @@
     },
     {
       "destination": "test/diagnostic-sources.fixture.html",
-      "sha256": "89bd1c4aad4e4c46657bd24fe4939f6c44365d364543861c51e1484d7b39c28c",
+      "sha256": "af2706746f342647831585694ba69a451f6d9b2ca5a58d8b26a44572e75f3ee7",
       "note": "Native synthetic Chromium media proves OFF, composition/RTP/trend, hidden recording/recovery/finish and current summary visible in a pre-existing history store; optional encoded source limits remain explicit."
     },
     {
@@ -2122,7 +2122,7 @@
     {
       "destination": "client/gateway/ui/app-shell.mjs",
       "note": "Canonical settings/library/session shell retaining batch-one behavior; compatible own-property navigation dispatch for Chromium 69.",
-      "sha256": "094eb75ae6f4da2c9da70de7bc6782201e34bbdaf578a2b087e26b7064e6e1ac"
+      "sha256": "4555af976e24afe187831655288e0a6b62bca70069bd1993053c21d2d4788e9c"
     },
     {
       "destination": "client/gateway/ui/quit-running-app.mjs",

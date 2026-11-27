@@ -90,6 +90,7 @@
       const { QuitRunningApp } = __require2("client/gateway/ui/quit-running-app.mjs");
       const { StatisticsHistory } = __require2("client/gateway/ui/statistics-history.mjs");
       const { ConnectionWarningsView } = __require2("client/gateway/ui/connection-warnings.mjs");
+      const { FrameDetailsSetting } = __require2("client/gateway/ui/frame-details-setting.mjs");
       const { HostsScreen } = __require2("client/gateway/ui/hosts-screen.mjs");
       const { LibraryScreen } = __require2("client/gateway/ui/library-screen.mjs");
       const { GatewayClient } = __require2("client/gateway/src/gateway-client.mjs");
@@ -152,6 +153,7 @@
         const systemInfo = new SystemInfo({ document: document2, scope }).mount();
         const diagnosticsHistory = new StatisticsHistory({ document: document2, scope, storage }).mount();
         const warnings = new ConnectionWarningsView({ document: document2, preferences, scope }).mount();
+        new FrameDetailsSetting({ document: document2, preferences }).mount();
         const sounds = new InterfaceSounds({ document: document2, scope, storage }).mount();
         (_b = scope.addEventListener) == null ? void 0 : _b.call(scope, "vibelight-game-state", (event) => {
           var _a2;
@@ -699,7 +701,8 @@
         optimizeGames: true,
         ipAddressFieldMode: false,
         sortAppsDescending: false,
-        disableWarnings: false
+        disableWarnings: false,
+        frameDetails: false
       });
       const key = "vibelight.webrtc.preferences.v1";
       const supportedKeys = [...Object.keys(defaults), "refreshRateX100"];
@@ -715,7 +718,8 @@
           "optimizeGames",
           "ipAddressFieldMode",
           "sortAppsDescending",
-          "disableWarnings"
+          "disableWarnings",
+          "frameDetails"
         ].every((name) => typeof value[name] === "boolean");
       }
       class Preferences {
@@ -733,6 +737,7 @@
                 ipAddressFieldMode: false,
                 sortAppsDescending: false,
                 disableWarnings: false,
+                frameDetails: false,
                 ...record.value
               };
               if (valid(value)) return value;
@@ -5103,6 +5108,40 @@
       }
       __exports.CONNECTION_WARNING_TEXT = CONNECTION_WARNING_TEXT;
       __exports.ConnectionWarnings = ConnectionWarnings;
+    });
+    __defs.set("client/gateway/ui/frame-details-setting.mjs", function(__exports, __require2) {
+      class FrameDetailsSetting {
+        constructor({ document: document2 = globalThis.document, preferences } = {}) {
+          Object.assign(this, { document: document2, preferences });
+        }
+        input() {
+          var _a, _b, _c;
+          return (_c = (_b = (_a = this.document) == null ? void 0 : _a.getElementById) == null ? void 0 : _b.call(_a, "frameDetailsSwitch")) != null ? _c : null;
+        }
+        sync() {
+          var _a, _b;
+          const input = this.input();
+          if (!input) return this;
+          const on = this.preferences.load().frameDetails === true;
+          input.checked = on;
+          (_b = (_a = input.parentElement) == null ? void 0 : _a.classList) == null ? void 0 : _b.toggle("is-checked", on);
+          return this;
+        }
+        mount() {
+          var _a;
+          if (this.mounted) return this;
+          this.mounted = true;
+          (_a = this.input()) == null ? void 0 : _a.addEventListener("change", (event) => {
+            try {
+              this.preferences.save({ ...this.preferences.load(), frameDetails: event.target.checked === true });
+            } catch (_) {
+            }
+            this.sync();
+          });
+          return this.sync();
+        }
+      }
+      __exports.FrameDetailsSetting = FrameDetailsSetting;
     });
     __defs.set("client/gateway/ui/hosts-screen.mjs", function(__exports, __require2) {
       const { endpoint } = __require2("client/gateway/src/trust-store.mjs");
@@ -9701,11 +9740,14 @@
           this.lastFacts = null;
           this.startedAt = (_c = (_b = (_a = this.clock).now) == null ? void 0 : _b.call(_a)) != null ? _c : Date.now();
           this.sampler = (_f = (_d = this.samplerFactory) == null ? void 0 : _d.call(this)) != null ? _f : new WebRtcDiagnosticsSampler({
+            // Every 2 s, as WASM samples (platform/diagnostics.js); per-frame details only when chosen in Settings → Diagnosis.
             getStats,
             getPeer,
             video,
             clock: this.clock,
-            fps: (_e = settings == null ? void 0 : settings.fps) != null ? _e : 60
+            fps: (_e = settings == null ? void 0 : settings.fps) != null ? _e : 60,
+            interval: 2e3,
+            frameDetails: (settings == null ? void 0 : settings.frameDetails) === true
           });
           this.sampler.onSample = () => {
             if (this.isVisible() && this.isRecording()) this.view.render(this.sampler.snapshot());
@@ -10048,10 +10090,11 @@
       const field = (value, unit, coverage) => ({ value, unit, coverage });
       const dimension = (value) => Number.isInteger(value) && value > 0 && value <= 16384;
       class WebRtcDiagnosticsSampler {
-        constructor({ peer = null, getPeer = null, getStats = null, video = null, clock = globalThis, interval = 1e3, fps = 60 } = {}) {
+        constructor({ peer = null, getPeer = null, getStats = null, video = null, clock = globalThis, interval = 1e3, fps = 60, frameDetails = false } = {}) {
           this.clock = clock;
           this.interval = interval;
           this.video = video;
+          this.frameDetails = frameDetails === true;
           this.getPeer = getPeer != null ? getPeer : peer ? () => peer : null;
           this.fps = fps;
           this.getStats = getStats != null ? getStats : typeof (peer == null ? void 0 : peer.getStats) === "function" ? () => peer.getStats() : null;
@@ -10134,7 +10177,7 @@
           this.presentation = new PresentationDiagnostics(this.video, this.fps);
           this.encoded = new EncodedDiagnostics({ getPeer: this.getPeer, scope: this.clock, fps: this.fps });
           this.presentation.start();
-          this.encoded.start();
+          if (this.frameDetails) this.encoded.start();
           this.readResources();
           this.schedule();
           return true;
@@ -10163,7 +10206,7 @@
           this.encoded.stop();
           if (!paused) {
             this.presentation.start();
-            this.encoded.start();
+            if (this.frameDetails) this.encoded.start();
             this.schedule();
           }
           return true;
@@ -10622,7 +10665,8 @@
             "Trend: first/last 10 measured seconds; coverage excludes gaps, recovery downtime and invalid counter intervals."
           );
           if (!this.presentation.available) notes.push("Composition callbacks unavailable on this browser.");
-          if (!this.encoded.host.n) notes.push("Encoded frame source unavailable or no complete observation window.");
+          if (!this.frameDetails) notes.push("Frame details are off (Settings → Diagnosis): no send cadence or encoded frame size.");
+          else if (!this.encoded.host.n) notes.push("Encoded frame source unavailable or no complete observation window.");
           if (this.encoded.failed) notes.push("Encoded observation failed; browser passthrough restored.");
           notes.push(
             "Video cadence is the spread between consecutive decoded frames (engine counters), not compositor or panel timing.",

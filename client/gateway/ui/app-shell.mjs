@@ -28,6 +28,7 @@ import {SystemInfo} from './system-info.mjs';
 import {QuitRunningApp} from './quit-running-app.mjs';
 import {StatisticsHistory} from './statistics-history.mjs';
 import {ConnectionWarningsView} from './connection-warnings.mjs';
+import {FrameDetailsSetting} from './frame-details-setting.mjs';
 import {HostsScreen} from './hosts-screen.mjs';
 import {LibraryScreen} from './library-screen.mjs';
 import {GatewayClient} from '../src/gateway-client.mjs';
@@ -78,6 +79,7 @@ export function createShell({document=globalThis.document,storage=globalThis.loc
   const systemInfo=new SystemInfo({document,scope}).mount();
   const diagnosticsHistory=new StatisticsHistory({document,scope,storage}).mount();
   const warnings=new ConnectionWarningsView({document,preferences,scope}).mount();
+  new FrameDetailsSetting({document,preferences}).mount();
   const sounds=new InterfaceSounds({document,scope,storage}).mount();
   scope.addEventListener?.('vibelight-game-state',event=>{if(event?.detail?.inGame)sounds.stop();else sounds.start();});
   const appActions=new AppActions({document,scope}).mount();

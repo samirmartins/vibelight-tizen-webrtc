@@ -32,8 +32,10 @@ const field=(value,unit,coverage)=>({value,unit,coverage});
 const dimension=value=>Number.isInteger(value)&&value>0&&value<=16384;
 
 export class WebRtcDiagnosticsSampler {
-  constructor({peer=null,getPeer=null,getStats=null,video=null,clock=globalThis,interval=1000,fps=60}={}){
+  constructor({peer=null,getPeer=null,getStats=null,video=null,clock=globalThis,interval=1000,fps=60,frameDetails=false}={}){
     this.clock=clock;this.interval=interval;this.video=video;
+    // The encoded-frame transform (send cadence, frame size) costs TV work per frame: only when asked for (0.1.2).
+    this.frameDetails=frameDetails===true;
     this.getPeer=getPeer??(peer?()=>peer:null);this.fps=fps;
     this.getStats=getStats??(typeof peer?.getStats==='function'?()=>peer.getStats():null);
     this.active=false;this.epoch=0;this.timer=null;this.samples=0;this.failures=0;
@@ -58,7 +60,7 @@ export class WebRtcDiagnosticsSampler {
     this.heap={first:null,last:null,max:null};this.timerDelayMax=null;this.rttMin=null;this.rttMax=null;
     this.presentation=new PresentationDiagnostics(this.video,this.fps);
     this.encoded=new EncodedDiagnostics({getPeer:this.getPeer,scope:this.clock,fps:this.fps});
-    this.presentation.start();this.encoded.start();
+    this.presentation.start();if(this.frameDetails)this.encoded.start();
     this.readResources();
     this.schedule();
     return true;
@@ -75,7 +77,7 @@ export class WebRtcDiagnosticsSampler {
     this.clock.clearTimeout(this.timer);this.timer=null;
     this.live={};this.previous=new Map();this.previousQuality=null;this.channels=new Map();this.lastTimestamp=null;
     this.presentation.pause();this.encoded.stop();
-    if(!paused){this.presentation.start();this.encoded.start();this.schedule();}
+    if(!paused){this.presentation.start();if(this.frameDetails)this.encoded.start();this.schedule();}
     return true;
   }
   async tick(){
@@ -417,7 +419,8 @@ export class WebRtcDiagnosticsSampler {
       'JavaScript heap is a nonstandard estimate, not TV RAM, decoder memory or CPU. Timer delay is main-thread scheduling.',
       'Trend: first/last 10 measured seconds; coverage excludes gaps, recovery downtime and invalid counter intervals.');
     if(!this.presentation.available)notes.push('Composition callbacks unavailable on this browser.');
-    if(!this.encoded.host.n)notes.push('Encoded frame source unavailable or no complete observation window.');
+    if(!this.frameDetails)notes.push('Frame details are off (Settings → Diagnosis): no send cadence or encoded frame size.');
+    else if(!this.encoded.host.n)notes.push('Encoded frame source unavailable or no complete observation window.');
     if(this.encoded.failed)notes.push('Encoded observation failed; browser passthrough restored.');
     notes.push('Video cadence is the spread between consecutive decoded frames (engine counters), not compositor or panel timing.',
       'Audio time stretch is inserted plus removed samples over received samples.');

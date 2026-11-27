@@ -41,7 +41,9 @@ function samsungOffer(sdp){
 (async()=>{
   let gateway,audio,oscillator,paint,media,session;const tracks=[];let result;
   try{
-    const settings={width:1280,height:720,fps:60,bitrateKbps:30000,codec:'h264',hdr:false,fullRange:false,audioChannels:2,playHostAudio:false,optimizeGames:true};
+    const settings={width:1280,height:720,fps:60,bitrateKbps:30000,codec:'h264',hdr:false,fullRange:false,audioChannels:2,playHostAudio:false,optimizeGames:true,
+      // This source check covers the opt-in per-frame transform too (Settings → Diagnosis → Frame details).
+      frameDetails:true};
     const canvas=document.getElementById('source'),ctx=canvas.getContext('2d');let phase=0;
     const draw=()=>{ctx.fillStyle=(phase++%2)?'#16b8a6':'#1935d1';ctx.fillRect(0,0,128,72);};
     draw();paint=setInterval(draw,33);tracks.push(...canvas.captureStream(30).getTracks());
