@@ -32,6 +32,7 @@ Released 2026-11-26. Changes since v0.1.1. See the [release notes](RELEASE_NOTES
   are on.
 - The diagnosis records the TV browser's decoder, the screen and page size and the stream ciphers, under Decoder and
   screen.
+- The diagnosis and the in-game statistics show the PC's encode time per frame (PC row), as VibeLight (WASM) does.
 
 ### Fixed
 

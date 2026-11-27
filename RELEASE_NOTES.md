@@ -10,7 +10,7 @@
 - Smoother video with the browser's low-latency renderer for game streaming.
 - HEVC by default on new installs (H.264 when the PC cannot encode HEVC), and H.264 offered as High at the right level.
 - Lower default bitrates for 1440p and 4K, within what Samsung documents for WebRTC; 1440p is marked Experimental.
-- Lighter statistics, and the diagnosis now shows the decoder, the screen size and the stream ciphers.
+- Lighter statistics, and the diagnosis now shows the decoder, the screen size, the stream ciphers and the PC's encode time.
 - The library no longer stays on "Checking PC" after Settings; the gateway checks for new versions by default.
 - Pairing a PC: the certificate dialog now works with the remote and the gamepad D-pad.
 
