@@ -5712,6 +5712,7 @@
           this.dialogText("Checking the gateway certificate…");
           this.showPairing();
           this.el("confirmPairing").hidden = true;
+          this.el("confirmPairing").disabled = false;
           const prior = this.pairing;
           this.pairing = null;
           this.candidate = null;

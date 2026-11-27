@@ -340,6 +340,8 @@ export class HostsScreen {
     this.el('continueAddHost').disabled=true;
     this.dialogText('Checking the gateway certificate…');
     this.showPairing();this.el('confirmPairing').hidden=true;
+    // A new check starts with a usable button, even when an earlier attempt was cancelled while it waited for the PC.
+    this.el('confirmPairing').disabled=false;
     const prior=this.pairing;
     this.pairing=null;this.candidate=null;
     prior?.cancel?.();

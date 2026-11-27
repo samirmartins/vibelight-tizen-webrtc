@@ -28,6 +28,7 @@ function assert(ok,message){if(!ok)throw Error(message);}
     d.getElementById('ipAddressTextInput').value='192.168.0.7:8000';
     shell.hosts.probe();await wait(150);
     assert(d.getElementById('pairingDialog').open&&!d.getElementById('confirmPairing').hidden,'the certificate dialog is shown');
+    assert(!d.getElementById('confirmPairing').disabled,'Certificate matches can be chosen, also after an earlier attempt was cancelled');
     assert(d.activeElement.id==='confirmPairing','it opens on Certificate matches: '+d.activeElement.id);
   }
   const focused=()=>d.activeElement?.id;
@@ -48,7 +49,12 @@ function assert(ok,message){if(!ok)throw Error(message);}
 
   await press(BACK);
   assert(!d.getElementById('pairingDialog').open&&!d.getElementById('addHostDialog').open,'Back closes both dialogs');
-  checks.push('Back closes the pairing');
+  calls.cancel=0;
+  await openCertificate();
+  await press(RIGHT);await press(ACCEPT);
+  assert(calls.cancel===1&&calls.confirm===1,'OK on Cancel cancels: '+JSON.stringify(calls));
+  assert(!d.getElementById('pairingDialog').open&&!d.getElementById('addHostDialog').open,'Cancel closes both dialogs');
+  checks.push('OK on Cancel and Back close the pairing');
   result.status='PASS';result.code='PAIRING_NAVIGATION_OK';
 }catch(error){result.status='FAIL';result.code='ASSERTION';result.message=String(error&&error.message||error);}
 fetch('/result',{method:'POST',body:JSON.stringify(result)}).catch(()=>{});})();
