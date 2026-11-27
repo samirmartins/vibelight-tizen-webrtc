@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <span>
@@ -290,10 +291,41 @@ void checkHostCodecFallback()
         throw std::runtime_error("Only HEVC falls back");
 }
 
+// Sunshine reports how long the PC took for each frame (1/10 ms, zero when unknown or repeated). The gateway sums
+// it per window for the TV's diagnosis ("PC processing mean/max"), 0.1.2.
+void checkHostProcessingWindow()
+{
+    RecordingMediaSender sender;
+    gateway::MoonlightMediaBridge bridge(sender, gateway::defaultStreamSettings(), {});
+    auto* callbacks = bridge.videoCallbacks();
+    require(callbacks->setup(VIDEO_FORMAT_H264, 1280, 720, 60, &bridge, 0) == 0, "Host-processing setup failed");
+    callbacks->start();
+    auto empty = bridge.takeHostProcessing();
+    require(empty.frames == 0 && empty.meanMs == 0 && empty.maxMs == 0, "A window without frames is not empty");
+    std::array<char, 7> pframe = {0, 0, 0, 1, 0x41, 0x05, 0x06};
+    LENTRY entry{nullptr, pframe.data(), static_cast<int>(pframe.size()), BUFFER_TYPE_PICDATA};
+    for (const std::uint16_t tenths : {std::uint16_t(42), std::uint16_t(0), std::uint16_t(58), std::uint16_t(120)}) {
+        DECODE_UNIT unit{};
+        unit.frameType = FRAME_TYPE_PFRAME;
+        unit.fullLength = static_cast<int>(pframe.size());
+        unit.bufferList = &entry;
+        unit.frameHostProcessingLatency = tenths;
+        callbacks->submitDecodeUnit(&unit);
+    }
+    const auto window = bridge.takeHostProcessing();
+    require(window.frames == 3, "Frames without a host time must not count");
+    require(std::abs(window.meanMs - 7.333) < 0.01 && std::abs(window.maxMs - 12.0) < 1e-9,
+            "Host processing mean/max is wrong");
+    require(bridge.takeHostProcessing().frames == 0, "Taking the window must start a new one");
+    callbacks->stop();
+    callbacks->cleanup();
+}
+
 int main()
 {
     try {
         checkHostCodecFallback();
+        checkHostProcessingWindow();
         checkKeyframeRequestCoalescing(false);
         checkKeyframeRequestCoalescing(true);
         RecordingMediaSender sender;

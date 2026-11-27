@@ -397,6 +397,15 @@ void MoonlightSession::onWebRtcKeyframeRequest()
     }
 }
 
+MoonlightMediaBridge::HostProcessingWindow MoonlightSession::takeHostProcessing()
+{
+    const std::lock_guard lock(keyframeMutex_);
+    if (state_.load(std::memory_order_acquire) == State::Connected && mediaBridge_) {
+        return mediaBridge_->takeHostProcessing();
+    }
+    return {};
+}
+
 void MoonlightSession::stageStartingCallback(int stage)
 {
     if (auto* session = activeSession_.load(std::memory_order_acquire)) {

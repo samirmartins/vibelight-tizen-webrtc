@@ -110,6 +110,8 @@ nlohmann::json makeConnectionStatus(bool poor);
 // What the gateway learned about the media path, for the TV's diagnosis record: whether the RTP playout-delay
 // extension was negotiated and how the system treated the media socket (marked, refused or not-applied).
 nlohmann::json makeMediaFacts(bool playoutDelayNegotiated, std::string_view networkPriority);
+// The PC's per-frame encode time over a window, in ms rounded to 0.1, for the TV's diagnosis (0.1.2).
+nlohmann::json makeHostStats(std::uint32_t frames, double processingMeanMs, double processingMaxMs);
 nlohmann::json makeError(std::string_view requestType,
                          std::string_view code,
                          std::string_view message);

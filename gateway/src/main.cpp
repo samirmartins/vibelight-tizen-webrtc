@@ -1015,14 +1015,32 @@ private:
             }
             sendSessionStatus(session, "streaming");
             std::unique_lock lock(session->streamMutex);
+            // Every 2 s the PC's encode time per frame goes to the TV's diagnosis (0.1.2).
+            constexpr auto hostStatsPeriod = std::chrono::seconds(2);
+            auto nextHostStats = std::chrono::steady_clock::now() + hostStatsPeriod;
             while (!session->stopRequested) {
-                session->streamCondition.wait(lock, [&session] {
+                const bool signalled = session->streamCondition.wait_until(lock, nextHostStats, [&session] {
                     return session->stopRequested
                         || !session->pendingConnectionWarnings.empty()
                         || session->mediaFactsPending;
                 });
                 if (session->stopRequested) {
                     break;
+                }
+                if (!signalled) {
+                    nextHostStats = std::chrono::steady_clock::now() + hostStatsPeriod;
+                    lock.unlock();
+                    const auto window = moonlightSession->takeHostProcessing();
+                    if (window.frames > 0) {
+                        try {
+                            sendJson(session, gateway::protocol::makeHostStats(
+                                window.frames, window.meanMs, window.maxMs));
+                        } catch (const std::exception& error) {
+                            log("Host stats delivery failed: " + std::string(error.what()));
+                        }
+                    }
+                    lock.lock();
+                    continue;
                 }
                 if (session->mediaFactsPending) {
                     session->mediaFactsPending = false;

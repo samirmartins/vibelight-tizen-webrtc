@@ -1,5 +1,6 @@
 #include "gateway/GatewayProtocol.h"
 
+#include <cmath>
 #include <algorithm>
 #include <initializer_list>
 #include <limits>
@@ -365,6 +366,16 @@ Json makeConnectionStatus(bool poor)
 {
     auto message = envelope("connection-status");
     message["state"] = poor ? "poor" : "okay";
+    return message;
+}
+
+Json makeHostStats(std::uint32_t frames, double processingMeanMs, double processingMaxMs)
+{
+    const auto tenth = [](double value) { return std::round(value * 10.0) / 10.0; };
+    auto message = envelope("host-stats");
+    message["frames"] = frames;
+    message["processingMeanMs"] = tenth(processingMeanMs);
+    message["processingMaxMs"] = tenth(processingMaxMs);
     return message;
 }
 

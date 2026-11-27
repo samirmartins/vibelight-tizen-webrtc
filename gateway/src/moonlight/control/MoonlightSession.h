@@ -89,6 +89,8 @@ public:
     void start();
     void stop();
     void onWebRtcKeyframeRequest();
+    // The PC's encode time per frame since the last call (empty when not connected).
+    MoonlightMediaBridge::HostProcessingWindow takeHostProcessing();
     // Set before start(); the Moonlight callback thread delivers poor/okay
     // transitions without blocking the RTP receive path.
     void setConnectionStatusHandler(ConnectionStatusHandler handler);

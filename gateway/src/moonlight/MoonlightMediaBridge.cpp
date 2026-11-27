@@ -366,6 +366,12 @@ int MoonlightMediaBridge::submitVideo(PDECODE_UNIT decodeUnit)
     const bool idrAnswersRequest = decodeUnit->frameType == FRAME_TYPE_IDR
         && moonlightIdrRequested_.exchange(false, std::memory_order_acq_rel);
     const auto frameBytes = flattened->size();
+    if (const std::uint32_t tenths = decodeUnit->frameHostProcessingLatency; tenths > 0) {
+        hostProcessingFrames_.fetch_add(1, std::memory_order_relaxed);
+        hostProcessingTenths_.fetch_add(tenths, std::memory_order_relaxed);
+        auto max = hostProcessingMaxTenths_.load(std::memory_order_relaxed);
+        while (tenths > max && !hostProcessingMaxTenths_.compare_exchange_weak(max, tenths, std::memory_order_relaxed)) {}
+    }
     sender_.sendVideoAccessUnit(settings_.codec, std::move(*flattened), decodeUnit->rtpTimestamp);
 
     if (idrAnswersRequest && logger_) log("Forwarded IDR frame answered the WebRTC keyframe request");
@@ -489,6 +495,19 @@ void MoonlightMediaBridge::submitAudio(char* sampleData, int sampleLength)
         message << "Moonlight audio: " << packets << " packets, " << bytes << " bytes";
         log(message.str());
     }
+}
+
+MoonlightMediaBridge::HostProcessingWindow MoonlightMediaBridge::takeHostProcessing()
+{
+    HostProcessingWindow window;
+    window.frames = hostProcessingFrames_.exchange(0, std::memory_order_relaxed);
+    const auto tenths = hostProcessingTenths_.exchange(0, std::memory_order_relaxed);
+    const auto maxTenths = hostProcessingMaxTenths_.exchange(0, std::memory_order_relaxed);
+    if (window.frames > 0) {
+        window.meanMs = static_cast<double>(tenths) / window.frames / 10.0;
+        window.maxMs = maxTenths / 10.0;
+    }
+    return window;
 }
 
 std::optional<VideoAccessUnit> MoonlightMediaBridge::flattenDecodeUnit(

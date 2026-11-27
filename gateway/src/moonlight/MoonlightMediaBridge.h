@@ -62,6 +62,14 @@ public:
     [[nodiscard]] bool hasPendingIdrRequest() const;
     static constexpr std::chrono::milliseconds KeyframeRearmWindow{500};
     [[nodiscard]] std::optional<MoonlightVideoDiagnostics> lastVideoFrame() const;
+    // Sunshine's per-frame host processing time since the last call (frames without one are not counted), for the
+    // TV's diagnosis. Taking it starts a new window.
+    struct HostProcessingWindow {
+        std::uint32_t frames = 0;
+        double meanMs = 0;
+        double maxMs = 0;
+    };
+    HostProcessingWindow takeHostProcessing();
 
 private:
     static int videoSetupCallback(int videoFormat,
@@ -109,6 +117,9 @@ private:
     KeyframeRequester keyframeRequester_;
     Clock clock_;
     std::atomic<bool> moonlightIdrRequested_ = false;
+    std::atomic<std::uint32_t> hostProcessingFrames_ = 0;
+    std::atomic<std::uint64_t> hostProcessingTenths_ = 0;
+    std::atomic<std::uint32_t> hostProcessingMaxTenths_ = 0;
     std::atomic<std::int64_t> keyframeRequestedAtNs_ = 0;
     std::atomic<int> audioSamplesPerFrame_ = 0;
     std::atomic<std::uint32_t> audioRtpTimestamp_ = 0;

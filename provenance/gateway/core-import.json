@@ -1505,22 +1505,22 @@
     {
       "destination": "gateway/src/gateway/GatewayProtocol.cpp",
       "reason": "Parse explicit resume-session through the strict settings parser and advertise resume-v1 support.",
-      "sha256": "88faf77bf5bdfc5ade8e8b40237765d423a0d310c44ce6173656e6ebbc46da09"
+      "sha256": "089dde04fd0bcd985abc447b59a13b6f95f1fbc9af9db2d889e39ac4be4e3683"
     },
     {
       "destination": "gateway/src/gateway/GatewayProtocol.h",
       "reason": "Add an explicit resume-session variant preserving the validated settings schema.",
-      "sha256": "43ae7181ea6aca35f47ae6a5e40605cec0d5bb5f1274a59ad3daed9245eff301"
+      "sha256": "ad7ee985f596d93a1f0ce63f8f3701c1005dd4bb6fad79c23a96a5cba98da3c1"
     },
     {
       "destination": "gateway/src/main.cpp",
       "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared factory and apply the negotiated playout-delay; keep the process out of Windows background throttling during a Moonlight session; no diagnostic-only profile logging.",
-      "sha256": "ebaa459e5ce3b783e455185bf6297ce312cff08ba03071e526d516e2c20e9fac"
+      "sha256": "47c1727289e64998a642cbbcc8b055952fb087eb2e0ccd4442724c58ed54e081"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
       "reason": "Forward Moonlight media with HDR validation and 10 ms stereo capability; no diagnostic-only SPS extraction or timing collection.",
-      "sha256": "139d819fc1c83207fa6138dbc374f4a756850b11e89e5e1125eb36aa40ba9ba7"
+      "sha256": "2c1db186da1cd463dba42744a2cf4b53cf8febc46bf978a4120f9b8ef6ddeaea"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
@@ -1535,12 +1535,12 @@
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.cpp",
       "reason": "Reuse the original launch/resume decision through a tested policy; recovery requires the same running application and can never choose launch.",
-      "sha256": "5f638a4eaec227013c518184c258c016d0aa99045955672a80b4389b7bc2b6b8"
+      "sha256": "241fa4c0e979bbb24ca34078d6dfefc93c9de5ee6f95a48cf4a03e7f851d6639"
     },
     {
       "destination": "gateway/src/moonlight/control/MoonlightSession.h",
       "reason": "Carry a default-false resumeOnly policy into the actual Moonlight host session.",
-      "sha256": "1c7646a93d42acfec3ef4fb19260526c62177e678981b564fcda38d50b716c09"
+      "sha256": "e25c44b144708a8a88e5dc42e17738be2622e407ccbe4e8d1f1b9807dd01555f"
     },
     {
       "destination": "gateway/src/moonlight/control/SunshineHttpClient.cpp",
@@ -1585,7 +1585,7 @@
     {
       "destination": "gateway/tests/GatewayProtocolTest.cpp",
       "reason": "Cover H.264 4K SDP, refreshRateX100 and connection-status payloads.",
-      "sha256": "380dd47e18bef44b16514afebc7d53a4c41a27aa571a8b219456ac31671dbbdd"
+      "sha256": "4370dcce6f982235c5fb0c485c804a94fe882069c9f408e0929059b94d5355b9"
     },
     {
       "destination": "gateway/tests/MoonlightInputBridgeV2Test.cpp",
@@ -1595,7 +1595,7 @@
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
       "reason": "Verify HDR/video forwarding, keyframe handling and the stereo 10 ms capability without diagnostic-only fields; a WebRTC keyframe request asks Moonlight for an IDR at once and a forwarded IDR answers it.",
-      "sha256": "21139f4618470efad9df856088e3edd706829d91180ca58d5ffd9f5cd9a7ada6"
+      "sha256": "911faba78e38c2d94bdc60c286c0fcb9825e09fc70a0f0c09fc221f248fa2fb1"
     },
     {
       "destination": "gateway/vcpkg.json",
@@ -1684,7 +1684,7 @@
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.h",
-      "sha256": "25398512340ea58f66a5bad3ac02ff2484e01b9f39712717ef8b59a24b8dc69a",
+      "sha256": "ba17dd9b9d9d85290d9858d7b16367528f98a42b64d85185ff1bdc2dc007f702",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Store the initial video-thread color verification result without gameplay diagnostics collection."
     },
     {

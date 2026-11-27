@@ -555,6 +555,11 @@ int main()
                     && refused.at("playoutDelayNegotiated") == false && refused.at("networkPriority") == "refused"
                     && unknown.at("networkPriority") == "not-applied" && marked.size() == 4,
                 "Media facts must carry exactly the playout-delay result and a fixed network priority word");
+        // The PC's encode time per window, for the TV's diagnosis: rounded to 0.1 ms, frames counted.
+        const auto host = gateway::protocol::makeHostStats(120, 7.3333, 12.04);
+        require(host.at("version") == 1 && host.at("type") == "host-stats" && host.at("frames") == 120
+                    && host.at("processingMeanMs") == 7.3 && host.at("processingMaxMs") == 12.0 && host.size() == 5,
+                "Host stats must carry frames and the mean/max PC processing time in 0.1 ms");
 
         std::cout << "Gateway protocol tests passed\n";
         return 0;
