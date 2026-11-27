@@ -6,6 +6,7 @@
 #include "H264AnnexBReader.h"
 #include "OpusFileReader.h"
 #include "SendTiming.h"
+#include "webrtc/SamsungSdp.h"
 #include "webrtc/WebRtcMediaSender.h"
 
 #include <nlohmann/json.hpp>
@@ -154,14 +155,17 @@ int main(int argc, char** argv)
         peer->setLocalDescription();
 
         auto quit = std::make_shared<std::atomic<bool>>(false);
-        std::thread([peer, quit, videoRtp = tracks.videoRtp, noPlayoutDelay = options.noPlayoutDelay, playoutMaxMs = options.playoutMaxMs, emitStats] {
+        std::thread([peer, quit, settings, videoRtp = tracks.videoRtp, noPlayoutDelay = options.noPlayoutDelay, playoutMaxMs = options.playoutMaxMs, emitStats] {
             std::string line;
             while (std::getline(std::cin, line)) {
                 const auto message = Json::parse(line, nullptr, false);
                 if (message.is_discarded()) continue;
                 if (message["type"] == "answer") {
                     const auto answer = message["sdp"].get<std::string>();
-                    // Same step as the gateway: use the extension IDs the receiver accepted.
+                    // Same steps as the gateway: send on the video payload type the receiver accepted (the fallback when it
+                    // refuses H.264 High) and use the extension IDs it accepted.
+                    if (const auto payloadType = gateway::negotiatedVideoPayloadType(answer, settings))
+                        videoRtp->payloadType = static_cast<std::uint8_t>(*payloadType);
                     const bool immediate = !noPlayoutDelay && gateway::configureVideoPlayoutDelay(videoRtp, answer);
                     // The extension counts in 10 ms units.
                     if (immediate && playoutMaxMs > 0) videoRtp->playoutDelayMax = static_cast<std::uint16_t>(playoutMaxMs / 10);

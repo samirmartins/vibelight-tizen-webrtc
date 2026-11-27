@@ -2380,8 +2380,8 @@
     },
     {
       "destination": "gateway/tests/PlayoutBenchSender.cpp",
-      "note": "Loopback bench sender: production tracks and WebRtcMediaSender with paced H.264/Opus, optional seeded video send jitter and a no-playout-delay control; applies the negotiated playout-delay like the gateway; not a CTest case.",
-      "sha256": "f467d90b348e87a12fa1f244536319976c2b78d79f7f22efb5f03932a8ec11f7"
+      "note": "Loopback bench sender: production tracks and WebRtcMediaSender with paced H.264/Opus, optional seeded video send jitter and a no-playout-delay control; applies the negotiated video payload type and playout delay like the gateway; not a CTest case.",
+      "sha256": "c9ecd008a407a87775bbc81a7a85571374a3d3f2d567e066f4bfeddba619ce86"
     },
     {
       "destination": "gateway/tests/WebRtcMediaTracksTest.cpp",
