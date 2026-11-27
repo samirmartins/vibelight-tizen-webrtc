@@ -4893,8 +4893,9 @@
           // Frames the engine dropped before showing them, the closest counter to the player's rejections.
           clientRejects: value(groups, "Video", "engineDroppedFrames"),
           browserDrops: value(groups, "Video", "droppedFrames"),
-          hostProcessing: null,
-          hostProcessingMax: null,
+          // The PC's encode time per frame, from the gateway's host-stats (0.1.2); absent on older records.
+          hostProcessing: value(groups, "Host", "processingMeanMs"),
+          hostProcessingMax: value(groups, "Host", "processingMaxMs"),
           assembly: value(groups, "Video", "assemblyMsPerFrame"),
           append: null,
           // Audio concealment events are the engine's report of a buffer that ran dry.
@@ -6809,6 +6810,10 @@
               return describeMediaFacts({ userAgent: (_c2 = this.scope.navigator) == null ? void 0 : _c2.userAgent, hints: engine.hints, extension: engine.extension, gateway: (_d2 = this.session) == null ? void 0 : _d2.mediaFacts });
             }
           });
+          this.session.onHostStats = (message) => {
+            var _a2, _b2;
+            return (_b2 = (_a2 = this.diagnostics) == null ? void 0 : _a2.noteHost) == null ? void 0 : _b2.call(_a2, message);
+          };
           (_f = this.warnings) == null ? void 0 : _f.bindSession(this.session);
           try {
             this.overlay.terminate();
@@ -6962,7 +6967,7 @@
     __defs.set("client/gateway/src/session-controller.mjs", function(__exports, __require2) {
       const { streamRequest } = __require2("client/gateway/src/preferences.mjs");
       const { DisplayRefresh } = __require2("client/gateway/src/display-refresh.mjs");
-      const { validMediaFacts } = __require2("client/gateway/src/media-facts.mjs");
+      const { validMediaFacts, validHostStats } = __require2("client/gateway/src/media-facts.mjs");
       class SessionController {
         constructor(gateway, media, input, onState = () => {
         }, clock = globalThis, refresh = null) {
@@ -6989,6 +6994,8 @@
           };
           this.mediaFacts = null;
           this.onMediaFacts = () => {
+          };
+          this.onHostStats = () => {
           };
           this.onProgress = () => {
           };
@@ -7105,6 +7112,10 @@
           }
           if (this.state === "stopping") {
             if (message.type === "session-status" && message.state === "idle") this.localClose();
+            return;
+          }
+          if (message.type === "host-stats") {
+            if (validHostStats(message)) this.onHostStats(message);
             return;
           }
           if (message.type === "media-facts") {
@@ -7386,6 +7397,10 @@
       function validMediaFacts(message) {
         return !!message && typeof message === "object" && !Array.isArray(message) && message.version === 1 && message.type === "media-facts" && typeof message.playoutDelayNegotiated === "boolean" && ["marked", "refused", "not-applied"].includes(message.networkPriority) && Object.keys(message).length === 4;
       }
+      const ms = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1e3;
+      function validHostStats(message) {
+        return !!message && typeof message === "object" && !Array.isArray(message) && message.version === 1 && message.type === "host-stats" && Number.isInteger(message.frames) && message.frames > 0 && message.frames <= 2e5 && ms(message.processingMeanMs) && ms(message.processingMaxMs) && message.processingMaxMs >= message.processingMeanMs && Object.keys(message).length === 5;
+      }
       const yesNo = (value, unknown = "unknown") => value === true ? "yes" : value === false ? "no" : unknown;
       function describeMediaFacts({ userAgent, hints, extension, gateway }) {
         var _a;
@@ -7403,6 +7418,7 @@
       __exports.engineSummary = engineSummary;
       __exports.playoutExtensionNegotiated = playoutExtensionNegotiated;
       __exports.validMediaFacts = validMediaFacts;
+      __exports.validHostStats = validHostStats;
       __exports.describeMediaFacts = describeMediaFacts;
     });
     __defs.set("client/gateway/src/webrtc-media.mjs", function(__exports, __require2) {
@@ -9784,6 +9800,14 @@
           if (this.overlay) this.overlay.diagnostics = this;
           return this.session;
         }
+        // The PC's encode time from the gateway (host-stats); the sampler keeps it only while recording.
+        noteHost(message) {
+          var _a, _b;
+          try {
+            (_b = (_a = this.sampler) == null ? void 0 : _a.noteHost) == null ? void 0 : _b.call(_a, message);
+          } catch (_) {
+          }
+        }
         isRecording() {
           var _a;
           return ((_a = this.session) == null ? void 0 : _a.isActive()) === true;
@@ -10213,6 +10237,7 @@
           this.encoded = new EncodedDiagnostics({ getPeer: this.getPeer, scope: this.clock, fps: this.fps });
           this.presentation.start();
           if (this.frameDetails) this.encoded.start();
+          this.host = { frames: 0, sum: 0, max: null };
           this.readScreen();
           this.readResources();
           this.schedule();
@@ -10581,6 +10606,14 @@
           var _a;
           return engineFactsText((_a = this.engine) != null ? _a : {});
         }
+        // The PC's encode time from the gateway's host-stats (0.1.2): a frame-weighted mean and the largest maximum.
+        noteHost({ frames, processingMeanMs, processingMaxMs } = {}) {
+          var _a;
+          if (!this.active || !this.host || !Number.isInteger(frames) || frames <= 0 || !finite(processingMeanMs) || !finite(processingMaxMs)) return;
+          this.host.frames += frames;
+          this.host.sum += processingMeanMs * frames;
+          this.host.max = Math.max((_a = this.host.max) != null ? _a : 0, processingMaxMs);
+        }
         readHeap() {
           var _a, _b, _c, _d, _e;
           try {
@@ -10604,7 +10637,7 @@
           }
         }
         groups() {
-          var _a;
+          var _a, _b, _c;
           const totals = this.totals, has = (name) => this.present.has(name), seconds = (_a = totals == null ? void 0 : totals.duration) != null ? _a : 0;
           return {
             Video: {
@@ -10660,6 +10693,10 @@
             Resources: this.resourceFields(),
             Input: {
               messagesSent: field(has("messages") ? totals.messages : null, "messages", "session")
+            },
+            Host: {
+              processingMeanMs: field(((_b = this.host) == null ? void 0 : _b.frames) > 0 ? this.host.sum / this.host.frames : null, "ms", "PC encode time per frame (Sunshine)"),
+              processingMaxMs: field(((_c = this.host) == null ? void 0 : _c.frames) > 0 ? this.host.max : null, "ms", "PC encode time per frame (Sunshine)")
             },
             Coverage: {
               durationMs: field(Math.round(seconds * 1e3), "ms", "session"),

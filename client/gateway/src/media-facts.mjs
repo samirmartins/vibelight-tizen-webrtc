@@ -25,6 +25,14 @@ export function validMediaFacts(message){
     Object.keys(message).length===4;
 }
 
+// The PC's per-frame encode time over a window (gateway host-stats, every 2 s while streaming, 0.1.2).
+const ms=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1000;
+export function validHostStats(message){
+  return !!message&&typeof message==='object'&&!Array.isArray(message)&&message.version===1&&message.type==='host-stats'&&
+    Number.isInteger(message.frames)&&message.frames>0&&message.frames<=200000&&ms(message.processingMeanMs)&&
+    ms(message.processingMaxMs)&&message.processingMaxMs>=message.processingMeanMs&&Object.keys(message).length===5;
+}
+
 const yesNo=(value,unknown='unknown')=>value===true?'yes':value===false?'no':unknown;
 
 // One line for the diagnosis record.

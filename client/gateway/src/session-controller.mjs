@@ -1,6 +1,6 @@
 import {streamRequest} from './preferences.mjs';
 import {DisplayRefresh} from './display-refresh.mjs';
-import {validMediaFacts} from './media-facts.mjs';
+import {validMediaFacts,validHostStats} from './media-facts.mjs';
 
 export class SessionController {
   constructor(gateway,media,input,onState=()=>{},clock=globalThis,refresh=null) {
@@ -13,7 +13,7 @@ export class SessionController {
     this.disposed=false;this.hostStreaming=false;this.playbackReady=false;this.ending=false;
     this.connection=null;this.onConnectionStatus=()=>{};
     // What the gateway reported about the media path (validated); it only informs the diagnosis record.
-    this.mediaFacts=null;this.onMediaFacts=()=>{};
+    this.mediaFacts=null;this.onMediaFacts=()=>{};this.onHostStats=()=>{};
     this.onProgress=()=>{};
     this.onError=()=>{};
     // A connection that drops while the game is streaming ends the stream; the screen returns to the library, as WASM does.
@@ -71,6 +71,10 @@ export class SessionController {
     }
     if(this.state==='stopping'){
       if(message.type==='session-status'&&message.state==='idle')this.localClose();
+      return;
+    }
+    if(message.type==='host-stats'){
+      if(validHostStats(message))this.onHostStats(message);
       return;
     }
     if(message.type==='media-facts'){

@@ -98,6 +98,7 @@ export class GameScreen {
     this.diagnostics.bind({title,appId,settings,getStats:()=>media.peer?.getStats?.(),getPeer:()=>media.peer,video,
       facts:()=>{const engine=media.mediaFacts?.()??{};
         return describeMediaFacts({userAgent:this.scope.navigator?.userAgent,hints:engine.hints,extension:engine.extension,gateway:this.session?.mediaFacts});}});
+    this.session.onHostStats=message=>this.diagnostics?.noteHost?.(message);
     this.warnings?.bindSession(this.session);
     try{
       this.overlay.terminate();

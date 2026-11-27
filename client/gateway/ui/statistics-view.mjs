@@ -75,6 +75,8 @@ export class GameDiagnostics {
     if(this.overlay)this.overlay.diagnostics=this;
     return this.session;
   }
+  // The PC's encode time from the gateway (host-stats); the sampler keeps it only while recording.
+  noteHost(message){try{this.sampler?.noteHost?.(message);}catch(_){/* Optional. */}}
   isRecording(){return this.session?.isActive()===true;}
   isVisible(){return this.view.isVisible();}
   statistics(){return this.view.isVisible();}

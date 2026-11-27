@@ -1470,7 +1470,7 @@
     {
       "destination": "client/gateway/src/session-controller.mjs",
       "reason": "Retain host-stop confirmation ownership after media closure; success releases resources, failures keep healthy media or show a cancellable failed-stop panel; generation guards prevent late results affecting another play. Preserve menu-owned refresh samples across session construction and leave restart ownership to menus.",
-      "sha256": "d6d03b4d54ca88b8c65ed7bbb0b1cc55a4365eca7a3e6ba12b0f783dc5d5a8c7"
+      "sha256": "614b0f020c6f71db9c1b75688bf0b26d33f76350d196f468d0d7df0052594ff9"
     },
     {
       "destination": "client/gateway/src/trust-store.mjs",
@@ -1901,7 +1901,7 @@
     },
     {
       "destination": "client/gateway/src/diagnostics-sampler.mjs",
-      "sha256": "1fed75d303de29d48ba8aeb6e672e6b997bd3923648d995c68460575100e0b60",
+      "sha256": "df5580af1822750386b2090d1a3804d76c864d7eea1c8182bd1c8220c3c4b143",
       "note": "Opt-in allowlisted WebRTC sampler with per-counter coverage, bounded composition/RTP/trend, optional heap, recovery baselines and conditional encoded source. Adds decoded-frame cadence spread, engine drops, NACK/PLI, audio time stretch and legacy goog delays only when the standard counters are absent; missing counters stay unavailable. No raw stats/payload/addresses stored; not input-to-photon latency.",
       "reference_source": "client/src/diagnostics.mjs",
       "derived_from": [
@@ -2039,7 +2039,7 @@
     },
     {
       "destination": "client/gateway/ui/statistics-view.mjs",
-      "sha256": "962da94028d52b00b47ed79c22f3e60fd067a14c2beb89b1a5f3d166e4aa49cc",
+      "sha256": "695bb892a86119def35bd5024b1e85801c2dc9a82ec9e3ad4dadde1f695791ac",
       "note": "Compact opt-in live summary, complete local records and recovery observer lifecycle; hiding keeps recording."
     },
     {
@@ -2049,7 +2049,7 @@
     },
     {
       "destination": "client/gateway/ui/game-screen.mjs",
-      "sha256": "88b16d430343ecfe50e7c8bd26b86bb54fe2ff79dccc475cbddcb6b01e031733",
+      "sha256": "6cd15061b188c8993f0fb23146848f1a5bb0ff5a502b7f0c586a62d5b88489c0",
       "note": "Record successful play once per logical session, preserve PC client identity, and reuse the localized cancellable panel after a failed host stop with media lost."
     },
     {

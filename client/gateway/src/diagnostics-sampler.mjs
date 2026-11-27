@@ -78,6 +78,7 @@ export class WebRtcDiagnosticsSampler {
     this.presentation=new PresentationDiagnostics(this.video,this.fps);
     this.encoded=new EncodedDiagnostics({getPeer:this.getPeer,scope:this.clock,fps:this.fps});
     this.presentation.start();if(this.frameDetails)this.encoded.start();
+    this.host={frames:0,sum:0,max:null};
     this.readScreen();
     this.readResources();
     this.schedule();
@@ -338,6 +339,12 @@ export class WebRtcDiagnosticsSampler {
     }catch(_){/* Optional. */}
   }
   engineFacts(){return engineFactsText(this.engine??{});}
+  // The PC's encode time from the gateway's host-stats (0.1.2): a frame-weighted mean and the largest maximum.
+  noteHost({frames,processingMeanMs,processingMaxMs}={}){
+    if(!this.active||!this.host||!Number.isInteger(frames)||frames<=0||!finite(processingMeanMs)||!finite(processingMaxMs))return;
+    this.host.frames+=frames;this.host.sum+=processingMeanMs*frames;
+    this.host.max=Math.max(this.host.max??0,processingMaxMs);
+  }
   readHeap(){
     try{
       const bytes=this.clock.performance?.memory?.usedJSHeapSize;
@@ -406,6 +413,10 @@ export class WebRtcDiagnosticsSampler {
       Resources:this.resourceFields(),
       Input:{
         messagesSent:field(has('messages')?totals.messages:null,'messages','session'),
+      },
+      Host:{
+        processingMeanMs:field(this.host?.frames>0?this.host.sum/this.host.frames:null,'ms','PC encode time per frame (Sunshine)'),
+        processingMaxMs:field(this.host?.frames>0?this.host.max:null,'ms','PC encode time per frame (Sunshine)'),
       },
       Coverage:{
         durationMs:field(Math.round(seconds*1000),'ms','session'),

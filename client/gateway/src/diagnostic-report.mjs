@@ -33,7 +33,8 @@ export function metricsFromGroups(groups,{notes={}}={}){
     lossPercent:value(groups,'Network','lossPercent'),
     // Frames the engine dropped before showing them, the closest counter to the player's rejections.
     clientRejects:value(groups,'Video','engineDroppedFrames'),browserDrops:value(groups,'Video','droppedFrames'),
-    hostProcessing:null,hostProcessingMax:null,
+    // The PC's encode time per frame, from the gateway's host-stats (0.1.2); absent on older records.
+    hostProcessing:value(groups,'Host','processingMeanMs'),hostProcessingMax:value(groups,'Host','processingMaxMs'),
     assembly:value(groups,'Video','assemblyMsPerFrame'),append:null,
     // Audio concealment events are the engine's report of a buffer that ran dry.
     audioQueue:value(groups,'Audio','bufferMs'),audioTarget:value(groups,'Audio','targetMs'),
