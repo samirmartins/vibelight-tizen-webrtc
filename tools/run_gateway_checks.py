@@ -47,6 +47,7 @@ CASES={
  'NetworkPriority':['gateway/src/platform/NetworkPriority.cpp'],
  'ControllerTuning':[],
  'HostMac':[],
+ 'SrtpProfiles':[],
  'LogRedaction':[],
  'UiPreferences':PRIVATE+['gateway/src/gateway/UiPreferences.cpp'],
  'TvLabels':PRIVATE+['gateway/src/gateway/TvLabels.cpp'],

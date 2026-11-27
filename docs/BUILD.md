@@ -79,8 +79,8 @@ every commit message for secrets, tokens, home paths, e-mail addresses, private 
 identities, and prints findings without the secret. Mark a fixture line with `security-scan: allow`.
 
 Traps: a compile error in the Windows code only appears in step 3, so fix it in the sources, never in the build folder. The
-`-Wl,--wrap=udp_sendto` hook (`gateway/src/platform/WindowsUdpSendHook.cpp`) must stay in the executable's own sources, not
-a static library. Rebuild the bundle with the esbuild package of the running machine.
+`-Wl,--wrap=udp_sendto` and `-Wl,--wrap=SSL_set_tlsext_use_srtp` hooks (`gateway/src/platform/WindowsUdpSendHook.cpp`,
+`SrtpProfileHook.cpp`, the second puts AES-128-GCM first) must stay in the executable's own sources, not a static library. Rebuild the bundle with the esbuild package of the running machine.
 
 ## Regression coverage
 

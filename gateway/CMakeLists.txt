@@ -41,7 +41,7 @@ target_link_libraries(vg_input PUBLIC vg_core moonlight-common-c)
 if(BUILD_TESTING)
     foreach(name IN ITEMS MediaFormats CorePolicies SessionRecovery HostIdentity HostMac LogRedaction UiPreferences TvLabels ReleaseCheck HostText HostViewModel TvPairing
             DiagnosticsOff GatewayLifecycle GatewayProtocol MoonlightMediaBridge MoonlightInputBridgeV2
-            ConfigurationRejection ConfigurationParity ControllerTuning Av1SequenceHeader GatewayServices VideoBufferOwnership ForwardingBackpressure HdrColorValidation StreamingProcessPolicy NetworkPriority)
+            ConfigurationRejection ConfigurationParity ControllerTuning Av1SequenceHeader GatewayServices VideoBufferOwnership ForwardingBackpressure HdrColorValidation StreamingProcessPolicy NetworkPriority SrtpProfiles)
         add_executable(${name}Test tests/${name}Test.cpp)
         target_link_libraries(${name}Test PRIVATE vg_core vg_media vg_input)
         add_test(NAME ${name} COMMAND ${name}Test)
@@ -122,9 +122,9 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
         src/gateway/WindowsTvApproval.cpp
         src/gateway/WindowsGatewayUi.cpp
         src/gateway/WindowsServiceHost.cpp src/gateway/ServiceIpcServer.cpp src/gateway/ManagementIpcClient.cpp
-        # Compiled into the executable itself: nothing references it directly (the linker's --wrap does), so it
+        # Compiled into the executable itself: nothing references them directly (the linker's --wrap does), so they
         # would never be pulled out of a static library.
-        src/platform/WindowsUdpSendHook.cpp)
+        src/platform/WindowsUdpSendHook.cpp src/platform/SrtpProfileHook.cpp)
     target_include_directories(vibelight_gateway PRIVATE resources)
     # The window shows the product version, and the opt-in release check needs the release channel.
     file(READ "${CMAKE_SOURCE_DIR}/packaging/config.xml" vibelight_widget_config)
@@ -142,7 +142,9 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
     if(MINGW)
         target_link_options(vibelight_gateway PRIVATE -municode
             # The media socket joins an audio/video flow through this hook; libjuice itself stays unmodified.
-            -Wl,--wrap=udp_sendto)
+            -Wl,--wrap=udp_sendto
+            # AES-128-GCM is offered first for SRTP (webrtc/SrtpProfiles.h); libdatachannel itself stays unmodified.
+            -Wl,--wrap=SSL_set_tlsext_use_srtp)
     endif()
     if(BUILD_TESTING)
         add_executable(WebRtcMediaSenderTest tests/WebRtcMediaSenderTest.cpp)
@@ -212,9 +214,10 @@ if(VIBELIGHT_RTC_LOOPBACK_TEST)
     add_executable(WebRtcMediaTracksTest tests/WebRtcMediaTracksTest.cpp)
     target_link_libraries(WebRtcMediaTracksTest PRIVATE vg_loopback_media)
     add_test(NAME WebRtcMediaTracks COMMAND WebRtcMediaTracksTest)
-    add_executable(WebRtcTransportSendTest tests/WebRtcTransportSendTest.cpp)
-    target_link_libraries(WebRtcTransportSendTest PRIVATE vg_loopback_media)
-    target_link_options(WebRtcTransportSendTest PRIVATE -Wl,--wrap=sendto)
+    # The loopback SRTP sessions also run with the product's SRTP profile order (AES-128-GCM first).
+    add_executable(WebRtcTransportSendTest tests/WebRtcTransportSendTest.cpp src/platform/SrtpProfileHook.cpp)
+    target_link_libraries(WebRtcTransportSendTest PRIVATE vg_loopback_media OpenSSL::SSL)
+    target_link_options(WebRtcTransportSendTest PRIVATE -Wl,--wrap=sendto -Wl,--wrap=SSL_set_tlsext_use_srtp)
     add_test(NAME WebRtcTransportSend COMMAND WebRtcTransportSendTest)
     add_executable(BenchLinkTest tests/BenchLinkTest.cpp)
     target_include_directories(BenchLinkTest PRIVATE tests)
