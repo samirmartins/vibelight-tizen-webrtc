@@ -7603,8 +7603,9 @@
       function codec(section2, name) {
         var _a, _b;
         const mappings = section2.lines.map((line) => /^a=rtpmap:(\d+) (\S+)$/i.exec(line)).filter(Boolean).filter((match) => section2.payloads.includes(match[1]) && match[2].toLowerCase() === name.toLowerCase());
-        if (mappings.length !== 1) throw new Error("TV did not negotiate " + name);
-        const id = mappings[0][1], prefix = "a=fmtp:" + id + " ";
+        if (!mappings.length) throw new Error("TV did not negotiate " + name);
+        if (new Set(mappings.map((match) => match[1])).size !== mappings.length) throw new Error("Duplicate codec mapping");
+        const id = section2.payloads.find((payload) => mappings.some((match) => match[1] === payload)), prefix = "a=fmtp:" + id + " ";
         const formats = section2.lines.filter((line) => line.startsWith(prefix));
         if (formats.length > 1) throw new Error("Duplicate codec parameters");
         const params = /* @__PURE__ */ new Map();

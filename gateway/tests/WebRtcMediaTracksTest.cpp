@@ -1,5 +1,6 @@
 // Production track factory: the SDP, SSRC/payload identity and RTP
 // configuration that both the gateway and the playout bench negotiate.
+#include "webrtc/SamsungSdp.h"
 #include "webrtc/WebRtcMediaSender.h"
 
 #include <chrono>
@@ -74,6 +75,23 @@ int main()
         require(has(sdp, "a=ptime:10"), "Stereo offer lacks the 10 ms packetization time");
         require(has(sdp, "a=imageattr:96 send [x=[1280:1280],y=[720:720],fps=[60:60]]"),
                 "Offer lacks the Samsung video mode definition");
+        // H.264 below 4K: High at the level of the resolution on 96, the old Constrained Baseline on 97 as a fallback,
+        // each with the Samsung video mode line.
+        require(has(sdp, "a=fmtp:96 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64002a")
+                    && has(sdp, "a=rtpmap:97 H264/90000")
+                    && has(sdp, "a=fmtp:97 profile-level-id=42e01f;packetization-mode=1;level-asymmetry-allowed=1")
+                    && has(sdp, "a=imageattr:97 send [x=[1280:1280],y=[720:720],fps=[60:60]]")
+                    && gateway::hasValidSamsungGameModeImageAttribute(sdp, settings, 96)
+                    && gateway::hasValidSamsungGameModeImageAttribute(sdp, settings, 97),
+                "The H.264 offer lacks High with its level or the Baseline fallback");
+        {
+            auto uhd = gateway::defaultStreamSettings(3840, 2160, gateway::VideoCodec::H264);
+            const auto offer4k = offerFor(uhd);
+            require(has(offer4k, "profile-level-id=640034") && !has(offer4k, "a=rtpmap:97"),
+                    "4K H.264 must offer only High at its level");
+            auto hevc = gateway::defaultStreamSettings(1920, 1080, gateway::VideoCodec::HEVC);
+            require(!has(offerFor(hevc), "a=rtpmap:97"), "HEVC offers no H.264 fallback");
+        }
         require(has(sdp, "a=ssrc:42 cname:moonlight-webrtc") && has(sdp, "a=ssrc:43 cname:moonlight-webrtc"),
                 "Offer lacks the shared CNAME for both SSRCs");
         require(!has(sdp, "a=recvonly") && !has(sdp, "a=sendrecv"), "Media tracks must stay send-only");

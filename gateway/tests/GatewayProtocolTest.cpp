@@ -327,6 +327,22 @@ int main()
                 "4K imageattr validation failed");
         require(!gateway::hasValidSamsungGameModeImageAttribute(sdp720, settings1080),
                 "Mismatched imageattr was accepted");
+        // Below 4K an H.264 offer carries High (96) and the old Constrained Baseline (97) as a fallback; each payload
+        // type gets the same Samsung video mode line.
+        const std::string twoPayloads1080 = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96 97\r\na=" + imageAttribute1080
+            + "\r\na=" + gateway::samsungGameModeImageAttribute(settings1080, 97) + "\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
+        require(gateway::hasValidSamsungGameModeImageAttribute(twoPayloads1080, settings1080, 96)
+                    && gateway::hasValidSamsungGameModeImageAttribute(twoPayloads1080, settings1080, 97),
+                "One video mode line per offered payload type was rejected");
+        require(!gateway::hasValidSamsungGameModeImageAttribute(
+                    "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96 97\r\na=" + imageAttribute1080 + "\r\na="
+                        + gateway::samsungGameModeImageAttribute(settings720, 97) + "\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n",
+                    settings1080, 96)
+                    && !gateway::hasValidSamsungGameModeImageAttribute(
+                        "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=" + imageAttribute1080 + "\r\na=" + imageAttribute1080
+                            + "\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n",
+                        settings1080, 96),
+                "A second video mode line with other values, or a repeated one, was accepted");
 
         const std::string hevcSdp =
             "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n"
@@ -392,8 +408,19 @@ int main()
                     == "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=640034"
                     && gateway::h264FormatParameters(h264_4k30)
                         == "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=640033"
-                    && gateway::h264FormatParameters(settings1080) == std::nullopt,
-                "H.264 4K format parameters are incorrect");
+                    && gateway::h264FormatParameters(settings1080)
+                        == "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64002a"
+                    && gateway::h264FormatParameters(gateway::defaultStreamSettings(1280, 720, gateway::VideoCodec::H264))
+                        == "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64002a"
+                    && gateway::h264FormatParameters(gateway::defaultStreamSettings(2560, 1440, gateway::VideoCodec::H264))
+                        == "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=640033"
+                    && gateway::h264FormatParameters(settingsHevc1080) == std::nullopt,
+                "H.264 format parameters are not High at the level of each resolution (as WASM)");
+        require(gateway::offersH264Fallback(settings1080)
+                    && gateway::offersH264Fallback(gateway::defaultStreamSettings(2560, 1440, gateway::VideoCodec::H264))
+                    && !gateway::offersH264Fallback(h264_4k) && !gateway::offersH264Fallback(settingsHevc1080)
+                    && gateway::H264FallbackPayloadType == 97,
+                "Only H.264 below 4K offers the Constrained Baseline fallback");
         const std::string h264_4kSdp =
             "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n"
             "a=rtpmap:96 H264/90000\r\n"
@@ -415,8 +442,27 @@ int main()
                         "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n"
                         "a=fmtp:96 level-asymmetry-allowed=1;profile-level-id=640034\r\n",
                         h264_4k)
-                    && gateway::hasExpectedH264FormatParameters(h264Sdp, settings1080),
+                    && !gateway::hasExpectedH264FormatParameters(h264Sdp, settings1080),
                 "H.264 4K SDP answer validation is incorrect");
+        // The answer decides the payload type: High (96) when the TV took it, else the Baseline fallback (97).
+        const auto answer = [](const std::string& payloads, const std::string& lines) {
+            return "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF " + payloads + "\r\n" + lines + "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
+        };
+        const auto high = std::string("a=rtpmap:96 H264/90000\r\na=fmtp:96 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64001f\r\n");
+        const auto baseline = std::string("a=rtpmap:97 H264/90000\r\na=fmtp:97 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n");
+        require(gateway::negotiatedVideoPayloadType(answer("96 97", high + baseline), settings1080) == 96
+                    && gateway::negotiatedVideoPayloadType(answer("97", baseline), settings1080) == 97
+                    && gateway::negotiatedVideoPayloadType(
+                        answer("97", baseline), gateway::defaultStreamSettings(2560, 1440, gateway::VideoCodec::H264)) == 97
+                    && !gateway::negotiatedVideoPayloadType(answer("97", baseline), h264_4k)
+                    && !gateway::negotiatedVideoPayloadType(answer("98", "a=rtpmap:98 H264/90000\r\n"), settings1080)
+                    && gateway::negotiatedVideoPayloadType(h264_4kSdp, h264_4k) == 96
+                    && !gateway::negotiatedVideoPayloadType(h264_4k30Sdp, h264_4k),
+                "The negotiated H.264 payload type is wrong");
+        require(gateway::negotiatedVideoPayloadType(
+                    answer("96", "a=rtpmap:96 H265/90000\r\n"), settingsHevc1080) == 96
+                    && !gateway::negotiatedVideoPayloadType(answer("96", high), settingsHevc1080),
+                "The negotiated HEVC payload type is wrong");
         require(gateway::h264SdpProfileLevelId(h264_4kSdp, 96) == "640034"
                     && !gateway::h264SdpProfileLevelId(h264_4kSdp, 111)
                     && !gateway::h264SdpProfileLevelId(

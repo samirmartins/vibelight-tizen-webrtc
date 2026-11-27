@@ -88,3 +88,19 @@ test('losing capture neutralizes held input and ignores late movement, without r
   assert.ok(f.messages.some(m=>m.type==='pointer'&&m.buttons===0));const n=f.messages.length;
   f.surface.emit('mousemove',{movementX:10,buttons:0});assert.equal(f.messages.length,n);f.input.stop();assert.equal(f.document.listeners.size,0);
 });
+test('an H.264 offer below 4K with High and a Baseline fallback is accepted, and so is an answer that keeps only the fallback',()=>{
+  const audio='m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 stereo=1\r\n';
+  const settings={...defaults,width:1920,height:1080,fps:60,codec:'h264',hdr:false};
+  const offer='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96 97\r\na=rtpmap:96 H264/90000\r\n'+
+    'a=fmtp:96 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64002a\r\n'+
+    'a=rtpmap:97 H264/90000\r\na=fmtp:97 profile-level-id=42e01f;packetization-mode=1;level-asymmetry-allowed=1\r\n'+
+    'a=imageattr:96 send [x=[1920:1920],y=[1080:1080],fps=[60:60]]\r\na=imageattr:97 send [x=[1920:1920],y=[1080:1080],fps=[60:60]]\r\n'+audio;
+  verifyMediaSdp(offer,settings,{offer:true});
+  const both=offer.replace(/a=imageattr:[^\r]*\r\n/g,'').replace('64002a','64001f');
+  verifyMediaSdp(both,settings);
+  const fallback='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 97\r\na=rtpmap:97 H264/90000\r\n'+
+    'a=fmtp:97 profile-level-id=42e01f;packetization-mode=1;level-asymmetry-allowed=1\r\n'+audio;
+  verifyMediaSdp(fallback,settings);
+  assert.throws(()=>verifyMediaSdp(offer.replace('a=imageattr:96 send','a=imageattr:98 send'),settings,{offer:true}),/video mode/);
+  assert.throws(()=>verifyMediaSdp(offer.replace('a=rtpmap:97 H264','a=rtpmap:96 H264'),settings,{offer:true}),/Duplicate|negotiate/);
+});

@@ -676,7 +676,10 @@ private:
                 if (const auto currentSession = weakSession.lock();
                     currentSession && isCurrentSession(currentSession, sessionId)) {
                     const std::string sdp = std::string(description);
-                    if (!gateway::hasValidSamsungGameModeImageAttribute(sdp, settings)) {
+                    if (!gateway::hasValidSamsungGameModeImageAttribute(sdp, settings)
+                        || (gateway::offersH264Fallback(settings)
+                            && !gateway::hasValidSamsungGameModeImageAttribute(
+                                sdp, settings, gateway::H264FallbackPayloadType))) {
                         log("Samsung Game Mode SDP imageattr validation failed");
                         sendSessionStatus(currentSession,
                                           "error",
@@ -1745,6 +1748,7 @@ private:
 
         std::optional<int> numericApplicationId;
         std::string applicationTitle;
+        const auto& settings = request.settings;
         try {
             const auto applications = loadApplications();
             const auto application = std::ranges::find_if(
@@ -1779,17 +1783,17 @@ private:
 
         const auto sessionId = nextSessionId_.fetch_add(1, std::memory_order_relaxed);
         log("Validated session settings: app=" + applicationTitle + ", video="
-            + std::to_string(request.settings.width) + "x"
-            + std::to_string(request.settings.height) + "@"
-            + std::to_string(request.settings.fps) + ", codec="
-            + std::string(gateway::videoCodecName(request.settings.codec))
-            + ", bitrate=" + std::to_string(request.settings.bitrateKbps)
-            + " kbps, HDR=" + (request.settings.hdr ? "ON" : "OFF")
+            + std::to_string(settings.width) + "x"
+            + std::to_string(settings.height) + "@"
+            + std::to_string(settings.fps) + ", codec="
+            + std::string(gateway::videoCodecName(settings.codec))
+            + ", bitrate=" + std::to_string(settings.bitrateKbps)
+            + " kbps, HDR=" + (settings.hdr ? "ON" : "OFF")
             + ", audio=stereo 48000 Hz");
         {
             const std::lock_guard lock(session->streamMutex);
             session->sessionId = sessionId;
-            session->settings = request.settings;
+            session->settings = settings;
             session->applicationId = numericApplicationId;
             session->applicationTitle = applicationTitle;
             session->resumeOnly = resumeOnly;
@@ -1811,7 +1815,7 @@ private:
         sendSessionStatus(session, "starting");
         sendSessionStatus(session, "starting-webrtc");
         try {
-            createPeerConnection(session, sessionId, request.settings);
+            createPeerConnection(session, sessionId, settings);
         } catch (const std::exception& error) {
             log("Session startup failed: " + std::string(error.what()));
             sendSessionStatus(session, "error", error.what());
@@ -2209,21 +2213,30 @@ private:
         }
 
         log("Received SDP answer");
-        if (!gateway::hasExpectedVideoCodec(sdp, session->settings.codec, VideoPayloadType)
+        const bool videoCodecAnswered = gateway::hasExpectedVideoCodec(sdp, session->settings.codec, VideoPayloadType)
+            || (gateway::offersH264Fallback(session->settings)
+                && gateway::hasExpectedVideoCodec(sdp, gateway::VideoCodec::H264, gateway::H264FallbackPayloadType));
+        if (!videoCodecAnswered
             || !gateway::hasExpectedAudioLayout(sdp, session->settings, AudioPayloadType)) {
             sendSessionStatus(session, "error", "TV did not accept the selected video/audio format");
             session->requestStreamingStop();
             return;
         }
-        if (!gateway::hasExpectedHevcFormatParameters(
-                sdp, session->settings, VideoPayloadType)
-            || !gateway::hasExpectedH264FormatParameters(sdp, session->settings, VideoPayloadType)) {
-            log("Tizen rejected the requested HEVC Main10 SDP profile");
+        // H.264 below 4K: High on 96 when the TV took it, else the Constrained Baseline fallback on 97.
+        const auto videoPayloadType = gateway::negotiatedVideoPayloadType(sdp, session->settings);
+        if (!videoPayloadType) {
+            log("Tizen rejected the requested video SDP profile");
             sendSessionStatus(session,
                               "error",
-                              "Tizen did not negotiate HEVC Main10");
+                              session->settings.codec == gateway::VideoCodec::H264
+                                  ? "Tizen did not negotiate the H.264 profile" : "Tizen did not negotiate HEVC Main10");
             session->requestStreamingStop();
             return;
+        }
+        if (*videoPayloadType != VideoPayloadType) {
+            session->videoRtpConfiguration->payloadType = static_cast<std::uint8_t>(*videoPayloadType);
+            log("Tizen refused H.264 High; sending Constrained Baseline on payload type "
+                + std::to_string(*videoPayloadType));
         }
         if (session->settings.hdr) {
             if (session->settings.codec == gateway::VideoCodec::HEVC) {

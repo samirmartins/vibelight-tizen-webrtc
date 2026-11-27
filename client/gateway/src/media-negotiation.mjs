@@ -9,8 +9,10 @@ function section(sdp,kind) {
 function codec(section,name) {
   const mappings=section.lines.map(line=>/^a=rtpmap:(\d+) (\S+)$/i.exec(line)).filter(Boolean)
     .filter(match=>section.payloads.includes(match[1])&&match[2].toLowerCase()===name.toLowerCase());
-  if(mappings.length!==1)throw new Error('TV did not negotiate '+name);
-  const id=mappings[0][1],prefix='a=fmtp:'+id+' ';
+  if(!mappings.length)throw new Error('TV did not negotiate '+name);
+  if(new Set(mappings.map(match=>match[1])).size!==mappings.length)throw new Error('Duplicate codec mapping');
+  // Below 4K the gateway offers H.264 High and a Constrained Baseline fallback; the first one listed is the one used.
+  const id=section.payloads.find(payload=>mappings.some(match=>match[1]===payload)),prefix='a=fmtp:'+id+' ';
   const formats=section.lines.filter(line=>line.startsWith(prefix));
   if(formats.length>1)throw new Error('Duplicate codec parameters');
   const params=new Map();

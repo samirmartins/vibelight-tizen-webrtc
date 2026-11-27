@@ -1,7 +1,9 @@
 #include "webrtc/SamsungSdp.h"
 #include "media/OpusLayout.h"
 
+#include <algorithm>
 #include <charconv>
+#include <vector>
 #include <stdexcept>
 
 namespace gateway {
@@ -115,27 +117,32 @@ bool hasValidSamsungGameModeImageAttribute(std::string_view sdp,
         }
     }
 
-    const auto expected = samsungGameModeSdpLine(settings, payloadType);
-    const auto attributePosition = sdp.find(expected);
-    if (attributePosition == std::string_view::npos
-        || sdp.find(expected, attributePosition + expected.size()) != std::string_view::npos
-        || sdp.find("a=imageattr:") != attributePosition
-        || sdp.find("a=imageattr:", attributePosition + 1) != std::string_view::npos) {
-        return false;
-    }
-
-    const bool completeLine =
-        (attributePosition == 0 || sdp.substr(attributePosition - 2, 2) == "\r\n")
-        && sdp.substr(attributePosition + expected.size(), 2) == "\r\n";
     const auto videoPosition = sdp.find("m=video ");
-    const auto nextMediaPosition = videoPosition == std::string_view::npos
-        ? std::string_view::npos
-        : sdp.find("\r\nm=", videoPosition + 1);
-
-    return completeLine && videoPosition != std::string_view::npos
-        && attributePosition > videoPosition
-        && (nextMediaPosition == std::string_view::npos
-            || attributePosition < nextMediaPosition);
+    if (videoPosition == std::string_view::npos) return false;
+    const auto nextMediaPosition = sdp.find("\r\nm=", videoPosition + 1);
+    const auto expected = samsungGameModeSdpLine(settings, payloadType);
+    // Every video mode line is a whole line in the video section, carries the requested mode, and names its payload
+    // type once; the one asked for must be among them.
+    int found = 0;
+    std::vector<std::string> seen;
+    for (auto position = sdp.find("a=imageattr:"); position != std::string_view::npos;
+         position = sdp.find("a=imageattr:", position + 1)) {
+        if (position != 0 && sdp.substr(position - 2, 2) != "\r\n") return false;
+        if (position < videoPosition
+            || (nextMediaPosition != std::string_view::npos && position > nextMediaPosition)) return false;
+        const auto end = sdp.find("\r\n", position);
+        if (end == std::string_view::npos) return false;
+        const auto line = sdp.substr(position, end - position);
+        const auto digits = line.substr(12, line.find(' ') == std::string_view::npos ? 0 : line.find(' ') - 12);
+        int other = 0;
+        const auto parsed = std::from_chars(digits.data(), digits.data() + digits.size(), other);
+        if (digits.empty() || parsed.ec != std::errc{} || parsed.ptr != digits.data() + digits.size()) return false;
+        if (line != samsungGameModeSdpLine(settings, other)) return false;
+        if (std::find(seen.begin(), seen.end(), std::string(digits)) != seen.end()) return false;
+        seen.emplace_back(digits);
+        if (line == expected) ++found;
+    }
+    return found == 1;
 }
 
 bool hasExpectedVideoCodec(std::string_view sdp,
@@ -169,10 +176,15 @@ bool hasExpectedAudioLayout(std::string_view sdp, const StreamSettings& settings
         && formatParameter(section, payloadType, "channel_mapping") == layout.sdpMapping;
 }
 
+bool offersH264Fallback(const StreamSettings& settings) {
+    return settings.codec == VideoCodec::H264 && settings.width != 3840;
+}
+// The levels WASM declares to the Samsung decoder (wasmplayer.cpp): 4.2 up to 1080p60, 5.1 at 1440p60; 4K keeps 5.1/5.2.
 std::optional<std::string> h264FormatParameters(const StreamSettings& settings) {
-    if (settings.codec != VideoCodec::H264 || settings.width != 3840) return std::nullopt;
-    return "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id="
-        + std::string(settings.fps == 30 ? "640033" : "640034");
+    if (settings.codec != VideoCodec::H264) return std::nullopt;
+    const char* level = settings.width == 3840 ? (settings.fps == 30 ? "640033" : "640034")
+        : settings.width == 2560 ? "640033" : "64002a";
+    return "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=" + std::string(level);
 }
 std::optional<std::string_view> h264SdpProfileLevelId(std::string_view sdp, int payloadType)
 {
@@ -188,6 +200,9 @@ bool hasExpectedH264FormatParameters(std::string_view sdp, const StreamSettings&
     if (!h264FormatParameters(settings)) return true;
     const auto section = videoSection(sdp);
     const auto profile = h264SdpProfileLevelId(sdp, payloadType);
+    // Below 4K any High answer will do (the TV states its own receive level); 4K needs the level of the stream.
+    if (profile && settings.width != 3840)
+        return profile->substr(0, 2) == "64" && formatParameter(section, payloadType, "packetization-mode") == "1";
     if (!profile || profile->substr(0, 4) != "6400") return false;
     int level = 0;
     const auto value = profile->substr(4);
@@ -276,6 +291,21 @@ std::optional<int> videoExtensionId(std::string_view sdp, std::string_view uri)
             break;
         }
         section.remove_prefix(lineEnd + 2);
+    }
+    return std::nullopt;
+}
+
+std::optional<int> negotiatedVideoPayloadType(std::string_view answer, const StreamSettings& settings)
+{
+    constexpr int primary = 96;
+    if (hasExpectedVideoCodec(answer, settings.codec, primary)
+        && hasExpectedH264FormatParameters(answer, settings, primary)
+        && hasExpectedHevcFormatParameters(answer, settings, primary)) {
+        return primary;
+    }
+    if (offersH264Fallback(settings) && hasExpectedVideoCodec(answer, VideoCodec::H264, H264FallbackPayloadType)
+        && formatParameter(videoSection(answer), H264FallbackPayloadType, "packetization-mode") == "1") {
+        return H264FallbackPayloadType;
     }
     return std::nullopt;
 }

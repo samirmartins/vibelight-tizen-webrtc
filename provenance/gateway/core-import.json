@@ -1450,7 +1450,7 @@
     {
       "destination": "client/gateway/src/media-negotiation.mjs",
       "reason": "Reject duplicate or slower-than-10 ms stereo packetization attributes in the offer while allowing an absent attribute.",
-      "sha256": "5fb6e40a1bae9a13d3bd513dd4ec401105a5e635b0198e7a660269a17fbd3714"
+      "sha256": "2b45e1fb9491a113e6a34dcaff8f523212fb30461cf9611e81e3b1ec29ef5a10"
     },
     {
       "destination": "client/gateway/src/native-websocket.mjs",
@@ -1515,7 +1515,7 @@
     {
       "destination": "gateway/src/main.cpp",
       "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared factory and apply the negotiated playout-delay; keep the process out of Windows background throttling during a Moonlight session; no diagnostic-only profile logging.",
-      "sha256": "93e907c4d63a33c7f3e07b3505b8e7b9e8da54cf2608f997e7dbb2df2b6aa418"
+      "sha256": "e773a3759db2245de5f08c14704d7b09c83e21463d0de270704fd64c2cc61319"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -1575,17 +1575,17 @@
     {
       "destination": "gateway/src/webrtc/SamsungSdp.cpp",
       "reason": "Generate and validate H.264 4K profile-level-id/packetization parameters.",
-      "sha256": "6de356a2fa0b2712260dd2fdae0f425381665d4b36e7dccc212c674805f23f5b"
+      "sha256": "73592ec638c834b9fbc2f317b0eb210361a247fd4b981a621e04ef1ebf704b3b"
     },
     {
       "destination": "gateway/src/webrtc/SamsungSdp.h",
       "reason": "Declare the H.264 format parameter helpers.",
-      "sha256": "90e0598fc8a923b9715c2e24f04ef20bbc70a9f9341f9659222593a34f31220f"
+      "sha256": "0376eed41713ffa67b77831cdac0f1265948428f42355b1c15b5cfd791f15590"
     },
     {
       "destination": "gateway/tests/GatewayProtocolTest.cpp",
       "reason": "Cover H.264 4K SDP, refreshRateX100 and connection-status payloads.",
-      "sha256": "1012375b562aedfa138123663de38e64e2d0118267b5f82f2dcea24d34952faf"
+      "sha256": "380dd47e18bef44b16514afebc7d53a4c41a27aa571a8b219456ac31671dbbdd"
     },
     {
       "destination": "gateway/tests/MoonlightInputBridgeV2Test.cpp",
@@ -1679,7 +1679,7 @@
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.cpp",
-      "sha256": "648e8ffbc777ae04974d8530400857104921eb143c7b0045e34c339c25d591e6",
+      "sha256": "c928afa6d5bccdcd69c7e974cee75142909c9bee1fe7e4c37a40912637ab4674",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Return owned AV1 fragments directly, preserving RTP framing. Build the production tracks in one place, offer and apply the playout-delay extension."
     },
     {
@@ -1775,7 +1775,7 @@
     },
     {
       "destination": "client/gateway/tests/codec-controls-parity.test.mjs",
-      "sha256": "adf0c492b175c4e823a1d1df097c66386b2da812bedac835f3e83dd4766dcf36",
+      "sha256": "89365781a42a86659efc2df46a0f232cac6e3a1ca6d961654cd3a806a310cbfe",
       "note": "Consumer checks for the codec/profile matrix, mapping/tuning sessions, pointer capture, key repeat and UTF-8 composition."
     },
     {
@@ -2381,7 +2381,7 @@
     {
       "destination": "gateway/tests/WebRtcMediaTracksTest.cpp",
       "note": "Check the production SDP, SSRC/payload identity, per-track stream ids, playout-delay offer and HDR color-space offer produced by the shared track factory.",
-      "sha256": "d8a9ca4624b25980dcab6e2c1d9b1ea8d0e9fdfb914ed684b46224ae23a5785d"
+      "sha256": "e60edb51de253f8ca52c86dce308dfb842f16979da66018bdbe5d36517b60334"
     },
     {
       "destination": "gateway/src/platform/StreamingProcessPolicy.h",

@@ -59,14 +59,18 @@ WebRtcMediaTracks addWebRtcMediaTracks(rtc::PeerConnection& peerConnection,
     } else if (settings.codec == VideoCodec::AV1) {
         video.addAV1Codec(WebRtcVideoPayloadType, "profile=0;level-idx=13;tier=0");
     } else {
-        if (const auto parameters = h264FormatParameters(settings))
-            video.addH264Codec(WebRtcVideoPayloadType, parameters);
-        else video.addH264Codec(WebRtcVideoPayloadType);
+        video.addH264Codec(WebRtcVideoPayloadType, h264FormatParameters(settings));
+        // Below 4K the former offer (Constrained Baseline 3.1) stays as a fallback in case the TV refuses High.
+        if (offersH264Fallback(settings)) video.addH264Codec(H264FallbackPayloadType);
     }
-    // libdatachannel adds goog-remb to every video codec; the gateway never reads REMB, so the TV is not asked to
-    // estimate it for every packet (release 0.1.2, CPU study A2). NACK and PLI stay.
-    if (auto* map = video.rtpMap(WebRtcVideoPayloadType)) map->removeFeedback("goog-remb");
-    video.addAttribute(samsungGameModeImageAttribute(settings, WebRtcVideoPayloadType));
+    for (const int payloadType : {int(WebRtcVideoPayloadType), H264FallbackPayloadType}) {
+        if (!video.hasPayloadType(payloadType)) continue;
+        auto* map = video.rtpMap(payloadType);
+        // libdatachannel adds goog-remb to every video codec; the gateway never reads REMB, so the TV is not asked to
+        // estimate it for every packet (release 0.1.2, CPU study A2). NACK and PLI stay.
+        map->removeFeedback("goog-remb");
+        video.addAttribute(samsungGameModeImageAttribute(settings, payloadType));
+    }
     video.addExtMap(rtc::Description::Entry::ExtMap(
         PreferredWebRtcPlayoutDelayExtensionId, std::string(WebRtcPlayoutDelayExtensionUri)));
     if (settings.hdr) {
