@@ -159,8 +159,8 @@ bool configureVideoPlayoutDelay(
     }
     rtpConfiguration->playoutDelayId = static_cast<std::uint8_t>(*id);
     // The extension counts in 10 ms units.
-    rtpConfiguration->playoutDelayMin = WebRtcPlayoutDelayMs / 10;
-    rtpConfiguration->playoutDelayMax = WebRtcPlayoutDelayMs / 10;
+    rtpConfiguration->playoutDelayMin = WebRtcPlayoutDelayMinMs / 10;
+    rtpConfiguration->playoutDelayMax = WebRtcPlayoutDelayMaxMs / 10;
     return true;
 }
 

@@ -176,10 +176,12 @@ test('receiver playout hints request the lowest delay when the engine exposes th
   assert.equal(applyLowLatencyPlayout(receiver),true);
   assert.equal(receiver.jitterBufferTarget,0);
   assert.equal(receiver.playoutDelayHint,0);
-  // Video keeps a 10 ms floor so decoded frames are spaced by their timestamps instead of one dropped per vsync.
+  // Video asks for no floor: with the gateway's playout delay (min 0, max 50 ms) the browser uses its low-latency
+  // renderer, and any floor above zero would switch that renderer off (0.1.2, user decision).
+  assert.equal(VIDEO_PLAYOUT_FLOOR_MS,0);
   const video={jitterBufferTarget:180,playoutDelayHint:.25};
   assert.equal(applyLowLatencyPlayout(video,VIDEO_PLAYOUT_FLOOR_MS),true);
-  assert.equal(video.jitterBufferTarget,10);assert.equal(video.playoutDelayHint,0.01);
+  assert.equal(video.jitterBufferTarget,0);assert.equal(video.playoutDelayHint,0);
   const readOnly={get jitterBufferTarget(){return 120;},set jitterBufferTarget(_){throw new Error('read-only');},
     get playoutDelayHint(){return .1;},set playoutDelayHint(_){throw new Error('read-only');}};
   assert.doesNotThrow(()=>applyLowLatencyPlayout(readOnly));
@@ -194,7 +196,7 @@ for(const first of ['video','audio']) test(`media keeps native A/V grouping when
   peer.ontrack({track:first==='video'?image:audio,receiver:first==='video'?videoReceiver:audioReceiver});
   assert.equal(video.srcObject,null);
   peer.ontrack({track:first==='video'?audio:image,receiver:first==='video'?audioReceiver:videoReceiver});
-  assert.equal(videoReceiver.jitterBufferTarget,10);assert.equal(videoReceiver.playoutDelayHint,0.01);
+  assert.equal(videoReceiver.jitterBufferTarget,0);assert.equal(videoReceiver.playoutDelayHint,0);
   assert.equal(audioReceiver.jitterBufferTarget,0);assert.equal(audioReceiver.playoutDelayHint,0);
   assert.equal(video.srcObject,result.stream);
   assert.deepEqual(video.srcObject.getVideoTracks(),[image]);

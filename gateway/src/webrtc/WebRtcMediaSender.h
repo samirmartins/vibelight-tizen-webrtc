@@ -24,9 +24,12 @@ inline constexpr int PreferredWebRtcColorSpaceExtensionId = 9;
 inline constexpr std::string_view WebRtcPlayoutDelayExtensionUri =
     "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay";
 inline constexpr int PreferredWebRtcPlayoutDelayExtensionId = 10;
-// Fixed receiver playout delay (min = max) requested through the extension, in ms. Zero left the TV renderer no slack:
-// frames decoded 2.8 ms apart landed in the same vsync and one was dropped (about 10% of the frames on the TV).
-inline constexpr int WebRtcPlayoutDelayMs = 10;
+// Receiver playout delay requested through the extension, in ms. Min 0 with a max above 0 selects the browser's
+// low-latency renderer (the cloud gaming path): each frame is shown as soon as it is ready and frames that land in the
+// same vsync wait in a short queue instead of being dropped; only a queue longer than max (about 3 frames) is trimmed.
+// Before 0.1.2: min = max = 10 ms, which kept the standard renderer and its drops (user decision 26/11/2026).
+inline constexpr int WebRtcPlayoutDelayMinMs = 0;
+inline constexpr int WebRtcPlayoutDelayMaxMs = 50;
 
 inline constexpr std::uint8_t WebRtcVideoPayloadType = 96;
 inline constexpr std::uint8_t WebRtcAudioPayloadType = 111;

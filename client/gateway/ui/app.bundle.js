@@ -7409,7 +7409,7 @@
       const { verifyMediaSdp, requestSurroundAnswer } = __require2("client/gateway/src/media-negotiation.mjs");
       const { playoutExtensionNegotiated } = __require2("client/gateway/src/media-facts.mjs");
       const LOW_LATENCY_PLAYOUT_HINT = 0;
-      const VIDEO_PLAYOUT_FLOOR_MS = 10;
+      const VIDEO_PLAYOUT_FLOOR_MS = 0;
       function applyLowLatencyPlayout(receiver, floorMs = LOW_LATENCY_PLAYOUT_HINT) {
         if (!receiver) return false;
         let applied = false;

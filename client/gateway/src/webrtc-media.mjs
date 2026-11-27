@@ -4,8 +4,9 @@ import {playoutExtensionNegotiated} from './media-facts.mjs';
 // A receiver hint, not an adaptive jitter ceiling. Zero asks the browser for
 // the lowest playout delay it is willing to honor; a browser may clamp or ignore it.
 export const LOW_LATENCY_PLAYOUT_HINT=0;
-// The video receiver keeps this floor (matches the gateway's playout-delay extension); audio keeps the lowest hint.
-export const VIDEO_PLAYOUT_FLOOR_MS=10;
+// No video floor either: the gateway's playout delay (min 0, max 50 ms) selects the browser's low-latency renderer,
+// and a floor above zero would switch it off (0.1.2). Audio keeps the lowest hint too.
+export const VIDEO_PLAYOUT_FLOOR_MS=0;
 export function applyLowLatencyPlayout(receiver,floorMs=LOW_LATENCY_PLAYOUT_HINT){
   if(!receiver)return false;
   let applied=false;
