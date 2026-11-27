@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file.
 
+## v0.1.2
+
+Released 2026-11-26. Changes since v0.1.1. See the [release notes](RELEASE_NOTES.md) for the concise summary.
+
+### Changed
+
+- One widget instead of two. It asks the TV for Samsung's WebRTC game mode, as the ForceGM widget did, and replaces
+  either widget of v0.1.0 or v0.1.1. In a TV test at 1440p, game mode lowered the TV CPU from 93% to 70% on average and
+  dropped about 78% fewer frames.
+- 1440p and 4K start at lower bitrates: 30/40 Mbps and 40/50 Mbps at 30/60 FPS, within the about 50 Mbps Samsung
+  documents for WebRTC game streaming. Other resolutions and manual values are unchanged.
+- 1440p is marked Experimental: Samsung does not list it for WebRTC. Choosing it says so once.
+- In-game statistics are lighter: they sample every 2 s and measure each video frame only when Settings → Diagnosis →
+  Frame details is on.
+- The gateway offers AES-128-GCM first for the stream encryption and no longer asks the TV for a bandwidth estimate it
+  never used, so the TV has less to do per packet.
+- The gateway window checks for a new version by default. You can still turn it off.
+
+### Added
+
+- Frame details, under Settings → Diagnosis: measures every video frame (send cadence and frame size) while statistics
+  are on.
+- The diagnosis records the TV browser's decoder, the screen and page size and the stream ciphers, under Decoder and
+  screen.
+
+### Fixed
+
+- Coming back from Settings, the PC library no longer stays on "Checking PC".
+- The Wake-on-LAN step in the gateway window no longer warns while the PC's network adapter is simply not known yet,
+  also after the gateway is stopped and started.
+
 ## v0.1.1
 
 Released 2026-11-26. Changes since v0.1.0. See the [release notes](RELEASE_NOTES.md) for the concise summary.

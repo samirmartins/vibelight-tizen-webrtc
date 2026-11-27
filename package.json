@@ -1,6 +1,6 @@
 {
   "name": "vibelight-webrtc-local-tools",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "license": "GPL-3.0-only",
   "description": "Pinned local JavaScript tooling; no publish or product runtime dependency",

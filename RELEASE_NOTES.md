@@ -1,22 +1,23 @@
-# VibeLight WebRTC v0.1.1
+# VibeLight WebRTC v0.1.2
 
 **Very experimental.** For a client that just works, use
 [VibeLight (WASM)](https://github.com/samirmartins/vibelight-tizen).
 
 ## What's new
 
-- Smaller widgets: Wake-on-LAN has its own module, without OpenSSL, curl or streaming code. Wake with it has not been
-  confirmed on a TV yet.
-- License texts included inside the widgets and the gateway.
+- One widget, with Samsung's WebRTC game mode on: in a 1440p TV test the TV CPU fell from 93% to 70% and far fewer
+  frames were dropped. It replaces the Normal or ForceGM widget.
+- Lower default bitrates for 1440p and 4K, within what Samsung documents for WebRTC; 1440p is marked Experimental.
+- Lighter statistics, and the diagnosis now shows the decoder, the screen size and the stream ciphers.
+- The library no longer stays on "Checking PC" after Settings; the gateway checks for new versions by default.
 
 ## Downloads
 
-- **Normal:** standard build.
-- **ForceGM:** same features, with a request to enable TV panel Game Mode.
+- **Widget:** the TV app, with Samsung's WebRTC game mode on.
 - **Gateway:** the Windows program that connects VibeShine to the TV. Run it on the PC with VibeShine.
 
 ## Installation
 
-Download the gateway and one of the `.wgt` files below. Install the widget on the TV as described in the
+Download the gateway and the `.wgt` file below. Install the widget on the TV as described in the
 [VibeLight installation guide](https://github.com/samirmartins/vibelight-tizen/blob/master/INSTALLATION.md), then pair the TV
 in the gateway.

@@ -1600,7 +1600,7 @@
     {
       "destination": "gateway/vcpkg.json",
       "reason": "Add dav1d for AV1 sequence-header parsing.",
-      "sha256": "3b846b622de815e192abe617dfc0ad08bae0212a94303fcc252a053c336e8c12"
+      "sha256": "7df31c6b92d7f7f05480bd5c25e89630755560406569595c01949cb0a113e82d"
     },
     {
       "destination": "client/gateway/src/lan-discovery.mjs",
@@ -2202,7 +2202,7 @@
     {
       "destination": "packaging/config.xml",
       "note": "Corrected own package VibeLightR (ten alphanumeric characters) and app VibeLightR.WebRTC; preserve Tizen 5.5, privileges, visible name, widget URI and version. Since 0.1.2 the only widget asks for Samsung game mode (use.game.mode true).",
-      "sha256": "5f5c3b225d14bc9a6891290888b6aa5b81d09c1bcef5f8f716c8132ca7a3b4b5"
+      "sha256": "00bec3b7cb60cc85b76fca51a20974db07fcbf3a42a64b875c24e4a85c0c68ab"
     },
     {
       "destination": "packaging/web-runtime.json",
@@ -2212,12 +2212,12 @@
     {
       "destination": "package.json",
       "note": "Private local Node 18+ development tooling with exact esbuild 0.25.12 and Acorn 8.15.0; not a TV runtime dependency or publication package.",
-      "sha256": "51906675ccd33428a3a505acf49fbaca63104bd1abd495e34cb34ab3a72b8c52"
+      "sha256": "f85a1cb10628018705b88235cfc2dbd972fa3280c63bb4039c70d32d4e58a510"
     },
     {
       "destination": "package-lock.json",
       "note": "npm integrity/platform lock for exact MIT tooling dependencies; installed locally with scripts disabled, no system installation.",
-      "sha256": "2fcdad30d65ec2071815f00a29ab8d559c448e3b74b600060b67d23c1acd3f72"
+      "sha256": "121116896597d48cf0869d1ba19cedf888fb94e6094d051b5372751a438cba3b"
     },
     {
       "destination": "licenses/build-tools/esbuild-LICENSE.txt",
