@@ -78,6 +78,17 @@ int main()
                 "Offer lacks the shared CNAME for both SSRCs");
         require(!has(sdp, "a=recvonly") && !has(sdp, "a=sendrecv"), "Media tracks must stay send-only");
 
+        // Loss repair and keyframe requests stay; the receiver bandwidth estimate (REMB) is not offered, because the
+        // gateway never reads it and the TV would compute it for every packet (0.1.2, CPU study A2).
+        for (const auto codec : {gateway::VideoCodec::H264, gateway::VideoCodec::HEVC, gateway::VideoCodec::AV1}) {
+            auto codecSettings = gateway::defaultStreamSettings();
+            codecSettings.codec = codec;
+            const auto offer = codec == gateway::VideoCodec::H264 ? sdp : offerFor(codecSettings);
+            require(has(offer, "a=rtcp-fb:96 nack\r\n") && has(offer, "a=rtcp-fb:96 nack pli"),
+                    "The video offer lost NACK or PLI feedback");
+            require(!has(offer, "goog-remb"), "The video offer still asks the TV for REMB");
+        }
+
         // Separate stream ids keep libwebrtc's A/V synchronizer from delaying
         // video to match the audio jitter buffer; the reference clients play
         // the two streams independently. Same CNAME stays for RTCP.

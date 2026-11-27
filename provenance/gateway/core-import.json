@@ -1679,7 +1679,7 @@
     },
     {
       "destination": "gateway/src/webrtc/WebRtcMediaSender.cpp",
-      "sha256": "0bf2c529e48b3cc39012cd1830b5f4f5c33971c3216ebb806139be5c0d399ae2",
+      "sha256": "4e7298950ef46d7b801fcdf44cc253f45a7707e8687256fe176c27708d731599",
       "reason": "Transfer owned video payloads without a second complete-frame copy; preserve byte views and diagnostic sizes. Return owned AV1 fragments directly, preserving RTP framing. Build the production tracks in one place, offer and apply the playout-delay extension."
     },
     {
@@ -2381,7 +2381,7 @@
     {
       "destination": "gateway/tests/WebRtcMediaTracksTest.cpp",
       "note": "Check the production SDP, SSRC/payload identity, per-track stream ids, playout-delay offer and HDR color-space offer produced by the shared track factory.",
-      "sha256": "c19da2d5075c8149a17a4167b4e72ab3c32822ec6a6a0529d9436e0b3a8fb912"
+      "sha256": "d8a9ca4624b25980dcab6e2c1d9b1ea8d0e9fdfb914ed684b46224ae23a5785d"
     },
     {
       "destination": "gateway/src/platform/StreamingProcessPolicy.h",

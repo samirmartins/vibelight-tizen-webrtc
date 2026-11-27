@@ -63,6 +63,9 @@ WebRtcMediaTracks addWebRtcMediaTracks(rtc::PeerConnection& peerConnection,
             video.addH264Codec(WebRtcVideoPayloadType, parameters);
         else video.addH264Codec(WebRtcVideoPayloadType);
     }
+    // libdatachannel adds goog-remb to every video codec; the gateway never reads REMB, so the TV is not asked to
+    // estimate it for every packet (release 0.1.2, CPU study A2). NACK and PLI stay.
+    if (auto* map = video.rtpMap(WebRtcVideoPayloadType)) map->removeFeedback("goog-remb");
     video.addAttribute(samsungGameModeImageAttribute(settings, WebRtcVideoPayloadType));
     video.addExtMap(rtc::Description::Entry::ExtMap(
         PreferredWebRtcPlayoutDelayExtensionId, std::string(WebRtcPlayoutDelayExtensionUri)));
