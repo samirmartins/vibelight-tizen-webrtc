@@ -33,9 +33,9 @@ function check(name,value){checks.push({name,value});}
     assert(byId('selectResolution').textContent.includes('1920 x 1080'),'default resolution label');
     assert(byId('selectFramerate').textContent==='60 FPS','default framerate');
     assert(byId('selectBitrate').textContent==='30 Mbps','default bitrate label');
-    assert(byId('selectCodec').textContent==='H.264','default codec');
+    assert(byId('selectCodec').textContent==='HEVC','default codec (HEVC since 0.1.2)');
     assert(byId('hdrModeSwitch').checked===false&&byId('fullRangeSwitch').checked===false,'default switches off');
-    check('defaults','1920x1080/60/30000/h264');
+    check('defaults','1920x1080/60/30000/hevc');
 
     // 1440p carries the same Experimental badge as surround audio; the chosen label shows the resolution only.
     const qhd=d.querySelector('.videoResolutionMenu .mdl-menu__item[data-value="2560:1440"]');

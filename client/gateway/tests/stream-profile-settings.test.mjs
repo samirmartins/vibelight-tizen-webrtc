@@ -8,7 +8,7 @@ import {globalValues,applyProfile,profileSuffix} from '../src/stream-profile-set
 const storage=()=>{const data=new Map();return {getItem:key=>data.has(key)?data.get(key):null,setItem:(key,value)=>data.set(key,String(value))};};
 
 test('the Settings values are read in the shape the profile model uses',()=>{
-  assert.deepEqual(globalValues({...defaults}),{resolution:'1920:1080',frameRate:'60',bitrate:30,codec:'H264',hdr:false,audio:'Stereo'});
+  assert.deepEqual(globalValues({...defaults}),{resolution:'1920:1080',frameRate:'60',bitrate:30,codec:'HEVC',hdr:false,audio:'Stereo'});
   assert.deepEqual(globalValues({...defaults,width:3840,height:2160,fps:30,bitrateKbps:80500,codec:'av1',hdr:true,audioChannels:8}),
     {resolution:'3840:2160',frameRate:'30',bitrate:80.5,codec:'AV1',hdr:true,audio:'71Surround'});
   assert.equal(globalValues({...defaults,audioChannels:6}).audio,'51Surround');
@@ -41,7 +41,7 @@ test('a game profile wins over a PC profile field by field and reaches a valid s
 test('half-bitrate steps and HDR over H.264 follow the release rules',()=>{
   const profiles=createStreamProfiles(storage());
   profiles.setHost('pc-a',{bitrate:12.5});
-  const prefs={...defaults,hdr:true};
+  const prefs={...defaults,codec:'h264',hdr:true};
   const effective=profiles.effective('pc-a','1',globalValues(prefs));
   const settings=applyProfile(prefs,effective);
   assert.equal(settings.bitrateKbps,12500);
@@ -52,7 +52,7 @@ test('half-bitrate steps and HDR over H.264 follow the release rules',()=>{
 test('the start message names the origin, the fields and the notes like the release',()=>{
   const profiles=createStreamProfiles(storage());
   profiles.setGame('pc-a','7',{resolution:'1280:720',bitrate:25});
-  const prefs={...defaults,hdr:true};
+  const prefs={...defaults,codec:'h264',hdr:true};
   const effective=profiles.effective('pc-a','7',globalValues(prefs));
   assert.equal(profileSuffix(effective),' · Game profile: 720p · 25 Mbps · HDR is off in this profile: it needs HEVC or AV1.');
   profiles.clearGame('pc-a','7');profiles.setHost('pc-a',{codec:'HEVC',audio:'71Surround'});

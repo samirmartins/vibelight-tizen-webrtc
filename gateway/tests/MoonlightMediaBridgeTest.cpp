@@ -1,5 +1,6 @@
 #include "media/HevcSpsParser.h"
 #include "moonlight/MoonlightMediaBridge.h"
+#include "moonlight/MoonlightVideoProfile.h"
 
 #include <algorithm>
 #include <array>
@@ -266,9 +267,33 @@ void checkKeyframeRequestCoalescing(bool diagnosticsEnabled)
 
 } // namespace
 
+// HEVC is the default since 0.1.2; a PC that does not advertise HEVC starts in H.264 instead (user decision 26/11).
+void checkHostCodecFallback()
+{
+    using gateway::moonlight::settingsForHostCodecs;
+    auto hevc = gateway::defaultStreamSettings(1920, 1080, gateway::VideoCodec::HEVC);
+    const auto fallback = settingsForHostCodecs(hevc, SCM_H264);
+    if (fallback.codec != gateway::VideoCodec::H264 || fallback.width != 1920 || fallback.bitrateKbps != hevc.bitrateKbps)
+        throw std::runtime_error("HEVC without host HEVC support did not fall back to H.264 with the same settings");
+    if (settingsForHostCodecs(hevc, SCM_H264 | SCM_HEVC).codec != gateway::VideoCodec::HEVC)
+        throw std::runtime_error("HEVC changed although the host advertises it");
+    if (settingsForHostCodecs(hevc, 0).codec != gateway::VideoCodec::HEVC)
+        throw std::runtime_error("An unknown host codec list must not change the request");
+    auto hdr = gateway::defaultStreamSettings(1920, 1080, gateway::VideoCodec::HEVC);
+    hdr.hdr = true;
+    if (settingsForHostCodecs(hdr, SCM_H264).codec != gateway::VideoCodec::HEVC)
+        throw std::runtime_error("HDR keeps its own Main10 check and is never turned into H.264");
+    auto av1 = gateway::defaultStreamSettings(1920, 1080, gateway::VideoCodec::AV1);
+    auto h264 = gateway::defaultStreamSettings(1920, 1080);
+    if (settingsForHostCodecs(av1, SCM_H264).codec != gateway::VideoCodec::AV1
+        || settingsForHostCodecs(h264, SCM_HEVC).codec != gateway::VideoCodec::H264)
+        throw std::runtime_error("Only HEVC falls back");
+}
+
 int main()
 {
     try {
+        checkHostCodecFallback();
         checkKeyframeRequestCoalescing(false);
         checkKeyframeRequestCoalescing(true);
         RecordingMediaSender sender;

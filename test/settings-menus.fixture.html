@@ -73,8 +73,9 @@ function assert(ok,message){if(!ok)throw Error(message);}
   await press(DOWN);assert(d.activeElement.id==='selectCodec','Down reaches the codec');
   await press(ACCEPT);await wait(120);
   assert(current()===views.SelectCodecMenu&&visible('videoCodecMenu'),'Accept opens the codec list');
-  await press(DOWN);await press(ACCEPT);await wait(250);
-  assert(saved().codec==='hevc','Down then Accept chooses HEVC');
+  // HEVC is the default since 0.1.2; Up then Accept chooses H.264 above it.
+  await press(UP);await press(ACCEPT);await wait(250);
+  assert(saved().codec==='h264','Up then Accept chooses H.264');
   assert(current()===views.BasicSettings,'the pane is current after the codec list');
   checks.push('codec list');
 

@@ -45,7 +45,7 @@ test('mapping, tuning, errors and entry helpers work without post-Chromium-69 Ob
 test('surround SDP negotiation preserves the selected layout without Array.prototype.at',()=>{
   const ctx=modules(),get=ctx.__testRequire;
   get('client/gateway/src/compatibility.mjs').installGlobalThis(ctx);
-  const settings={...get('client/gateway/src/preferences.mjs').defaults,audioChannels:6};
+  const settings={...get('client/gateway/src/preferences.mjs').defaults,codec:'h264',audioChannels:6};
   const offer='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 H264/90000\r\na=imageattr:96 send [x=[1920:1920],y=[1080:1080],fps=[60:60]]\r\nm=audio 9 UDP/TLS/RTP/SAVPF 112\r\na=mid:audio\r\na=rtpmap:112 multiopus/48000/6\r\na=fmtp:112 num_streams=6;coupled_streams=0;channel_mapping=0,1,2,3,4,5\r\n';
   const answer='v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=mid:audio\r\na=rtpmap:111 opus/48000/2\r\n';
   const result=get('client/gateway/src/media-negotiation.mjs').requestSurroundAnswer(answer,offer,settings);

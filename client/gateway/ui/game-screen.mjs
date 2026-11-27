@@ -84,6 +84,8 @@ export class GameScreen {
     this.startup.suffix=suffix;
     this.startup.begin();
     const media=(this.factories.media??((v,gw)=>new WebRtcMedia(v,message=>gw.send(message),channel=>this.input.channel(channel))))(video,this.gateway);
+    // HEVC is the default since 0.1.2; a PC without it streams in H.264 and the player is told once.
+    media.onCodecFallback=()=>this.toast('This PC does not encode HEVC. Streaming in H.264.',5000);
     const factory=this.factories.session??((gw,md,inp,state)=>new SessionController(gw,md,inp,state,this.scope,this.refresh));
     this.session=factory(this.gateway,media,this.input,state=>this.state(state));
     this.session.onProgress=state=>this.startup.progress(state);

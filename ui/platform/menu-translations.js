@@ -594,6 +594,7 @@ var MenuTranslations = [
   ["Observations", "Observações", "Observaciones"],
   ["Trend", "Tendência", "Tendencia"],
   ["Decoder and screen", "Decodificador e tela", "Decodificador y pantalla"],
+  ["This PC does not encode HEVC. Streaming in H.264.", "Este PC não codifica HEVC. Transmitindo em H.264.", "Este PC no codifica HEVC. Transmitiendo en H.264."],
   ["Refresh library", "Atualizar biblioteca", "Actualizar biblioteca"],
   ["PC unavailable. Turn it on or use Wake PC, then refresh the library.", "PC indisponível. Ligue-o ou use Acordar PC e atualize a biblioteca.", "PC no disponible. Enciéndelo o usa Despertar PC y actualiza la biblioteca."],
   ["Games unavailable · Refresh the library.", "Jogos indisponíveis · Atualize a biblioteca.", "Juegos no disponibles · Actualiza la biblioteca."],

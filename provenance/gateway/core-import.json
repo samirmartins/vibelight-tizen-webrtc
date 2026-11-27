@@ -1465,7 +1465,7 @@
     {
       "destination": "client/gateway/src/preferences.mjs",
       "reason": "Canonical settings plus refreshRateX100, local ipAddressFieldMode/sortAppsDescending/disableWarnings; legacy records gain every local default without losing stored choices.",
-      "sha256": "1410428937f33f82a1fb139775eeb653382bb22b76364e226e873a7649eb75f9"
+      "sha256": "6afe1727812fd4eee577dab6a4dccb4cc615fe5b34f3fc7239a2d4fd28456722"
     },
     {
       "destination": "client/gateway/src/session-controller.mjs",
@@ -1480,12 +1480,12 @@
     {
       "destination": "client/gateway/src/webrtc-media.mjs",
       "reason": "Set feature-detected receiver playout hints to zero for the lowest requested delay; best-effort hint, not an adaptive ceiling.",
-      "sha256": "1dbdec733eac9f0bd142a2aa1d96e637af58175496bf853f1d1b439c49be1834"
+      "sha256": "c637ae9149ca8cf6c2f48944666f57ac68b0bcce8352190740d19dfe998ac700"
     },
     {
       "destination": "client/gateway/tests/client.test.mjs",
       "reason": "Cover receiver playout hint application and integration with track events.",
-      "sha256": "fbe0f227ee2085885d1e3bc0b1140bc07790ec1f37e1860f90f7d4c5d2f51e01"
+      "sha256": "c0df8392387505d1204030ebf934fa01972c19a6ccd9f5b99e285b06c4a9f82a"
     },
     {
       "destination": "client/gateway/tests/gameplay.test.mjs",
@@ -1515,7 +1515,7 @@
     {
       "destination": "gateway/src/main.cpp",
       "reason": "Offer 4K/HDR parameters, forward Moonlight connection status and validate the selected media format; build tracks through the shared factory and apply the negotiated playout-delay; keep the process out of Windows background throttling during a Moonlight session; no diagnostic-only profile logging.",
-      "sha256": "e773a3759db2245de5f08c14704d7b09c83e21463d0de270704fd64c2cc61319"
+      "sha256": "ebaa459e5ce3b783e455185bf6297ce312cff08ba03071e526d516e2c20e9fac"
     },
     {
       "destination": "gateway/src/moonlight/MoonlightMediaBridge.cpp",
@@ -1525,7 +1525,7 @@
     {
       "destination": "gateway/src/moonlight/MoonlightVideoProfile.cpp",
       "reason": "Select AV1 Main10, Rec.2020 and 10-bit when HDR with AV1 is chosen.",
-      "sha256": "b21c6453b6c46ee735e225111f05fb577a1eab6c6f7557d58e5bd93c34ce6c17"
+      "sha256": "9ef890d8d98c4a87e58bbdb0e554b7ba943d19483d10ea837dc542b558724899"
     },
     {
       "destination": "gateway/src/moonlight/control/MoonlightControlTypes.h",
@@ -1595,7 +1595,7 @@
     {
       "destination": "gateway/tests/MoonlightMediaBridgeTest.cpp",
       "reason": "Verify HDR/video forwarding, keyframe handling and the stereo 10 ms capability without diagnostic-only fields; a WebRTC keyframe request asks Moonlight for an IDR at once and a forwarded IDR answers it.",
-      "sha256": "bd354d47c1fd915a309d53bbb50a70c6413916548034f0bb6179417ff201e5e4"
+      "sha256": "21139f4618470efad9df856088e3edd706829d91180ca58d5ffd9f5cd9a7ada6"
     },
     {
       "destination": "gateway/vcpkg.json",
@@ -1746,6 +1746,11 @@
       "destination": "gateway/src/gateway/WindowsUiStyle.h",
       "reason": "Status chips, on/off switches, step markers and the semibold and large fonts of the redesigned window.",
       "sha256": "98115eab68a996fca3dfc3a262a702de04033f0152e5db64d6ad4bb39e419f9a"
+    },
+    {
+      "destination": "gateway/src/moonlight/MoonlightVideoProfile.h",
+      "reason": "Declares settingsForHostCodecs: an SDR HEVC request starts in H.264 when Sunshine does not advertise HEVC (0.1.2 HEVC default).",
+      "sha256": "5acbe1d58898b5ab8acdd8ab59eb8269d0bccd7c43103b94dd9cb805bc9d90d1"
     }
   ],
   "local_files": [
@@ -1780,7 +1785,7 @@
     },
     {
       "destination": "client/gateway/tests/configuration-parity.test.mjs",
-      "sha256": "319a115ea20a2bdc854b35236c888770afe1b849f960576793ed73472147d260",
+      "sha256": "ed9c739b7252bf31cdda45d3ce91fab7d98eb8c6968a4da6efccf658992ecbca",
       "note": "Cover measured refresh reaching the real Moonlight configuration and the FPS fallback."
     },
     {
@@ -2044,7 +2049,7 @@
     },
     {
       "destination": "client/gateway/ui/game-screen.mjs",
-      "sha256": "3f8b5d146d5738529b94f7ea06532906c1d3d0fa5c3ec745b8516209d5c09b1e",
+      "sha256": "88b16d430343ecfe50e7c8bd26b86bb54fe2ff79dccc475cbddcb6b01e031733",
       "note": "Record successful play once per logical session, preserve PC client identity, and reuse the localized cancellable panel after a failed host stop with media lost."
     },
     {
@@ -2260,7 +2265,7 @@
     {
       "destination": "test/tizen-compatibility.test.cjs",
       "note": "Five independent delivery regressions: ES2018 parsing of bundle/staged assets/lazy helper, removed runtime APIs, profile/error behavior, unchanged surround SDP and isolated Blob worker/frame identity.",
-      "sha256": "01f518b7e6fa8d7aee1d9ad2d696ed30243b4eb9f6a0541adca9f417ed72928c"
+      "sha256": "c094079b83554ecef25360edc2a11f6db837650b3006a63d171260dcbfc6b611"
     },
     {
       "destination": "test/tizen-compatibility.fixture.html",
@@ -2355,7 +2360,7 @@
     },
     {
       "destination": "client/gateway/tests/menu-background.test.mjs",
-      "sha256": "aeea6953713e4c78e39ce400a9727ac5f20edd50ed4ebea789264cc6c88c72a3",
+      "sha256": "b049e022d1698932cef937fff56d7f7dc0339ef1b7099541f54782003e9f77d8",
       "note": "Menu-owned refresh and cover lifecycle tests added by pre-candidate batch one."
     },
     {

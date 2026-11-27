@@ -29,6 +29,7 @@
 #include "media/MediaSender.h"
 #include "media/OpusLayout.h"
 #include "moonlight/MoonlightMediaBridge.h"
+#include "moonlight/MoonlightVideoProfile.h"
 #include "moonlight/control/MoonlightIdentity.h"
 #include "moonlight/control/MoonlightPairing.h"
 #include "moonlight/control/MoonlightSession.h"
@@ -1239,7 +1240,8 @@ private:
         return status;
     }
 
-    std::vector<gateway::protocol::Application> loadApplications(std::string* sourceId = nullptr)
+    std::vector<gateway::protocol::Application> loadApplications(std::string* sourceId = nullptr,
+                                                                 int* serverCodecModeSupport = nullptr)
     {
         if (sourceMode_ == MediaSourceMode::Test) {
             if (sourceId) *sourceId = "test-source";
@@ -1260,6 +1262,7 @@ private:
             detected.pairedHost->serverCertificatePem);
 
         const int runningAppId = runningSunshineApplicationId(detected.serverInfo);
+        if (serverCodecModeSupport) *serverCodecModeSupport = detected.serverInfo.serverCodecModeSupport;
         const auto sunshineApplications = client.getAppList();
         if (sourceId) *sourceId = detected.serverInfo.uniqueId;
         std::vector<gateway::protocol::Application> result;
@@ -1748,9 +1751,15 @@ private:
 
         std::optional<int> numericApplicationId;
         std::string applicationTitle;
-        const auto& settings = request.settings;
+        auto settings = request.settings;
         try {
-            const auto applications = loadApplications();
+            int serverCodecModeSupport = 0;
+            const auto applications = loadApplications(nullptr, &serverCodecModeSupport);
+            if (sourceMode_ == MediaSourceMode::Moonlight) {
+                settings = gateway::moonlight::settingsForHostCodecs(settings, serverCodecModeSupport);
+                if (settings.codec != request.settings.codec)
+                    log("Sunshine does not advertise HEVC; starting in H.264");
+            }
             const auto application = std::ranges::find_if(
                 applications, [&request](const auto& candidate) {
                     return candidate.id == request.appId;

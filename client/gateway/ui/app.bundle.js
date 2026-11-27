@@ -689,7 +689,7 @@
         width: 1920,
         height: 1080,
         fps: 60,
-        codec: "h264",
+        codec: "hevc",
         bitrateKbps: 3e4,
         hdr: false,
         audioChannels: 2,
@@ -6775,6 +6775,7 @@
           this.startup.suffix = suffix;
           this.startup.begin();
           const media = ((_c = this.factories.media) != null ? _c : ((v, gw) => new WebRtcMedia(v, (message) => gw.send(message), (channel) => this.input.channel(channel))))(video, this.gateway);
+          media.onCodecFallback = () => this.toast("This PC does not encode HEVC. Streaming in H.264.", 5e3);
           const factory = (_d = this.factories.session) != null ? _d : ((gw, md, inp, state) => new SessionController(gw, md, inp, state, this.scope, this.refresh));
           this.session = factory(this.gateway, media, this.input, (state) => this.state(state));
           this.session.onProgress = (state) => this.startup.progress(state);
@@ -7454,6 +7455,8 @@
           };
           this.onReady = () => {
           };
+          this.onCodecFallback = () => {
+          };
           this.onConnectionLost = (reason) => this.onFailure(reason);
           this.settings = { ...defaults };
           this.facts = { hints: null, extension: false };
@@ -7478,6 +7481,13 @@
           const generation = this.generation, sessionId = message.sessionId;
           if (!Number.isSafeInteger(sessionId) || sessionId <= 0 || typeof message.sdp !== "string" || message.sdp.length > 262144 || !/a=imageattr:\d+ send \[x=\[\d+:\d+\],y=\[\d+:\d+\],fps=\[\d+:\d+\]\]/.test(message.sdp))
             throw new Error("Missing Samsung video mode definition");
+          if (this.settings.codec === "hevc" && !this.settings.hdr && !/^a=rtpmap:\d+ H265\/90000\r?$/mi.test(message.sdp) && /^a=rtpmap:\d+ H264\/90000\r?$/mi.test(message.sdp)) {
+            this.settings = { ...this.settings, codec: "h264" };
+            try {
+              this.onCodecFallback("h264");
+            } catch (_) {
+            }
+          }
           verifyMediaSdp(message.sdp, this.settings, { offer: true });
           const peer = new this.Peer({ iceServers: [] }), stream = new this.Stream();
           this.peer = peer;

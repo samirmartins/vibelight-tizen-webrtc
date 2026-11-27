@@ -87,12 +87,12 @@ function gameFixture({hidden=false,raf=true}={}){
   if(raf){scope.requestAnimationFrame=fn=>{frames.set(++id,fn);return id;};scope.cancelAnimationFrame=key=>frames.delete(key);}
   const document={hidden,getElementById:key=>{if(!nodes.has(key))nodes.set(key,{style:{},hidden:true,remove(){}});return nodes.get(key);}};
   const gateway={ready:true,subscribe:()=>()=>{},start:async(appId,settings)=>starts.push({appId,settings}),disconnectStream:async()=>{}};
-  const media={prepare(){},close(){}},input={prepare(){},start(){},stop(){}};
+  const media={prepare(){},close(){}},input={prepare(){},start(){},stop(){}},toasts=[];
   const game=new GameScreen({document,scope,storage:storage(),preferences:{load:()=>({...defaults})},gateway,onExit:()=>exits++,
-    factories:{media:()=>media,sampler:()=>({stop(){},snapshot:()=>null})}});
+    toast:(text,ms)=>toasts.push([text,ms]),factories:{media:()=>media,sampler:()=>({stop(){},snapshot:()=>null})}});
   game.init=()=>{game.input=input;game.overlay={terminate(){}};};
   game.startup={begin(){},finish(){},progress(){}};
-  return {game,document,scope,starts,frames,timers,get exits(){return exits;},run(count,hz){for(let i=0;i<count;i++){
+  return {game,document,scope,starts,frames,timers,media,toasts,get exits(){return exits;},run(count,hz){for(let i=0;i<count;i++){
     time+=1000/hz;const first=frames.entries().next().value;if(!first)return;
     frames.delete(first[0]);first[1](time);
   }}};
@@ -124,4 +124,12 @@ test('hidden menus and late cancelled callbacks cannot restart sampling during a
   assert.equal(f.frames.size,0);late(16.67);assert.equal(f.frames.size,0);
   f.document.hidden=false;f.game.visibility(false);f.run(50,59.94);f.game.play('1');await flush();
   f.game.visibility(false);assert.equal(f.frames.size,0);f.game.destroy();
+});
+
+test('a PC without HEVC says once that the game streams in H.264',async()=>{
+  const f=gameFixture();assert.equal(f.game.play('1'),true);await flush();
+  assert.equal(typeof f.media.onCodecFallback,'function','the game screen listens for the H.264 fallback');
+  f.media.onCodecFallback('h264');
+  assert.deepEqual(f.toasts,[['This PC does not encode HEVC. Streaming in H.264.',5000]]);
+  f.game.destroy();
 });

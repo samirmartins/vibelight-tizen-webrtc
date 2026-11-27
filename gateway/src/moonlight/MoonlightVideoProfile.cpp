@@ -48,4 +48,13 @@ MoonlightVideoProfile moonlightVideoProfile(const StreamSettings& settings)
     };
 }
 
+StreamSettings settingsForHostCodecs(StreamSettings settings, int serverCodecModeSupport)
+{
+    if (settings.codec == VideoCodec::HEVC && !settings.hdr && serverCodecModeSupport != 0
+        && (serverCodecModeSupport & SCM_HEVC) == 0) {
+        settings.codec = VideoCodec::H264;
+    }
+    return settings;
+}
+
 } // namespace gateway::moonlight

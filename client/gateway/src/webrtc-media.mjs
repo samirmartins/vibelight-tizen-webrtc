@@ -31,6 +31,8 @@ export class WebRtcMedia {
     this.peer=null;this.generation=0;this.candidates=[];this.remote=false;this.sessionId=0;
     this.onFailure=()=>{};
     this.onReady=()=>{};
+    // Called once when the gateway started in H.264 because the PC does not advertise HEVC.
+    this.onCodecFallback=()=>{};
     this.onConnectionLost=reason=>this.onFailure(reason);
     this.settings={...defaults};
     this.facts={hints:null,extension:false};
@@ -54,6 +56,12 @@ export class WebRtcMedia {
         message.sdp.length>262144||
         !/a=imageattr:\d+ send \[x=\[\d+:\d+\],y=\[\d+:\d+\],fps=\[\d+:\d+\]\]/.test(message.sdp))
       throw new Error('Missing Samsung video mode definition');
+    // The gateway starts an SDR HEVC request in H.264 when the PC does not advertise HEVC (0.1.2); take that offer.
+    if(this.settings.codec==='hevc'&&!this.settings.hdr&&!/^a=rtpmap:\d+ H265\/90000\r?$/mi.test(message.sdp)&&
+        /^a=rtpmap:\d+ H264\/90000\r?$/mi.test(message.sdp)){
+      this.settings={...this.settings,codec:'h264'};
+      try{this.onCodecFallback('h264');}catch(_){/* A notice never stops the stream. */}
+    }
     verifyMediaSdp(message.sdp,this.settings,{offer:true});
     const peer=new this.Peer({iceServers:[]}),stream=new this.Stream();
     this.peer=peer;this.stream=stream;this.sessionId=sessionId;

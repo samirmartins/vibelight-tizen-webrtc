@@ -44,8 +44,8 @@ function check(name,value){checks.push({name,value});}
     byId('continueRestoreDefaults').click();await wait(60);
     assert(JSON.stringify(shown)===JSON.stringify([['Settings have been restored to their default values.',2500]]),'a toast confirms the restore: '+JSON.stringify(shown));
     assert(byId('restoreDefaultsDialog').open===false,'confirm closes');
-    assert(p().width===1920&&p().height===1080&&p().fps===60&&p().codec==='h264'&&p().rumble===true&&p().optimizeGames===true,'defaults restored');
-    assert(shell.panes[0].value.codec==='h264'&&shell.panes[3].value.optimizeGames===true,'panes reflect the reset');
+    assert(p().width===1920&&p().height===1080&&p().fps===60&&p().codec==='hevc'&&p().rumble===true&&p().optimizeGames===true,'defaults restored');
+    assert(shell.panes[0].value.codec==='hevc'&&shell.panes[3].value.optimizeGames===true,'panes reflect the reset');
     const stored=JSON.parse(w.localStorage.getItem('vibelight.webrtc.controller-mapping.v2'));
     assert(stored.profiles.xbox.map[0]===1,'controller mapping is preserved by restore defaults');
     check('restore-confirm','defaults; mapping kept');

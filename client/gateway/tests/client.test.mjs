@@ -34,7 +34,7 @@ async function connected(){
 test('defaults are isolated and preserve the agreed settings',()=>{
   const keys=[],store={getItem:key=>{keys.push(key);return null;}};
   assert.deepEqual(new Preferences(store).load(),defaults);
-  assert.equal(defaults.width,1920);assert.equal(defaults.codec,'h264');assert.equal(defaults.bitrateKbps,30000);
+  assert.equal(defaults.width,1920);assert.equal(defaults.codec,'hevc');assert.equal(defaults.bitrateKbps,30000);
   assert.equal(defaults.rumble,true);assert.equal(defaults.mouseByStart,false);assert.equal(defaults.diagnostics,false);
   assert.ok(keys.every(key=>key.startsWith('vibelight.webrtc.')));
 });
@@ -327,4 +327,28 @@ test('the media object reports which playout mechanisms the engine accepted for 
   assert.deepEqual(made.mediaFacts().hints,{video:true,audio:false},'a closed session keeps its facts: the record is written after the media closes');
   await made.offer({...offer,sessionId:offer.sessionId+1});
   assert.deepEqual(made.mediaFacts(),{hints:null,extension:false},'the next session starts with nothing known');
+});
+
+// HEVC is the default since 0.1.2 for new installs and Restore defaults; saved preferences keep their codec.
+test('HEVC is the default codec and a saved codec stays as it was',()=>{
+  assert.equal(defaults.codec,'hevc');
+  const stored=value=>({getItem:()=>JSON.stringify({version:1,value}),setItem(){}});
+  assert.equal(new Preferences(stored({...defaults,codec:'h264'})).load().codec,'h264');
+  assert.equal(new Preferences({getItem:()=>null,setItem(){}}).load().codec,'hevc');
+});
+test('a PC without HEVC: the H.264 offer is taken, the session continues in H.264 and says so once',async()=>{
+  const video={play:()=>Promise.resolve(),pause(){}};
+  const made=new WebRtcMedia(video,()=>Promise.resolve(),()=>{},Peer,Stream);
+  const notes=[];made.onCodecFallback=codec=>notes.push(codec);
+  made.prepare({...defaults,codec:'hevc',hdr:false,audioChannels:2});
+  await made.offer(offer);
+  assert.equal(made.settings.codec,'h264');assert.deepEqual(notes,['h264']);
+  const hdr=new WebRtcMedia(video,()=>Promise.resolve(),()=>{},Peer,Stream);
+  hdr.onCodecFallback=()=>notes.push('hdr');
+  hdr.prepare({...defaults,codec:'hevc',hdr:true,audioChannels:2});
+  await assert.rejects(hdr.offer({...offer,sessionId:2}),/H265/);
+  assert.deepEqual(notes,['h264'],'HDR never falls back to H.264');
+  const av1=new WebRtcMedia(video,()=>Promise.resolve(),()=>{},Peer,Stream);
+  av1.prepare({...defaults,codec:'av1',hdr:false,audioChannels:2});
+  await assert.rejects(av1.offer({...offer,sessionId:3}),/AV1/);
 });

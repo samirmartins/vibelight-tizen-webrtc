@@ -328,8 +328,8 @@
     },
     {
       "destination": "ui/platform/menu-translations.js",
-      "reason": "Translate source-specific live WebRTC diagnostic rows, the WebRTC-only pairing, gateway and dialog texts and the fixed public error messages. Translate the experimental 1440p notice and label. Translate the Frame details setting. Translate the Decoder and screen diagnosis row.",
-      "sha256": "1d5dafad913be8467df58621125658d5c3ab7110b22318e58614bfc4165c1596",
+      "reason": "Translate source-specific live WebRTC diagnostic rows, the WebRTC-only pairing, gateway and dialog texts and the fixed public error messages. Translate the experimental 1440p notice and label. Translate the Frame details setting. Translate the Decoder and screen diagnosis row. Translate the H.264 fallback notice.",
+      "sha256": "bac760455aac1002d638741e6b0ebb446fc9c6d8d0c50b6253be1c7c00331f7e",
       "wasm_4_0_7_ports": [
         {
           "item": "text.wording-4.0.7",
